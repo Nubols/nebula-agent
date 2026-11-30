@@ -1,0 +1,547 @@
+# Included by the root Makefile; shares runtime objects, flags and generated headers.
+TEST_OBJ     = $(OBJ_DIR)/tests/stream_source_test.o
+RUN_STATUS_TEST_OBJ = $(OBJ_DIR)/tests/run_status_bus_test.o
+SESSION_MANAGER_TEST_OBJ = $(OBJ_DIR)/tests/session_manager_test.o
+TOOL_POLICY_TEST_OBJ = $(OBJ_DIR)/tests/tool_policy_test.o
+MCP_MANAGER_TEST_OBJ = $(OBJ_DIR)/tests/mcp_manager_test.o
+AGENT_LOOP_TEST_OBJ = $(OBJ_DIR)/tests/agent_loop_test.o
+TASK_SUPERVISOR_TEST_OBJ = $(OBJ_DIR)/tests/task_supervisor_test.o
+HTTP_SECURITY_TEST_OBJ = $(OBJ_DIR)/tests/http_security_test.o
+RUNTIME_INFO_TEST_OBJ = $(OBJ_DIR)/tests/runtime_info_test.o
+RUNTIME_PATHS_TEST_OBJ = $(OBJ_DIR)/tests/runtime_paths_test.o
+SELECTOR_VIEWPORT_TEST_OBJ = $(OBJ_DIR)/tests/selector_viewport_test.o
+WEB_FETCH_TEST_OBJ = $(OBJ_DIR)/tests/web_fetch_test.o
+WEB_SEARCH_TEST_OBJ = $(OBJ_DIR)/tests/web_search_test.o
+FILE_TOOLS_TEST_OBJ = $(OBJ_DIR)/tests/file_tools_test.o
+CODEX_STREAM_PARSER_TEST_OBJ = $(OBJ_DIR)/tests/codex_stream_parser_test.o
+TRANSCRIPT_TEST_OBJ = $(OBJ_DIR)/tests/transcript_test.o
+CHANGE_LEDGER_TEST_OBJ = $(OBJ_DIR)/tests/change_ledger_test.o
+SECURITY_MODE_TEST_OBJ = $(OBJ_DIR)/tests/security_mode_test.o
+MESSAGE_VIEW_TEST_OBJ = $(OBJ_DIR)/tests/message_view_test.o
+CODEX_AUTH_TEST_OBJ = $(OBJ_DIR)/tests/codex_auth_test.o
+OPENCODE_AUTH_TEST_OBJ = $(OBJ_DIR)/tests/opencode_auth_test.o
+MODEL_CATALOG_TEST_OBJ = $(OBJ_DIR)/tests/model_catalog_test.o
+PROVIDER_CONTRACT_TEST_OBJ = $(OBJ_DIR)/tests/provider_contract_test.o
+DEBUG_LOG_TEST_OBJ = $(OBJ_DIR)/tests/debug_log_test.o
+
+
+TEST_OBJS = $(patsubst tests/%.cc,$(OBJ_DIR)/tests/%.o,$(wildcard tests/*.cc))
+
+test: conversation_parity_test tui_title_test continue_test stream_source_test run_status_bus_test session_manager_test tool_policy_test mcp_manager_test agent_loop_test task_supervisor_test http_security_test runtime_info_test runtime_paths_test selector_viewport_test web_fetch_test web_search_test file_tools_test codex_stream_parser_test codex_auth_test opencode_auth_test model_catalog_test provider_contract_test debug_log_test transcript_test change_ledger_test security_mode_test message_view_test restart_recovery_test inherited_model_route_test
+
+.PHONY: inherited_model_route_test
+inherited_model_route_test: nebula
+	python3 tests/inherited_model_route_test.py ./nebula
+
+debug_log_test: $(DEBUG_LOG_TEST_OBJ) $(OBJ_DIR)/util/debug_log.o $(OBJ_DIR)/cli/options.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/debug_log_test $^ -lpthread
+	./$(OBJ_DIR)/debug_log_test
+
+codex_auth_test: $(OBJ_DIR)/runtime/execution/background_events.o $(CODEX_AUTH_TEST_OBJ) $(OBJ_DIR)/auth/codex_auth.o $(OBJ_DIR)/runtime/usage/plan_limits.o $(OBJ_DIR)/remote/model_catalog.o $(OBJ_DIR)/remote/model_registry.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/runtime/execution/run_context.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/codex_auth_test $^ $(LIBS)
+	./$(OBJ_DIR)/codex_auth_test
+
+opencode_auth_test: $(OPENCODE_AUTH_TEST_OBJ) $(OBJ_DIR)/auth/opencode_auth.o $(OBJ_DIR)/auth/api_key_store.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/runtime/execution/run_context.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/opencode_auth_test $^ $(LIBS)
+	./$(OBJ_DIR)/opencode_auth_test
+
+model_catalog_test: $(MODEL_CATALOG_TEST_OBJ) $(OBJ_DIR)/remote/model_catalog.o $(OBJ_DIR)/remote/model_registry.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/model_catalog_test $^ -lcurl -lpthread
+	./$(OBJ_DIR)/model_catalog_test
+
+provider_contract_test: $(PROVIDER_CONTRACT_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/provider_contract_test $^ $(LIBS)
+	./$(OBJ_DIR)/provider_contract_test
+
+test: image_input_test
+image_input_test: $(OBJ_DIR)/tests/image_input_test.o $(OBJ_DIR)/tui/input_images.o $(OBJ_DIR)/linenoise.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/image_input_test $^ $(LIBS)
+	./$(OBJ_DIR)/image_input_test
+
+message_view_test: $(MESSAGE_VIEW_TEST_OBJ) $(OBJ_DIR)/http/message_view.o $(OBJ_DIR)/tools/presentation.o $(OBJ_DIR)/linenoise.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/message_view_test $^
+	./$(OBJ_DIR)/message_view_test
+
+restart_recovery_test: nebula
+	bash tests/restart_recovery_test.sh ./nebula
+
+security_mode_test: $(SECURITY_MODE_TEST_OBJ) $(OBJ_DIR)/security/security_mode.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/security_mode_test $^
+	./$(OBJ_DIR)/security_mode_test
+
+change_ledger_test: $(CHANGE_LEDGER_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/change_ledger_test $^ $(LIBS)
+	./$(OBJ_DIR)/change_ledger_test
+
+transcript_test: $(TRANSCRIPT_TEST_OBJ) $(OBJ_DIR)/tui/transcript.o $(OBJ_DIR)/tui/markdown.o $(OBJ_DIR)/tools/presentation.o $(OBJ_DIR)/linenoise.o $(OBJ_DIR)/runtime/input_images.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/transcript_test $^ -lcrypto
+	./$(OBJ_DIR)/transcript_test
+
+codex_stream_parser_test: $(CODEX_STREAM_PARSER_TEST_OBJ) $(OBJ_DIR)/remote/codex_stream_parser.o $(OBJ_DIR)/remote/tool_protocol.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/codex_stream_parser_test $^
+	$(OBJ_DIR)/codex_stream_parser_test
+
+stream_source_test: $(TEST_OBJ) $(OBJ_DIR)/remote/curl_source.o $(OBJ_DIR)/remote/stream_parser.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/stream_source_test $^ -lcurl -lpthread
+	@set -eu; \
+	port=$${NEBULA_TEST_PORT:-18080}; \
+	log=$${TMPDIR:-/tmp}/nebula-stream-source-test.log; \
+	NEBULA_TEST_PORT=$$port python3 tests/fixtures/provider_server.py >$$log 2>&1 & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null || true; wait $$pid 2>/dev/null || true' EXIT INT TERM; \
+	ready=0; \
+	for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do \
+		if curl -s http://127.0.0.1:$$port/ >/dev/null 2>&1; then ready=1; break; fi; \
+		if ! kill -0 $$pid 2>/dev/null; then cat $$log; exit 1; fi; \
+		sleep 0.05; \
+	done; \
+	if [ $$ready -ne 1 ]; then cat $$log; echo "mock server did not start" >&2; exit 1; fi; \
+	NEBULA_TEST_URL=http://127.0.0.1:$$port/agent ./$(OBJ_DIR)/stream_source_test
+
+run_status_bus_test: $(RUN_STATUS_TEST_OBJ) $(OBJ_DIR)/runtime/execution/run_status_bus.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/run_status_bus_test $^ -lpthread
+	./$(OBJ_DIR)/run_status_bus_test
+
+test: chat_search_test chat_search_route_test
+
+.PHONY: chat_search_test chat_search_route_test
+chat_search_route_test: nebula
+	python3 tests/chat_search_route_test.py ./nebula
+
+chat_search_test: $(OBJ_DIR)/tests/chat_search_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/chat_search_test $^ $(LIBS)
+	./$(OBJ_DIR)/chat_search_test
+
+session_manager_test: $(SESSION_MANAGER_TEST_OBJ) $(SHARED_OBJS) $(OBJ_DIR)/tui/context_view.o
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/session_manager_test $^ $(LIBS)
+	./$(OBJ_DIR)/session_manager_test
+
+tool_policy_test: $(TOOL_POLICY_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/tool_policy_test $^ $(LIBS)
+	./$(OBJ_DIR)/tool_policy_test
+
+mcp_manager_test: $(MCP_MANAGER_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/mcp_manager_test $^ $(LIBS)
+	./$(OBJ_DIR)/mcp_manager_test
+
+agent_loop_test: $(AGENT_LOOP_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/agent_loop_test $^ $(LIBS)
+	./$(OBJ_DIR)/agent_loop_test
+
+task_supervisor_test: $(TASK_SUPERVISOR_TEST_OBJ) $(OBJ_DIR)/runtime/execution/task_supervisor.o $(OBJ_DIR)/runtime/execution/background_events.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/task_supervisor_test $^ -lpthread
+	./$(OBJ_DIR)/task_supervisor_test
+
+http_security_test: $(HTTP_SECURITY_TEST_OBJ) $(OBJ_DIR)/http/security.o $(OBJ_DIR)/config/config.o $(OBJ_DIR)/config/env.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/runtime/execution/run_context.o $(OBJ_DIR)/util/json_io.o $(OBJ_DIR)/auth/opencode_auth.o $(OBJ_DIR)/auth/api_key_store.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/http_security_test $^ $(LIBS)
+	./$(OBJ_DIR)/http_security_test
+
+runtime_info_test: $(RUNTIME_INFO_TEST_OBJ) $(OBJ_DIR)/runtime/runtime_info.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/runtime_info_test $^ $(LIBS)
+	./$(OBJ_DIR)/runtime_info_test
+
+runtime_paths_test: $(RUNTIME_PATHS_TEST_OBJ) $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/runtime/execution/run_context.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/runtime_paths_test $^ $(LIBS)
+	./$(OBJ_DIR)/runtime_paths_test
+
+selector_viewport_test: $(SELECTOR_VIEWPORT_TEST_OBJ) $(OBJ_DIR)/tui/selector.o $(OBJ_DIR)/tui/display_lock.o $(OBJ_DIR)/linenoise.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/selector_viewport_test $^ -lpthread
+	./$(OBJ_DIR)/selector_viewport_test
+
+web_fetch_test: $(OBJ_DIR)/runtime/execution/run_context.o $(WEB_FETCH_TEST_OBJ) $(OBJ_DIR)/tools/web_fetch.o $(OBJ_DIR)/tools/firecrawl.o $(OBJ_DIR)/tools/registry.o $(OBJ_DIR)/auth/firecrawl_auth.o $(OBJ_DIR)/auth/api_key_store.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/web_fetch_test $^ $(LIBS)
+	./$(OBJ_DIR)/web_fetch_test
+
+web_search_test: $(OBJ_DIR)/runtime/execution/run_context.o $(WEB_SEARCH_TEST_OBJ) $(OBJ_DIR)/tools/web_search.o $(OBJ_DIR)/tools/firecrawl.o $(OBJ_DIR)/tools/registry.o $(OBJ_DIR)/auth/firecrawl_auth.o $(OBJ_DIR)/auth/api_key_store.o $(OBJ_DIR)/session/session.o $(OBJ_DIR)/runtime/usage/usage_ledger.o $(OBJ_DIR)/runtime/usage/usage_pricing.o $(OBJ_DIR)/runtime/paths.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/web_search_test $^ $(LIBS)
+	./$(OBJ_DIR)/web_search_test
+
+file_tools_test: $(FILE_TOOLS_TEST_OBJ) $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/file_tools_test $^ $(LIBS)
+	./$(OBJ_DIR)/file_tools_test
+
+$(OBJ_DIR)/tests/%.o: tests/%.cc
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+
+.PHONY: test stream_source_test run_status_bus_test session_manager_test tool_policy_test mcp_manager_test agent_loop_test task_supervisor_test http_security_test runtime_info_test runtime_paths_test selector_viewport_test web_fetch_test web_search_test file_tools_test codex_stream_parser_test transcript_test change_ledger_test security_mode_test message_view_test restart_recovery_test
+
+.PHONY: session_fork_edit_test
+test: session_fork_edit_test
+session_fork_edit_test: $(OBJ_DIR)/tests/session_fork_edit_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/session_fork_edit_test $^ $(LIBS)
+	./$(OBJ_DIR)/session_fork_edit_test
+
+.PHONY: fork_edit_route_test
+test: fork_edit_route_test
+fork_edit_route_test: nebula
+	python3 tests/fork_edit_route_test.py ./nebula
+
+.PHONY: fork_tui_test
+test: fork_tui_test
+fork_tui_test: nebula
+	python3 tests/fork_tui_test.py ./nebula
+-include $(TEST_OBJS:.o=.d)
+
+.PHONY: context_compaction_test
+test: context_compaction_test
+context_compaction_test: $(OBJ_DIR)/tests/context_compaction_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/context_compaction_test $^ $(LIBS)
+	./$(OBJ_DIR)/context_compaction_test
+
+.PHONY: startup_prompt_test
+test: startup_prompt_test
+startup_prompt_test: nebula
+	python3 tests/startup_prompt_test.py ./nebula
+
+.PHONY: tui_integration_test
+test: tui_integration_test tui_http_mode_test
+tui_integration_test: nebula
+	python3 tests/tui_integration_test.py ./nebula
+
+.PHONY: tui_http_mode_test
+tui_http_mode_test: nebula
+	python3 tests/tui_http_mode_test.py ./nebula
+
+.PHONY: stream_pacer_test
+test: stream_pacer_test
+stream_pacer_test: $(OBJ_DIR)/tests/stream_pacer_test.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/stream_pacer_test $^
+	./$(OBJ_DIR)/stream_pacer_test
+
+.PHONY: selector_integration_test
+test: selector_integration_test
+selector_integration_test: selector_viewport_test
+	python3 tests/selector_integration_test.py ./$(OBJ_DIR)/selector_viewport_test
+
+
+.PHONY: turn_renderer_test
+test: turn_renderer_test
+turn_renderer_test: $(OBJ_DIR)/tests/turn_renderer_test.o $(OBJ_DIR)/tui/turn_renderer.o $(OBJ_DIR)/tui/markdown.o $(OBJ_DIR)/linenoise.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/turn_renderer_test $^
+	./$(OBJ_DIR)/turn_renderer_test
+-include $(OBJ_DIR)/tests/turn_renderer_test.d
+
+.PHONY: rapid_resize_test
+test: rapid_resize_test
+rapid_resize_test: nebula
+	python3 tests/rapid_resize_test.py ./nebula
+
+# Optional native terminal emulator validation; normal tests need no JS packages.
+TUI_JS ?= node
+TUI_HEADLESS_PACKAGE ?= profiling/build/terminal/node_modules/@xterm/headless
+.PHONY: tui_terminal_reflow_test
+tui_terminal_reflow_test: nebula
+	@test -d "$(TUI_HEADLESS_PACKAGE)" || { echo 'Optional xterm dependency missing; see tests/docs/terminal.md'; exit 1; }
+	python3 tests/rapid_resize_test.py ./nebula profiling/build/terminal/rapid-resize.json
+	$(TUI_JS) tests/replay_terminal.cjs profiling/build/terminal/rapid-resize.json "$(abspath $(TUI_HEADLESS_PACKAGE))"
+
+.PHONY: sse_encoder_test http_admission_test
+test: sse_encoder_test http_admission_test
+sse_encoder_test: $(OBJ_DIR)/tests/sse_encoder_test.o $(OBJ_DIR)/tools/presentation.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/sse_encoder_test $^ -lpthread
+	./$(OBJ_DIR)/sse_encoder_test
+
+http_admission_test: $(OBJ_DIR)/tests/http_admission_test.o $(OBJ_DIR)/util/debug_log.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/http_admission_test $^ -lpthread
+	./$(OBJ_DIR)/http_admission_test
+
+.PHONY: json_io_test
+test: json_io_test
+json_io_test: $(OBJ_DIR)/tests/json_io_test.o $(OBJ_DIR)/util/json_io.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/json_io_test $^
+	./$(OBJ_DIR)/json_io_test
+
+.PHONY: live_screen_test
+test: live_screen_test
+live_screen_test: $(OBJ_DIR)/tests/live_screen_test.o $(OBJ_DIR)/linenoise.o $(OBJ_DIR)/tui/markdown.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/live_screen_test $^
+	./$(OBJ_DIR)/live_screen_test
+-include $(OBJ_DIR)/tests/live_screen_test.d
+
+.PHONY: history_scroll_test
+test: history_scroll_test
+history_scroll_test: nebula
+	python3 tests/history_scroll_test.py ./nebula
+	python3 tests/history_scroll_test.py ./nebula scroll
+
+.PHONY: terminal_position_test
+test: terminal_position_test
+terminal_position_test: nebula
+	python3 tests/terminal_position_test.py ./nebula
+
+.PHONY: tui_commands_test
+test: tui_commands_test
+tui_commands_test: nebula
+	python3 tests/tui_commands_test.py ./nebula
+
+.PHONY: catalog_providers_test
+test: catalog_providers_test
+catalog_providers_test: nebula
+	python3 tests/catalog_providers_test.py ./nebula
+
+.PHONY: hangup_save_test
+test: hangup_save_test
+hangup_save_test: nebula
+	python3 tests/hangup_save_test.py ./nebula
+
+.PHONY: continue_test
+continue_test: nebula
+	python3 tests/continue_test.py ./nebula
+
+.PHONY: architecture-test
+test: architecture-test
+architecture-test:
+	python3 tests/architecture_boundaries.py
+	python3 tests/architecture_boundaries_test.py
+
+.PHONY: commands_service_test
+test: commands_service_test
+commands_service_test: $(OBJ_DIR)/tests/commands_service_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/commands_service_test $^ $(LIBS)
+	./$(OBJ_DIR)/commands_service_test
+
+.PHONY: run_service_test
+test: run_service_test
+run_service_test: $(OBJ_DIR)/tests/run_service_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/run_service_test $^ $(LIBS)
+	./$(OBJ_DIR)/run_service_test
+
+.PHONY: background_view_test
+test: background_view_test
+background_view_test: $(OBJ_DIR)/tests/background_view_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/background_view_test $^ $(LIBS)
+	./$(OBJ_DIR)/background_view_test
+
+.PHONY: hook_lifecycle_test
+test: hook_lifecycle_test
+hook_lifecycle_test: $(OBJ_DIR)/tests/hook_lifecycle_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/hook_lifecycle_test $^ $(LIBS)
+	./$(OBJ_DIR)/hook_lifecycle_test
+
+.PHONY: markdown_table_integration_test
+test: markdown_table_integration_test
+markdown_table_integration_test: transcript_test
+	python3 tests/markdown_table_integration_test.py ./$(OBJ_DIR)/transcript_test
+
+.PHONY: usage_test
+test: usage_test
+usage_test: $(OBJ_DIR)/tests/usage_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/usage_test $^ $(LIBS)
+	./$(OBJ_DIR)/usage_test
+
+.PHONY: tui_shell_test
+test: tui_shell_test
+tui_shell_test: nebula
+	python3 tests/tui_shell_test.py ./nebula
+
+.PHONY: tui_title_test
+tui_title_test: nebula
+	python3 tests/tui_title_test.py ./nebula
+
+.PHONY: capabilities_test
+capabilities_test: $(OBJ_DIR)/tests/capabilities_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/capabilities_test $^ $(LIBS)
+	./$(OBJ_DIR)/capabilities_test
+test: capabilities_test
+
+.PHONY: command_executor_test
+command_executor_test: $(OBJ_DIR)/tests/command_executor_test.o $(OBJ_DIR)/runtime/execution/command_executor.o $(OBJ_DIR)/security/security_mode.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/command_executor_test $^ -lpthread
+	./$(OBJ_DIR)/command_executor_test
+test: command_executor_test
+
+.PHONY: mcp_auth_test
+mcp_auth_test: $(OBJ_DIR)/tests/mcp_auth_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/mcp_auth_test $^ $(LIBS)
+	./$(OBJ_DIR)/mcp_auth_test
+test: mcp_auth_test
+
+.PHONY: mcp_auth_adapters_test
+mcp_auth_adapters_test: nebula
+	python3 tests/mcp_auth_adapters_test.py ./nebula
+test: mcp_auth_adapters_test
+
+.PHONY: hook_reload_test
+hook_reload_test: nebula
+	python3 tests/hook_reload_test.py ./nebula
+test: hook_reload_test
+
+.PHONY: conversation_screen_test
+test: conversation_screen_test
+conversation_screen_test: nebula
+	python3 tests/conversation_screen_test.py ./nebula
+
+.PHONY: conversation_parity_test
+conversation_parity_test: nebula
+	python3 tests/conversation_parity_test.py ./nebula
+
+.PHONY: configuration_service_test
+configuration_service_test: $(OBJ_DIR)/tests/configuration_service_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/configuration_service_test $^ $(LIBS)
+	./$(OBJ_DIR)/configuration_service_test
+
+test: configuration_service_test
+.PHONY: version_test
+version_test: nebula
+	python3 tests/version_test.py ./nebula
+test: version_test
+
+.PHONY: http_approval_test
+test: http_approval_test
+http_approval_test: nebula
+	python3 tests/http_approval_test.py ./nebula
+
+.PHONY: batch_test
+test: batch_test
+batch_test: nebula
+	python3 tests/batch_test.py ./nebula
+
+.PHONY: job_budget_test
+test: job_budget_test
+job_budget_test: $(OBJ_DIR)/tests/job_budget_test.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/job_budget_test $^ -pthread
+	./$(OBJ_DIR)/job_budget_test
+
+.PHONY: environment_test
+test: environment_test
+environment_test: $(OBJ_DIR)/tests/environment_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/environment_test $^ $(LIBS)
+	./$(OBJ_DIR)/environment_test
+
+.PHONY: shutdown_test
+test: shutdown_test
+shutdown_test: nebula
+	python3 tests/shutdown_test.py ./nebula
+
+.PHONY: command_owner_test
+test: command_owner_test
+command_owner_test: $(OBJ_DIR)/tests/command_owner_test.o $(OBJ_DIR)/runtime/execution/command_owner.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/command_owner_test $^ -lpthread
+	./$(OBJ_DIR)/command_owner_test
+
+.PHONY: persistence_lock_test
+test: persistence_lock_test
+persistence_lock_test: $(OBJ_DIR)/tests/persistence_lock_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/persistence_lock_test $^ $(LIBS)
+	./$(OBJ_DIR)/persistence_lock_test
+
+
+.PHONY: configuration_documents_test
+configuration_documents_test: $(OBJ_DIR)/tests/configuration_documents_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/configuration_documents_test $^ $(LIBS)
+	./$(OBJ_DIR)/configuration_documents_test
+test: configuration_documents_test
+
+.PHONY: configuration_documents_route_test
+configuration_documents_route_test: nebula
+	python3 tests/configuration_documents_route_test.py ./nebula
+test: configuration_documents_route_test
+
+.PHONY: cross_process_turn_test
+test: cross_process_turn_test
+cross_process_turn_test: nebula
+	python3 tests/cross_process_turn_test.py ./nebula
+
+.PHONY: persistence_fault_test
+test: persistence_fault_test
+persistence_fault_test: nebula
+	python3 tests/persistence_fault_test.py ./nebula
+
+.PHONY: provider_disconnect_test
+test: provider_disconnect_test
+provider_disconnect_test: nebula
+	python3 tests/provider_disconnect_test.py ./nebula
+
+.PHONY: reliability_workload_test
+test: reliability_workload_test
+reliability_workload_test: nebula
+	python3 tests/reliability_workload_test.py ./nebula
+
+.PHONY: reliability-test
+reliability-test: provider_disconnect_test persistence_fault_test reliability_workload_test mcp_manager_test shutdown_test batch_test cross_process_turn_test persistence_lock_test restart_recovery_test
+
+.PHONY: batch_contract_test
+test: batch_contract_test
+batch_contract_test: nebula
+	python3 tests/batch_contract_test.py ./nebula
+
+.PHONY: contributor-tools-test
+test: contributor-tools-test
+contributor-tools-test:
+	python3 tests/contributor_tools_test.py
+
+.PHONY: cloud_providers_test
+test: cloud_providers_test
+cloud_providers_test: nebula
+	python3 tests/cloud_providers_test.py ./nebula
+
+.PHONY: doctor_test
+test: doctor_test
+doctor_test: nebula
+	python3 tests/doctor_test.py ./nebula
+
+.PHONY: spend_limit_test
+test: spend_limit_test
+spend_limit_test: nebula
+	python3 tests/spend_limit_test.py ./nebula
+
+.PHONY: credential_helper_test
+test: credential_helper_test
+credential_helper_test: nebula
+	python3 tests/credential_helper_test.py ./nebula
+
+.PHONY: prompt_marker_test
+test: prompt_marker_test
+prompt_marker_test: nebula
+	python3 tests/prompt_marker_test.py ./nebula
+
+.PHONY: platform_test
+test: platform_test
+platform_test: $(OBJ_DIR)/tests/platform_test.o $(PLATFORM_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/platform_test $^ -lpthread
+	./$(OBJ_DIR)/platform_test
+
+.PHONY: update_command_test
+test: update_command_test
+update_command_test: nebula
+	python3 tests/update_command_test.py ./nebula
+
+.PHONY: plan_limits_test
+test: plan_limits_test
+plan_limits_test: $(OBJ_DIR)/tests/plan_limits_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/plan_limits_test $^ $(LIBS)
+	./$(OBJ_DIR)/plan_limits_test
+
+.PHONY: command_output_test
+test: command_output_test
+command_output_test: $(OBJ_DIR)/tests/command_output_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/command_output_test $^ $(LIBS)
+	./$(OBJ_DIR)/command_output_test
+
+.PHONY: terminals_test
+test: terminals_test
+terminals_test: $(OBJ_DIR)/tests/terminals_test.o $(SHARED_OBJS)
+	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/terminals_test $^ $(LIBS)
+	timeout 120 ./$(OBJ_DIR)/terminals_test
+
+.PHONY: tui_terminal_test
+test: tui_terminal_test
+tui_terminal_test: nebula
+	python3 tests/tui_terminal_test.py ./nebula
+
+.PHONY: chat_queue_test
+test: chat_queue_test
+chat_queue_test: nebula
+	python3 tests/chat_queue_test.py ./nebula
+
+.PHONY: release_coordinator_test
+test: release_coordinator_test
+release_coordinator_test:
+	python3 tests/release_coordinator_test.py
+
+# Real PTY, isolated state and fixture provider only; no account/model calls.
+test: tui_live_navigation_test
+.PHONY: tui_live_navigation_test
+tui_live_navigation_test: nebula
+	python3 tests/tui_live_navigation_test.py ./nebula

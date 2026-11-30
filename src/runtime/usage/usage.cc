@@ -1,0 +1,369 @@
+#include "runtime/usage/usage.hpp"
+#include "config/config.hpp"
+#include "remote/model_registry.hpp"
+#include "session/chat_registry.hpp"
+#include "session/session.hpp"
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <ctime>
+#include <limits>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <vector>
+
+namespace nebula::runtime {
+namespace {
+std::string legacy_event_id(const std::string& session, const json& event, size_t index) {
+    return "legacy_" + session + "_" + std::to_string(index) + "_" + std::to_string(event.value("created_at", 0LL));
+}
+std::string date(long long timestamp) {
+    time_t t = timestamp;
+    tm local{};
+    localtime_r(&t, &local);
+    char result[16];
+    std::strftime(result, sizeof(result), "%Y-%m-%d", &local);
+    return result;
+}
+json usage_records() {
+    // Release session locks before acquiring the usage lock. Writers use the
+    // opposite path (session -> statistics), so these locks must not nest here.
+    json legacy = json::object();
+    for (const auto& chat : chat_registry_snapshot()) {
+        const auto saved = load_session_usage(chat.name);
+        const auto modern = saved.value("llm_request_log", json::array());
+        const auto records = modern.empty() ? saved.value("usage_log", json::array()) : modern;
+        if (!records.is_array())
+            continue;
+        size_t index = 0;
+        for (auto event : records) {
+            if (!event.is_object()) {
+                ++index;
+                continue;
+            }
+            if (!event.contains("event_id")) {
+                event["event_id"] = legacy_event_id(chat.name, event, index);
+                event["session_id"] = chat.name;
+                event["display_name"] = chat.display_name.empty() ? chat.name : chat.display_name;
+                legacy[event["event_id"].get<std::string>()] = event;
+            } else {
+                event["display_name"] = chat.display_name.empty() ? chat.name : chat.display_name;
+                if (!record_usage_event(chat.name, event))
+                    throw std::runtime_error("Cannot preserve local usage statistics");
+            }
+            ++index;
+        }
+    }
+    const auto ledger = usage_ledger_snapshot();
+    const auto cleared = ledger.value("cleared_at_ms", 0LL);
+    json records = ledger.at("records");
+    records.update(legacy);
+    json result = json::array();
+    for (const auto& event : records.items()) {
+        const auto& value = event.value();
+        const auto created = value.value("created_at_ms", value.value("created_at", 0LL) * 1000);
+        if (!cleared || created > cleared)
+            result.push_back(value);
+    }
+    return result;
+}
+} // namespace
+
+// Loopback and *.localhost endpoints: Ollama, LM Studio, llama.cpp, vLLM and
+// other servers running on this machine.
+static bool local_endpoint(const std::string& endpoint) {
+    const auto scheme = endpoint.find("://");
+    if (scheme == std::string::npos)
+        return false;
+    auto host = endpoint.substr(scheme + 3);
+    host = host.substr(0, host.find_first_of("/?#"));
+    if (const auto at = host.rfind('@'); at != std::string::npos)
+        host.erase(0, at + 1);
+    if (!host.empty() && host.front() == '[')
+        host = host.substr(1, host.find(']') - 1);
+    else
+        host = host.substr(0, host.find(':'));
+    for (auto& ch : host)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 ||
+           (host.size() > 10 && host.compare(host.size() - 10, 10, ".localhost") == 0);
+}
+
+// Catalog prices are list prices for a provider's own endpoint. A gateway or
+// proxy in front of OpenAI or Anthropic may charge differently, so those use
+// model_prices instead. Cloud providers bill through their own endpoints.
+static bool catalog_priced_endpoint(const std::string& provider, const std::string& endpoint) {
+    if (provider == "anthropic")
+        return endpoint.rfind("https://api.anthropic.com/", 0) == 0;
+    if (provider == "openai")
+        return endpoint.rfind("https://api.openai.com/", 0) == 0;
+    return provider == "claude-agent" || provider == "azure" || provider == "google-vertex" || provider == "amazon-bedrock";
+}
+
+json request_usage_identity(const std::string& provider, const std::string& model, const std::string& endpoint) {
+    const auto now = static_cast<long long>(std::time(nullptr));
+    const std::string prefix = provider + "/";
+    const std::string bare = model.rfind(prefix, 0) == 0 ? model.substr(prefix.size()) : model;
+    const auto config = load_config();
+    const auto prices = config.value("model_prices", json::object());
+    const std::string key = provider + "/" + bare;
+    json pricing = prices.is_object() ? prices.value(key, json::object()) : json::object();
+    if (!pricing.is_object())
+        pricing = json::object();
+    // Models served from this machine (a custom provider at a loopback address,
+    // such as Ollama or LM Studio) cost nothing unless model_prices says otherwise.
+    // Built-in providers are never assumed free: a local proxy may front a paid API.
+    static const std::set<std::string> built_in = {"anthropic",    "openai", "openai-chatgpt", "codex",          "opencode-go",
+                                                   "claude-agent", "azure",  "google-vertex",  "amazon-bedrock", "openrouter"};
+    const bool local = !built_in.count(provider) && local_endpoint(endpoint);
+    // A configured model_prices entry wins; otherwise use the models.dev catalog.
+    if ((!prices.is_object() || !prices.contains(key)) && catalog_priced_endpoint(provider, endpoint))
+        pricing = registry_model_prices(provider, bare);
+    const bool subscription = provider == "codex" || provider == "openai-chatgpt" || provider == "opencode-go";
+    const bool api = !subscription && (!pricing.empty() || provider == "openai" || provider == "anthropic");
+    const bool free_local = !subscription && local && pricing.empty();
+    return {{"model", model},
+            {"provider", provider},
+            {"started_at", now},
+            {"billing_kind", subscription ? "subscription"
+                             : free_local ? "local"
+                             : api        ? "api"
+                                          : "unknown"},
+            {"pricing_snapshot", std::move(pricing)}};
+}
+static json usage_snapshot_for_records(int days, long long now, const json& records) {
+    if (!now)
+        now = std::time(nullptr);
+    // Build calendar days, rather than assuming local days are always 24 hours.
+    time_t end = now;
+    tm midnight{};
+    localtime_r(&end, &midnight);
+    midnight.tm_hour = midnight.tm_min = midnight.tm_sec = 0;
+    midnight.tm_mday -= days - 1;
+    midnight.tm_isdst = -1;
+    const auto beginning = std::mktime(&midnight);
+    std::map<std::string, json> daily;
+    for (int i = 0; i < days; ++i) {
+        tm day = midnight;
+        day.tm_mday += i;
+        day.tm_isdst = -1;
+        daily[date(std::mktime(&day))] = {{"requests", 0LL},
+                                          {"measured_requests", 0LL},
+                                          {"tokens", 0LL},
+                                          {"input", 0LL},
+                                          {"output", 0LL},
+                                          {"cached", 0LL},
+                                          {"estimated_api_cost", 0.0},
+                                          {"priced_requests", 0LL},
+                                          {"unknown_pricing_requests", 0LL},
+                                          {"reported_cost_requests", 0LL},
+                                          {"catalog_cost_requests", 0LL},
+                                          {"configured_cost_requests", 0LL},
+                                          {"local_requests", 0LL},
+                                          {"subscription_requests", 0LL},
+                                          {"missing_usage_requests", 0LL}};
+    }
+    std::map<std::string, json> subscriptions;
+    long long legacy_requests = 0;
+    for (const auto& record : records) {
+        if (!record.is_object())
+            continue;
+        const long long timestamp = record.value("started_at", record.value("created_at", 0LL));
+        if (!timestamp) {
+            ++legacy_requests;
+            continue;
+        }
+        if (timestamp < beginning || timestamp > now)
+            continue;
+        const auto found = daily.find(date(timestamp));
+        if (found == daily.end())
+            continue;
+        auto& day = found->second;
+        auto add = [&](const char* key, long long value = 1) {
+            day[key] = day[key].get<long long>() + value;
+        };
+        add("requests");
+        const auto details = record.contains("tokens") ? record : request_usage_details(record, record.value("usage", json::object()));
+        const auto measured = details.value("tokens", json::object());
+        if (measured.value("measured", false)) {
+            add("measured_requests");
+            for (const char* key : {"input", "output", "cached"})
+                add(key, measured.value(key, 0LL));
+            add("tokens", measured.value("total", 0LL));
+        } else
+            add("missing_usage_requests");
+        const auto estimate = record.value("price_estimate", json::object());
+        const auto status = estimate.value("status", "unknown_pricing");
+        if (status == "subscription" || record.value("billing_kind", "") == "subscription") {
+            add("subscription_requests");
+            auto provider = record.value("provider", "");
+            if (provider.empty())
+                provider = "unknown";
+            auto& plan = subscriptions[provider];
+            if (plan.is_null())
+                plan = {{"provider", provider}, {"requests", 0LL},     {"measuredRequests", 0LL}, {"missingUsageRequests", 0LL},
+                        {"inputTokens", 0LL},   {"outputTokens", 0LL}, {"cachedTokens", 0LL},     {"totalTokens", 0LL}};
+            auto increment = [&](const char* key, long long value = 1) {
+                plan[key] = plan[key].get<long long>() + value;
+            };
+            increment("requests");
+            if (measured.value("measured", false)) {
+                increment("measuredRequests");
+                increment("inputTokens", measured.value("input", 0LL));
+                increment("outputTokens", measured.value("output", 0LL));
+                increment("cachedTokens", measured.value("cached", 0LL));
+                increment("totalTokens", measured.value("total", 0LL));
+            } else {
+                increment("missingUsageRequests");
+            }
+        } else if (status == "estimated_api_cost" && estimate.contains("amount") && estimate["amount"].is_number()) {
+            add("priced_requests");
+            day["estimated_api_cost"] = day["estimated_api_cost"].get<double>() + estimate["amount"].get<double>();
+            // Records written before cost_source existed were configured or built-in rates.
+            const auto source = estimate.value("cost_source", "configured");
+            add(source == "reported"  ? "reported_cost_requests"
+                : source == "catalog" ? "catalog_cost_requests"
+                : source == "local"   ? "local_requests"
+                                      : "configured_cost_requests");
+        } else
+            add("unknown_pricing_requests");
+    }
+    json result = {{"days", days},      {"daily", json::array()},  {"undated_legacy_requests", legacy_requests},
+                   {"currency", "USD"}, {"scope", "all_sessions"}, {"timezone", "local"}};
+    for (const auto& item : daily) {
+        auto day = item.second;
+        day["date"] = item.first;
+        result["daily"].push_back(std::move(day));
+    }
+    result["subscriptions"] = json::array();
+    for (auto& [provider, totals] : subscriptions)
+        result["subscriptions"].push_back(std::move(totals));
+    return result;
+}
+
+json usage_snapshot(int days, long long now) {
+    if (days < 1 || days > 3650)
+        throw std::invalid_argument("Usage period must be 1 to 3650 days");
+    return usage_snapshot_for_records(days, now, usage_records());
+}
+
+double usage_cost_today() {
+    const auto snapshot = usage_snapshot(1);
+    double total = 0;
+    for (const auto& day : snapshot.value("daily", json::array()))
+        if (day.contains("estimated_api_cost") && day["estimated_api_cost"].is_number())
+            total += day["estimated_api_cost"].get<double>();
+    return total;
+}
+
+json usage_dashboard_snapshot(int days, long long now) {
+    if (!now)
+        now = std::time(nullptr);
+    if (days < 1 || days > 3650)
+        throw std::invalid_argument("Usage period must be 1 to 3650 days");
+    const auto records = usage_records();
+    const auto daily = usage_snapshot_for_records(days, now, records);
+    const auto empty_totals = [] {
+        return json{{"modelTurns", 0LL},      {"inputTokens", 0LL}, {"outputTokens", 0LL},          {"cachedTokens", 0LL},
+                    {"reasoningTokens", 0LL}, {"totalTokens", 0LL}, {"estimatedCostMicrousd", 0LL}, {"cacheSavingsMicrousd", 0LL}};
+    };
+    const auto accumulate = [](json& total, const json& event) {
+        total["modelTurns"] = total["modelTurns"].get<long long>() + 1;
+        const auto tokens = event.value("tokens", json::object());
+        if (tokens.value("measured", false)) {
+            for (const auto& key : std::vector<std::pair<const char*, const char*>>{{"inputTokens", "input"},
+                                                                                    {"outputTokens", "output"},
+                                                                                    {"cachedTokens", "cached"},
+                                                                                    {"reasoningTokens", "reasoning"},
+                                                                                    {"totalTokens", "total"}})
+                total[key.first] = total[key.first].get<long long>() + tokens.value(key.second, 0LL);
+        }
+        const auto price = event.value("price_estimate", json::object());
+        if (price.value("status", "") == "estimated_api_cost" && price.contains("amount") && price["amount"].is_number()) {
+            const double amount = price["amount"].get<double>() * 1000000.0;
+            if (std::isfinite(amount) && amount >= 0 && amount < static_cast<double>(std::numeric_limits<long long>::max()))
+                total["estimatedCostMicrousd"] = total["estimatedCostMicrousd"].get<long long>() + std::llround(amount);
+        }
+    };
+    std::map<std::string, json> timeline, models, sessions, model_timeline;
+    for (const auto& day : daily["daily"]) {
+        auto total = empty_totals();
+        total["date"] = day["date"];
+        timeline[day["date"].get<std::string>()] = std::move(total);
+    }
+    json totals = empty_totals();
+    json completeness = {{"measuredRequests", 0LL},       {"missingUsageRequests", 0LL}, {"subscriptionRequests", 0LL},
+                         {"unknownPricingRequests", 0LL}, {"reportedCostRequests", 0LL}, {"estimatedCostRequests", 0LL},
+                         {"localRequests", 0LL}};
+    for (auto event : records) {
+        const auto timestamp = event.value("started_at", event.value("created_at", 0LL));
+        const auto day = date(timestamp);
+        if (!timestamp || timestamp > now || !timeline.count(day))
+            continue;
+        if (!event.contains("tokens"))
+            event.update(request_usage_details(event, event.value("usage", json::object())));
+        const std::string provider = event.value("provider", "").empty() ? "unknown" : event.value("provider", "");
+        const std::string model = event.value("model", "").empty() ? "unknown" : event.value("model", "");
+        const std::string model_key = provider + "\n" + model;
+        const std::string session = event.value("session_id", "unknown");
+        if (!models.count(model_key)) {
+            models[model_key] = empty_totals();
+            models[model_key].update({{"provider", provider}, {"model", model}});
+        }
+        if (!sessions.count(session)) {
+            sessions[session] = empty_totals();
+            sessions[session].update(
+                {{"sessionId", session}, {"displayName", event.value("display_name", session)}, {"lastOccurredAt", 0LL}});
+        }
+        const std::string daily_key = day + "\n" + model_key;
+        if (!model_timeline.count(daily_key)) {
+            model_timeline[daily_key] = empty_totals();
+            model_timeline[daily_key].update({{"date", day}, {"provider", provider}, {"model", model}});
+        }
+        for (json* target : {&totals, &timeline[day], &models[model_key], &sessions[session], &model_timeline[daily_key]})
+            accumulate(*target, event);
+        sessions[session]["lastOccurredAt"] = std::max(sessions[session]["lastOccurredAt"].get<long long>(), timestamp * 1000);
+        const bool measured = event["tokens"].value("measured", false);
+        const char* coverage = measured ? "measuredRequests" : "missingUsageRequests";
+        completeness[coverage] = completeness[coverage].get<long long>() + 1;
+        const auto price = event.value("price_estimate", json::object()).value("status", "unknown_pricing");
+        if (price == "subscription" || event.value("billing_kind", "") == "subscription")
+            completeness["subscriptionRequests"] = completeness["subscriptionRequests"].get<long long>() + 1;
+        else if (price != "estimated_api_cost")
+            completeness["unknownPricingRequests"] = completeness["unknownPricingRequests"].get<long long>() + 1;
+        else {
+            // Where the amount came from: the provider's own figure, a local model, or an estimate.
+            const auto source = event.value("price_estimate", json::object()).value("cost_source", "configured");
+            const char* key = source == "reported" ? "reportedCostRequests"
+                              : source == "local"  ? "localRequests"
+                                                   : "estimatedCostRequests";
+            completeness[key] = completeness[key].get<long long>() + 1;
+        }
+    }
+    const auto values = [](const auto& collection) {
+        json result = json::array();
+        for (const auto& item : collection)
+            result.push_back(item.second);
+        return result;
+    };
+    char zone[64];
+    const time_t time = now;
+    tm local{};
+    localtime_r(&time, &local);
+    std::strftime(zone, sizeof(zone), "%Z", &local);
+    return {{"scope", "local"},
+            {"rangeDays", days},
+            {"timezone", zone},
+            {"currency", "USD"},
+            {"totals", totals},
+            {"sessions", values(sessions)},
+            {"models", values(models)},
+            {"timeline", values(timeline)},
+            {"modelTimeline", values(model_timeline)},
+            {"completeness", completeness},
+            {"subscriptions", daily["subscriptions"]},
+            {"retention", "Statistics survive chat deletion. Clear statistics removes recorded totals without deleting chats."}};
+}
+} // namespace nebula::runtime

@@ -1,0 +1,47 @@
+#pragma once
+
+#include "json.hpp"
+#include "tui/buffered_output.hpp"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+using json = nlohmann::json;
+
+struct SessionEvent;
+
+namespace tui {
+
+void buffer_run_event(BufferedRunOutput& output, const SessionEvent& event);
+
+struct ToolPreview {
+    std::vector<std::string> lines;
+    bool truncated = false;
+};
+
+std::string compact_preview(std::string text, std::size_t max_len = 80);
+std::string format_tool_args(const json& args);
+ToolPreview format_tool_result(const json& result);
+std::string format_tool_name(const std::string& name);
+
+void render_event_output(const std::string& text);
+void render_user_message(const std::string& text);
+void render_assistant_message(const std::string& text);
+void render_thinking_message(const std::string& text);
+void render_event_message(const std::string& hook, const std::string& source, const std::string& text);
+// A notice (a background terminal or subagent finished), shown like a hook.
+void render_notice_message(const json& message);
+// Any event message: the [hook] header and, in gray, what it told the agent.
+void render_event(const json& message);
+void render_tool_call_pending(const std::string& name, const json& args, const std::string& status = "");
+void render_tool_call_result(const std::string& name, const json& args, const json& result, bool clear_line = false,
+                             const std::string& approval_context = "", bool edit_previewed = false);
+// Live completion follows an already printed header; streamed output is not repeated.
+void render_tool_result_body(const std::string& name, const json& args, const json& result, bool streamed = false,
+                             bool edit_previewed = false);
+void render_tool_approval_context(const std::string& prompt, const std::string& name, const json& args);
+std::string format_approval_prompt(const std::string& prompt);
+void render_recent_messages(const json& messages, std::size_t count = 5, bool full_users = false);
+
+} // namespace tui

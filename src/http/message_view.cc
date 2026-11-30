@@ -1,0 +1,119 @@
+#include "http/message_view.hpp"
+#include "tools/presentation.hpp"
+
+#include <sstream>
+#include <string>
+
+static std::string legacy_command_name(const json& previous) {
+    if (previous.value("role", "") != "user")
+        return "";
+    const std::string content = previous.value("content", "");
+    if (content.empty() || content[0] != '/' || content.find('\n') != std::string::npos)
+        return "";
+    std::istringstream input(content.substr(1));
+    std::string name;
+    input >> name;
+    return name == "help" || name == "context" || name == "cwd" || name == "effort" || name == "security" || name == "agent" ||
+                   name == "safe" || name == "unsafe"
+               ? name
+               : "";
+}
+
+static std::string clean_terminal_text(const std::string& input) {
+    std::string output;
+    for (size_t i = 0; i < input.size(); ++i) {
+        if (input[i] == '\033' && i + 1 < input.size() && input[i + 1] == '[') {
+            i += 2;
+            while (i < input.size() && !(input[i] >= '@' && input[i] <= '~'))
+                ++i;
+        } else if (input[i] != '\r')
+            output += input[i];
+    }
+    return output;
+}
+
+json collapse_messages_for_api(const json& raw) {
+    json out = json::array();
+    size_t i = 0;
+
+    auto consume_tools = [&](size_t start) -> size_t {
+        json calls = json::array();
+        size_t j = start;
+        while (j < raw.size()) {
+            const std::string role = raw[j].value("role", "");
+            if (role != "tool_use")
+                break;
+
+            const std::string name = raw[j].value("name", "");
+            const json args = raw[j].value("args", json::object());
+            json call = {{"id", raw[j].value("id", "")},
+                         {"item_id", raw[j].value("item_id", "")},
+                         {"name", name},
+                         {"args", args},
+                         {"display", tool_display_metadata(name, args)}};
+            if (raw[j].contains("created_at_ms"))
+                call["created_at_ms"] = raw[j]["created_at_ms"];
+            if (j + 1 < raw.size() && raw[j + 1].value("role", "") == "tool_result") {
+                call["result"] = raw[j + 1].value("result", json::object());
+                if (raw[j + 1].contains("completed_at_ms"))
+                    call["completed_at_ms"] = raw[j + 1]["completed_at_ms"];
+                j += 2;
+            } else {
+                j += 1;
+            }
+            calls.push_back(call);
+        }
+        if (!calls.empty() && !out.empty()) {
+            out.back()["tool_calls"] = calls;
+            if (!out.back().contains("created_at_ms") && calls.front().contains("created_at_ms")) {
+                out.back()["created_at_ms"] = calls.front()["created_at_ms"];
+            }
+            if (calls.back().contains("completed_at_ms"))
+                out.back()["completed_at_ms"] = calls.back()["completed_at_ms"];
+        }
+        return j;
+    };
+
+    while (i < raw.size()) {
+        const size_t start_index = i;
+        const size_t output_size = out.size();
+        const std::string role = raw[i].value("role", "");
+        if (role == "event" &&
+            (raw[i].value("silent", false) ||
+             (raw[i].value("hook", "") == "workspace" && raw[i].value("passive", false) && !raw[i].value("change_id", "").empty()))) {
+            ++i;
+            continue;
+        }
+        if (role == "user" || role == "event" || role == "thinking" || role == "command") {
+            out.push_back(raw[i]);
+            ++i;
+        } else if (role == "assistant") {
+            const std::string legacy = out.empty() ? "" : legacy_command_name(out.back());
+            if (!legacy.empty() && (i + 1 >= raw.size() || raw[i + 1].value("role", "") != "tool_use")) {
+                json command = raw[i];
+                command["role"] = "command";
+                command["command"] = legacy;
+                command["format"] = "text";
+                command["content"] = clean_terminal_text(raw[i].value("content", ""));
+                out.push_back(std::move(command));
+            } else {
+                out.push_back(raw[i]);
+            }
+            i = consume_tools(i + 1);
+        } else if (role == "tool_use") {
+            json assistant = {{"role", "assistant"}, {"content", ""}};
+            if (raw[i].contains("created_at_ms"))
+                assistant["created_at_ms"] = raw[i]["created_at_ms"];
+            out.push_back(std::move(assistant));
+            i = consume_tools(i);
+        } else {
+            ++i;
+        }
+        if (out.size() > output_size) {
+            out.back()["history_start_index"] = start_index;
+            out.back()["history_end_index"] = i - 1;
+        }
+    }
+
+    return out;
+}

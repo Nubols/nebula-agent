@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""A fake `claude` for Nebula's tests.
+
+It answers `auth status`, the model list, and stream-json sessions in which
+the "model" calls Nebula's tools through Nebula's MCP server (control
+requests on stdout, answers on stdin), as Claude Code does.
+
+Environment: CLAUDE_AUTH_FIXTURE (sign-in method), CLAUDE_TOOL_FIXTURE (call
+read_file before answering), CLAUDE_EXPIRED_FIXTURE (rejected credentials),
+CLAUDE_SESSION_LOG (a file where each process notes the turns it served).
+"""
+import json
+import os
+import sys
+import time
+
+method = os.environ.get("CLAUDE_AUTH_FIXTURE", "claude.ai")
+args = sys.argv[1:]
+
+if args == ["auth", "status", "--json"]:
+    print(json.dumps({"loggedIn": method != "signed_out", "authMethod": method}))
+    sys.exit(1 if method == "signed_out" else 0)
+
+if "--system-prompt-file" not in args:
+    # The model list: an initialize request with no session behind it.
+    init = json.loads(sys.stdin.read())
+    assert init["type"] == "control_request" and init["request"]["subtype"] == "initialize"
+    print(json.dumps({"type": "control_response", "response": {"request_id": init["request_id"], "subtype": "success",
+          "response": {"models": [
+              {"value": "default", "resolvedModel": "claude-opus-5-5"},
+              {"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus"},
+              {"value": "sonnet", "resolvedModel": "claude-sonnet-5-5", "displayName": "Sonnet"},
+              {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku",
+               "description": "Haiku 5.5 · Fastest for quick answers"},
+              {"value": "claude-fable-5-2[1m]", "resolvedModel": "claude-fable-5-2", "displayName": "Fable",
+               "description": "Fable 5.2 · Most capable"},
+          ]}}}))
+    sys.exit(0)
+
+# A session. Nebula's tools come through its MCP server; Claude Code's own
+# tools, settings and the old text call format are all off.
+assert args[args.index("--tools") + 1] == "" and "--no-session-persistence" in args
+assert args[args.index("--input-format") + 1] == "stream-json" and "--include-partial-messages" in args
+assert "--safe-mode" not in args and "--max-turns" not in args and "--print" not in args, args
+assert args[args.index("--allowedTools") + 1] == "mcp__nebula__*" and "--strict-mcp-config" in args
+system = open(args[args.index("--system-prompt-file") + 1]).read()
+assert "## Available Tools" not in system and "<tool_call>" not in system, system[-500:]
+servers = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]
+
+log_path = os.environ.get("CLAUDE_SESSION_LOG")
+
+
+def note(text):
+    if log_path:
+        with open(log_path, "a") as log:
+            log.write(f"{os.getpid()} {text}\n")
+
+
+note("cwd " + os.getcwd())
+if "## Working directory" in system:
+    assert os.getcwd() in system, "session prompt and Claude process directory disagree"
+
+trace_path = os.environ.get("CLAUDE_FIXTURE_TRACE")
+
+
+def trace(direction, item):
+    if trace_path:
+        with open(trace_path, "a") as trace_file:
+            trace_file.write(f"{direction} {json.dumps(item)[:300]}\n")
+
+
+def out(item):
+    trace(">", item)
+    print(json.dumps(item), flush=True)
+
+
+queued = []
+
+
+def read_stdin():
+    line = sys.stdin.readline()
+    if not line:
+        sys.exit(0)
+    trace("<", json.loads(line))
+    return json.loads(line)
+
+
+def read():
+    """The next message, including ones that arrived while waiting for an answer."""
+    return queued.pop(0) if queued else read_stdin()
+
+
+requests = [0]
+
+
+def ask(request):
+    """A control request to Nebula; returns its response."""
+    requests[0] += 1
+    request_id = f"fixture_{requests[0]}"
+    out({"type": "control_request", "request_id": request_id, "request": request})
+    while True:
+        message = read_stdin()
+        if message.get("type") == "control_response" and message["response"]["request_id"] == request_id:
+            assert message["response"]["subtype"] == "success", message
+            return message["response"]["response"]
+        queued.append(message)
+
+
+def mcp(name, params=None, rpc_id=None):
+    message = {"jsonrpc": "2.0", "method": name}
+    if params is not None:
+        message["params"] = params
+    if rpc_id is not None:
+        message["id"] = rpc_id
+    return ask({"subtype": "mcp_message", "server_name": "nebula", "message": message})["mcp_response"]
+
+
+def stream(kind, **data):
+    out({"type": "stream_event", "event": {"type": kind, **data}})
+
+
+def reply(text, usage, tool=None):
+    """One model message, streamed as Claude Code streams it."""
+    stream("message_start", message={"usage": {**usage, "output_tokens": 1}})
+    for piece in [text[i:i + 4] for i in range(0, len(text), 4)]:
+        stream("content_block_delta", index=0, delta={"type": "text_delta", "text": piece})
+    if tool:
+        stream("content_block_start", index=1, content_block={"type": "tool_use", **tool, "input": {}})
+    stream("message_delta", delta={"stop_reason": "tool_use" if tool else "end_turn"},
+           usage={"output_tokens": usage.get("output_tokens", 0)})
+    stream("message_stop")
+    content = ([{"type": "text", "text": text}] if text else []) + ([{"type": "tool_use", **tool}] if tool else [])
+    out({"type": "assistant", "message": {"role": "assistant", "content": content}})
+
+
+def result(text, usage, **extra):
+    out({"type": "result", "subtype": "success", "is_error": False, "result": text, "usage": usage, **extra})
+
+
+init = read()
+assert init["type"] == "control_request" and init["request"]["subtype"] == "initialize", init
+if "nebula" in servers:
+    assert servers["nebula"] == {"type": "sdk", "name": "nebula"} and init["request"]["sdkMcpServers"] == ["nebula"]
+    started = mcp("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}}, rpc_id=0)
+    assert started["result"]["serverInfo"]["name"] == "nebula", started
+    mcp("notifications/initialized")
+    listed = mcp("tools/list", rpc_id=1)["result"]["tools"]
+    names = {tool["name"] for tool in listed}
+    assert {"read_file", "bash", "terminal"} <= names, names
+    assert all(len(tool["description"]) <= 2048 for tool in listed)
+out({"type": "control_response", "response": {"subtype": "success", "request_id": init["request_id"], "response": {}}})
+
+tool_calls = 0
+seen_images = 0
+while True:
+    message = read()
+    if message.get("type") != "user":
+        continue
+    content = message["message"]["content"]
+    if isinstance(content, list):
+        images = [block for block in content if block.get("type") == "image"]
+        for image in images:
+            import base64
+            assert image["source"]["type"] == "base64"
+            assert image["source"]["media_type"] == "image/png"
+            assert base64.b64decode(image["source"]["data"]).startswith(b"\x89PNG\r\n\x1a\n")
+        seen_images += len(images)
+        note("images " + str(len(images)))
+        text = "\n\n".join(block["text"] for block in content if block.get("type") == "text")
+    else:
+        text = content
+    note("turn " + text.splitlines()[0][:60])
+    if "Still see attached" in text:
+        assert seen_images > 0, "Claude was sent a filename but no image blocks"
+    if os.environ.get("CLAUDE_EXPIRED_FIXTURE"):
+        out({"type": "result", "subtype": "success", "is_error": True,
+             "result": "Failed to authenticate. API Error: 401 OAuth access token is invalid."})
+        sys.exit(1)
+    out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+        "five_hour": {"utilization": 0.25, "resetsAt": int(time.time()) + 18000},
+        "seven_day": {"utilization": 0.5, "resetsAt": int(time.time()) + 604800},
+    }}})
+    # Claude Code reports cached input separately and the model's window in modelUsage.
+    cached = {"input_tokens": 1, "output_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 50}
+    if os.environ.get("CLAUDE_TOOL_FIXTURE"):
+        # The call is answered in this same process, never by a restart.
+        assert "<tool_result" not in text, text
+        tool_calls += 1
+        call_id = f"toolu_fixture_{tool_calls}"
+        reply("Reading it.", cached, {"id": call_id, "name": "mcp__nebula__read_file", "input": {"path": "probe.txt"}})
+        answer = mcp("tools/call", {"name": "read_file", "arguments": {"path": "probe.txt"},
+                                    "_meta": {"claudecode/toolUseId": call_id}}, rpc_id=10 + tool_calls)["result"]
+        assert "PROBE_CONTENT" in answer["content"][0]["text"] and not answer["isError"], answer
+        reply("tool-ok", cached)
+        result("Reading it.tool-ok", cached, modelUsage={"claude-sonnet-5-5": {"contextWindow": 1000000}})
+        continue
+    answer = "second-ok" if text.startswith("Second turn") else "claude-ok"
+    reply(answer, {"input_tokens": 12, "output_tokens": 3})
+    result(answer, {"input_tokens": 12, "output_tokens": 3}, total_cost_usd=0.0123)

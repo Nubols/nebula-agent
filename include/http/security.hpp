@@ -1,0 +1,29 @@
+#pragma once
+
+#include "httplib.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+struct HttpSecurityConfig {
+    std::string bind_address = "127.0.0.1";
+    std::string bearer_token;
+    std::vector<std::string> allowed_origins;
+};
+
+// Loads HTTP security settings. When no token is configured, a random token is
+// created once in the configured .nebula directory with owner-only permissions.
+HttpSecurityConfig load_http_security_config();
+
+// Per-process bind port override for runtime hosts; does not alter persisted settings.
+int load_http_port();
+
+// Returns an error for a configuration that would expose an unauthenticated or
+// wildcard-CORS control plane.
+std::optional<std::string> http_security_error(const HttpSecurityConfig& config);
+
+// Installs authentication and CORS policy for every route registered on server.
+// GET / and GET /health remain public liveness probes; all other requests need
+// Authorization: Bearer <token>.
+void install_http_security(httplib::Server& server, const HttpSecurityConfig& config);

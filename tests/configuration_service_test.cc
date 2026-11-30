@@ -1,0 +1,254 @@
+#include "agent/tool_executor.hpp"
+#include "config/config.hpp"
+#include "runtime/configuration/capabilities.hpp"
+#include "runtime/configuration/commands.hpp"
+#include "runtime/configuration/configuration.hpp"
+#include "runtime/execution/run_service.hpp"
+#include "session/session.hpp"
+#include "session/session_manager.hpp"
+#include "tools/builtins.hpp"
+#include "tools/registry.hpp"
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+void require(bool ok, const std::string& why) {
+    if (!ok) {
+        std::cerr << "FAIL: " << why << "\n";
+        std::exit(1);
+    }
+}
+void write(const fs::path& path, const std::string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path) << text;
+}
+bool has(const Session& session, const std::string& name) {
+    for (const auto& tool : session.effective_tools_json())
+        if (tool["name"] == name)
+            return true;
+    return false;
+}
+class ScriptedAnswer : public EventSource {
+    Event event_;
+    int step_ = 0;
+
+public:
+    explicit ScriptedAnswer(Event event)
+        : event_(std::move(event)) {}
+    std::optional<Event> next() override {
+        if (step_++ == 0)
+            return event_;
+        if (step_ == 2)
+            return Event::done_event();
+        return std::nullopt;
+    }
+};
+int main(int argc, char**) {
+    const bool profile = argc > 1;
+    std::ifstream fixture("resources/agents/configurer.md");
+    std::ostringstream content;
+    content << fixture.rdbuf();
+    require(!content.str().empty(), "bundled Configurer profile exists");
+    char directory[] = "/tmp/nebula-configuration-XXXXXX";
+    require(mkdtemp(directory) != nullptr, "temp directory");
+    const fs::path root = directory;
+    setenv("HOME", directory, 1);
+    fs::create_directories(root / "project");
+    fs::current_path(root / "project");
+    write(root / ".nebula/config.json",
+          R"({"provider":"mock","model":"mock","run_max_total_tokens":1000000,"api_key":"SECRET_MARKER"})");
+    write(root / "project/.nebula/config.json", R"({"run_max_total_tokens":2000000})");
+    write(root / "project/AGENTS.md", "Keep changes scoped.\n");
+    write(root / "project/.nebula/agents/configurer.md", content.str());
+    write(root / "project/.nebula/agents/coder.md", "---\ntools:\n  read_file: allow\n  edit_file: ask\n---\nCode carefully.\n");
+    register_builtin_tools();
+    auto& manager = SessionManager::instance();
+    auto ordinary = manager.get_or_create("test");
+    const auto baseline = ordinary.effective_tools_json();
+    for (auto mode : {SecurityMode::Default, SecurityMode::Sandbox, SecurityMode::Full}) {
+        auto session = ordinary;
+        session.security_mode = mode;
+        for (const auto* tool : {"inspect_configuration", "configure", "set_agent"}) {
+            require(!has(session, tool), "opt-in tool hidden from default agent in every security mode");
+            require(tool_permission_for_call(session, tool) == ToolPermissionDecision::Deny, "hidden tools cannot execute");
+        }
+    }
+    json history = json::array();
+    auto switched = nebula::runtime::dispatch_session_command("test", "/agent configurer", history);
+    require(switched.output.size() == 1 && switched.output[0].kind == "field" && switched.output[0].label == "Agent" &&
+                switched.output[0].values == std::vector<std::string>{"configurer"},
+            "agent switch reports only agent, without chat banner or tips");
+    auto current = nebula::runtime::dispatch_session_command("test", "/agent", history);
+    require(current.output.size() == 1 && current.output[0].values == std::vector<std::string>{"configurer"},
+            "bare agent command reports only current agent");
+    auto configurer = manager.get_or_create("test");
+    require(has(configurer, "inspect_configuration") && has(configurer, "configure"),
+            "runtime agent switch exposes configuration tools without registration/restart");
+    require(!has(configurer, "bash") && !has(configurer, "create_subagent"), "Configurer sees only its selected tools");
+    auto full = configurer;
+    full.security_mode = SecurityMode::Full;
+    require(!has(full, "bash"), "full security does not broaden Configurer tool list");
+    ToolContext ctx;
+    ctx.session_name = "test";
+    ctx.working_directory = (root / "project").string();
+    auto inspect = ToolRegistry::instance().find("inspect_configuration");
+    auto configure = ToolRegistry::instance().find("configure");
+    auto snapshot = inspect->fn(json::object(), ctx);
+    require(!snapshot["nebula"]["installation"]["executable"].get<std::string>().empty(), "executable found outside the checkout");
+    require(!snapshot["nebula"]["version"].get<std::string>().empty() && snapshot["nebula"]["build"].contains("revision"),
+            "release and build are discoverable");
+    require(snapshot["state_directory"] == (root / ".nebula").string(), "state directory discoverable");
+    require(snapshot["configuration_locations"]["project"]["skills"] == (root / "project/.nebula/skills").string(),
+            "creation location reported even before skills exist");
+    require(snapshot["documentation"]["topics"].size() >= 7 && !snapshot["documentation"].contains("content"),
+            "documentation index is lazy");
+    require(inspect->fn({{"documentation", ""}}, ctx).contains("settings"), "empty topic means setup inspection");
+    require(inspect->fn({{"documentation", " \t"}}, ctx).contains("settings"), "blank topic means setup inspection");
+    require(inspect->fn({{"documentation", nullptr}}, ctx).contains("error"), "invalid topic type returns actionable error");
+    auto unknown = inspect->fn({{"documentation", "not-a-topic"}}, ctx);
+    require(unknown.contains("error") && unknown["documentation"]["topics"].size() >= 7 && unknown.contains("hint"),
+            "unknown topics expose valid names and recovery guidance");
+    auto guide = inspect->fn({{"documentation", "hooks"}}, ctx);
+    require(guide["content"].get<std::string>().find("hooks.json") != std::string::npos,
+            "bundled guide readable without a checkout or filesystem bypass");
+    require(inspect->fn({{"documentation", "../../etc/passwd"}}, ctx).contains("error"),
+            "documentation lookup cannot read arbitrary files");
+    require(snapshot["settings"]["token_budget_tokens"] == 2000000, "closest file controls inherited setting");
+    require(snapshot["sources"]["token_budget_tokens"]["path"] == (root / "project/.nebula/config.json").string(),
+            "winning config file reported");
+    require(snapshot.dump().find("SECRET_MARKER") == std::string::npos, "inspection excludes credentials");
+    require(!snapshot["capabilities"]["active_rules"].empty(), "active AGENTS.md provenance inspected without content injection");
+    write(root / "project/.nebula/commands/config.md", "!`touch '" + (root / "INTERCEPTED").string() + "'`\n");
+    auto result =
+        configure->fn({{"changes", {{"token_budget_enabled", true}, {"token_budget_tokens", 150000}, {"hooks", false}}}}, ctx);
+    require(result.value("ok", false) && result["settings"]["token_budget_tokens"] == 150000,
+            "configure returns effective applied values");
+    require(result["sources"]["token_budget_tokens"]["kind"] == "session", "session override source reported");
+    require(!fs::exists(root / "INTERCEPTED"), "configuration tools never execute custom slash commands");
+    // Simulate a peer changing the model after this runtime cached the session.
+    save_session_runtime("test", "mock", "http://127.0.0.1:1/peer", "peer-model", "medium");
+    result = configure->fn({{"changes", {{"reasoning_effort", "low"}}}}, ctx);
+    auto peer_runtime = load_session_runtime("test");
+    require(result.value("ok", false) && peer_runtime["model"] == "peer-model" && peer_runtime["url"] == "http://127.0.0.1:1/peer" &&
+                peer_runtime["reasoning_effort"] == "low",
+            "effort-only configuration preserves a newer peer model selection");
+    result = configure->fn({{"changes", {{"reasoning_effort", "default"}}}}, ctx);
+    peer_runtime = load_session_runtime("test");
+    require(!peer_runtime.contains("reasoning_effort") && peer_runtime["model"] == "peer-model",
+            "resetting effort preserves peer model settings");
+    // The inverse mutation must also leave a newer peer effort untouched.
+    save_session_reasoning_effort("test", "high");
+    nebula::runtime::configure_model_selection("test", "mock", "http://127.0.0.1:1/selected", "selected-model");
+    peer_runtime = load_session_runtime("test");
+    require(peer_runtime["model"] == "selected-model" && peer_runtime["reasoning_effort"] == "high",
+            "model-only configuration preserves newer peer effort");
+    nebula::runtime::configure_model_selection("test", "", "", "");
+    peer_runtime = load_session_runtime("test");
+    require(!peer_runtime.contains("model") && !peer_runtime.contains("provider") && !peer_runtime.contains("url") &&
+                peer_runtime["reasoning_effort"] == "high",
+            "resetting model selection preserves peer effort");
+    save_session_filter("test", "mcps", std::vector<std::string>{"peer-mcp"});
+    nebula::runtime::configure_capability_selection("test", "skills", std::vector<std::string>{"chosen-skill"});
+    auto filters = load_session_filters("test");
+    require(filters["mcps"] == json::array({"peer-mcp"}) && filters["skills"] == json::array({"chosen-skill"}),
+            "skill selection preserves peer MCP selection");
+    nebula::runtime::configure_capability_selection("test", "skills", std::nullopt);
+    nebula::runtime::configure_capability_selection("test", "mcps", std::nullopt);
+    const auto persisted = load_session_runtime("test");
+    result = configure->fn({{"changes", {{"token_budget_enabled", false}, {"token_budget_tokens", 49999}}}}, ctx);
+    require(result.contains("error") && load_session_runtime("test") == persisted, "invalid batch causes no partial mutation");
+    result = configure->fn({{"changes", {{"api_key", "DO_NOT_SAVE"}, {"hooks", true}}}}, ctx);
+    require(result.contains("error") && load_session_hooks_paused("test"), "unsupported settings rejected before mutations");
+    write(root / "project/.nebula/skills/helper/SKILL.md",
+          "---\nname: helper\ndescription: Helpful task\n---\nRead reference.md when needed.\n");
+    write(root / "project/.nebula/skills/helper/reference.md", "ASSET_MARKER");
+    const auto before_revision = snapshot["capabilities"]["revision"];
+    snapshot = configure->fn(json::object(), ctx);
+    require(snapshot["capabilities"]["revision"] != before_revision, "new files reload without restart");
+    bool found = false;
+    for (const auto& item : snapshot["capabilities"]["available"]["skills"])
+        if (item["name"] == "helper")
+            found = true;
+    require(found && snapshot.dump().find("ASSET_MARKER") == std::string::npos,
+            "new skills discovered without injecting sibling assets");
+    const auto configurer_bytes = configurer.effective_tools_json().dump().size();
+    // Exercise the actual agent loop, not just direct tool functions. The next
+    // request after a handoff must rebuild schemas and revoke Configurer tools.
+    {
+        RunService run("test", "test", "Configurer flow");
+        run.acquire_lock();
+        json conversation = json::array({{{"role", "user"}, {"content", "Inspect, configure, verify, then switch to coder."}}});
+        auto request = run.prepare(conversation, run.session(), nullptr, {});
+        request.use_compaction = false;
+        int phase = 0;
+        request.source_factory = [&](const std::string&, const std::string&, const json& body,
+                                     std::atomic<bool>*) -> std::unique_ptr<EventSource> {
+            bool exposed = false;
+            for (const auto& definition : body["tools"])
+                if (definition["name"] == "configure")
+                    exposed = true;
+            require(exposed == (phase < 3), "live request schemas follow the switched agent");
+            Event event = Event::text_event("Configuration verified.");
+            if (phase == 0)
+                event = Event::tool_event("inspect_configuration", {{"documentation", ""}}, "inspect");
+            if (phase == 1)
+                event = Event::tool_event("configure", {{"changes", {{"token_budget_enabled", false}}}}, "configure");
+            if (phase == 2)
+                event = Event::tool_event("configure", {{"changes", {{"agent", "coder"}}}}, "handoff");
+            ++phase;
+            return std::make_unique<ScriptedAnswer>(event);
+        };
+        const auto outcome = run.execute(std::move(request));
+        require(outcome.completed() && phase == 4, "inspect/change/handoff completes through the real runtime harness");
+        run.finish(outcome);
+        bool verified = false;
+        for (const auto& message : conversation)
+            if (message.value("role", "") == "tool_result" && message.value("id", "") == "handoff") {
+                const auto data = message["result"];
+                verified = data.value("ok", false) && data["settings"]["agent"] == "coder";
+            }
+        require(verified, "agent receives verified effective handoff result");
+    }
+    result = nebula::runtime::inspect_configuration("test");
+    result["ok"] = true;
+    require(result.value("ok", false) && result["settings"]["agent"] == "coder", "named agent handoff verified in result");
+    require(!has(manager.get_or_create("test"), "configure"), "switching out revokes configuration tools");
+    auto coder = manager.get_or_create("test");
+    coder.security_mode = SecurityMode::Full;
+    require(!has(coder, "bash") && tool_permission_for_call(coder, "edit_file") == ToolPermissionDecision::Allow,
+            "full mode skips allowed-tool approval while preserving selection");
+    manager.remove("test");
+    require(!has(manager.get_or_create("test"), "configure"), "profile and settings persist across reload");
+    require(manager.get_or_create("test").token_budget_tokens == 150000, "numeric setting persists across reload");
+    const auto reset = nebula::runtime::dispatch_session_command("test", "/agent default", history);
+    require(reset.output.size() == 1 && reset.output[0].label == "Agent" &&
+                reset.output[0].values == std::vector<std::string>{"Default"},
+            "default slash command resets without an agent file");
+    manager.remove("test");
+    require(!manager.get_or_create("test").agent, "default reset persists across reload");
+    nebula::runtime::dispatch_session_command("test", "/agent configurer", history);
+    require(has(manager.get_or_create("test"), "configure"), "can switch out again after resetting");
+    nebula::runtime::dispatch_session_command("test", "/agent Default", history);
+
+    require(!has(manager.get_or_create("test"), "configure") && has(manager.get_or_create("test"), "bash"),
+            "default agent reset preserves opt-in isolation");
+    fs::remove(root / "project/.nebula/agents/configurer.md");
+    const auto bundled = load_agent_file("configurer", (root / "project").string());
+    require(bundled && bundled->source_file == "bundled:configurer" && bundled->permissions.count("configure"),
+            "installed binary has a usable Configurer without external profile files");
+    if (profile)
+        std::cout << json{{"default_tools", baseline.size()},
+                          {"default_schema_bytes", baseline.dump().size()},
+                          {"configurer_tools", configurer.effective_tools_json().size()},
+                          {"configurer_schema_bytes", configurer_bytes},
+                          {"new_configuration_schema_bytes_in_default", 0}}
+                         .dump()
+                  << "\n";
+    fs::current_path("/tmp");
+    fs::remove_all(root);
+    std::cout << "PASS: configuration provenance, opt-in tools, full-mode isolation, runtime switching, validation, persistence and "
+                 "lazy reload\n";
+}

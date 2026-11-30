@@ -1,0 +1,31 @@
+# Local state and credentials
+AGENTS.md
+/.nebula/
+/.codex/
+/.env
+/.env.*
+!.env.example
+
+# Generated builds, binaries and contributor metadata
+/obj/
+/nebula
+/nebulad
+/compile_commands.json
+/profiling/build/
+/profiling/results/
+
+# Interpreter caches and editor scratch files
+__pycache__/
+*.py[cod]
+*.swp
+*.swo
+*~
+
+# Private historical investigations and visual proposals
+/profiling/reports/
+/docs/architecture/validation.md
+/docs/architecture/event-channel-profiling.md
+/scripts/preview-*.sh
+
+# Local regression eval results
+/eval/

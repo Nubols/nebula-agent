@@ -1,0 +1,83 @@
+name: Linux artifact compatibility
+
+# Hosted jobs run only when explicitly requested.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Build controlled artifact and inspect ABI/CPU requirements
+        run: python3 scripts/release-linux.py --with-upgrade-fixture --output "$RUNNER_TEMP/nebula-release"
+      - name: Verify ABI guard rejection paths
+        run: python3 tests/compatibility/policy_test.py "$RUNNER_TEMP/nebula-release/artifact/nebula"
+      - name: Exact-artifact distro tests
+        run: |
+          python3 tests/compatibility/run.py --refresh \
+            --artifact "$RUNNER_TEMP/nebula-release/artifact" \
+            --release "$RUNNER_TEMP/nebula-release" \
+            --output "$RUNNER_TEMP/nebula-userlands"
+      - name: Installer safety and interruption
+        run: |
+          python3 tests/compatibility/install_test.py --release "$RUNNER_TEMP/nebula-release" \
+            --previous "$RUNNER_TEMP/nebula-release/upgrade-fixture" \
+            --output "$RUNNER_TEMP/nebula-userlands/installer.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-candidate
+          path: |
+            ${{ runner.temp }}/nebula-release
+            ${{ runner.temp }}/nebula-userlands
+          retention-days: 3
+
+  kernels:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: ${{ runner.temp }}/candidate
+      - name: Require real guest kernels
+        run: test -c /dev/kvm
+      - name: Build isolated VM tooling
+        run: docker build -f tests/compatibility/containers/vm.Dockerfile -t nebula-compat-vm:dev .
+      - name: Test unchanged Agent bytes on guest kernels
+        run: |
+          chmod +x "$RUNNER_TEMP/candidate/nebula-release/artifact/nebula"
+          python3 tests/compatibility/vm.py \
+            --artifact "$RUNNER_TEMP/candidate/nebula-release/artifact" \
+            --output "$RUNNER_TEMP/nebula-kernels"
+      - name: Qualify complete release evidence and test rejection paths
+        run: |
+          python3 tests/compatibility/certify.py \
+            --release "$RUNNER_TEMP/candidate/nebula-release" \
+            --userlands "$RUNNER_TEMP/candidate/nebula-userlands/results.json" \
+            --kernels "$RUNNER_TEMP/nebula-kernels/results.json" \
+            --installer "$RUNNER_TEMP/candidate/nebula-userlands/installer.json" \
+            --output "$RUNNER_TEMP/nebula-kernels/qualification.json"
+          python3 tests/compatibility/gate_test.py \
+            --release "$RUNNER_TEMP/candidate/nebula-release" \
+            --userlands "$RUNNER_TEMP/candidate/nebula-userlands/results.json" \
+            --kernels "$RUNNER_TEMP/nebula-kernels/results.json" \
+            --installer "$RUNNER_TEMP/candidate/nebula-userlands/installer.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-kernel-evidence
+          path: ${{ runner.temp }}/nebula-kernels
+          retention-days: 3

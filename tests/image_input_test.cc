@@ -1,0 +1,115 @@
+#include "linenoise.h"
+#include "remote/anthropic_source.hpp"
+#include "remote/openai_source.hpp"
+#include "remote/responses_source.hpp"
+#include "runtime/input_images.hpp"
+#include "runtime/paths.hpp"
+#include "tui/input_images.hpp"
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <openssl/evp.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static void discard_output(const char*, size_t) {}
+int main() {
+    char directory[] = "/tmp/nebula-image-input-XXXXXX";
+    assert(mkdtemp(directory));
+    const std::filesystem::path root(directory);
+    nebula::runtime::configure_paths({root.string(), (root / "nebula").string()});
+    const std::string encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3x8AAAAASUVORK5CYII=";
+    std::string png(encoded.size(), '\0');
+    const int length = EVP_DecodeBlock(reinterpret_cast<unsigned char*>(png.data()),
+                                       reinterpret_cast<const unsigned char*>(encoded.data()), encoded.size());
+    assert(length > 0);
+    png.resize(length - 1);
+    std::ofstream(root / "fixture.png", std::ios::binary).write(png.data(), png.size());
+    std::ofstream(root / "xclip") << "#!/bin/sh\ncat '" << (root / "fixture.png").string() << "'\n";
+    chmod((root / "xclip").c_str(), 0700);
+    const std::string path = root.string() + ":" + (getenv("PATH") ? getenv("PATH") : "");
+    setenv("PATH", path.c_str(), 1);
+    setenv("DISPLAY", ":test", 1);
+    unsetenv("WAYLAND_DISPLAY");
+    unsetenv("WSL_INTEROP");
+    unsetenv("WSL_DISTRO_NAME");
+    linenoiseSetOutputCallback(discard_output);
+    setenv("LINENOISE_ASSUME_TTY", "1", 1);
+    tui::setup_image_input();
+    char buffer[512] = {};
+    linenoiseState editor{};
+    editor.buf = buffer;
+    editor.buflen = sizeof(buffer) - 1;
+    editor.prompt = "";
+    editor.cols = 80;
+    editor.ifd = STDIN_FILENO;
+    editor.ofd = STDOUT_FILENO;
+    assert(linenoiseEditFeedChar(&editor, 22) == linenoiseEditMore);
+    assert(std::string(buffer) == "[Image 1]" && editor.pos == 9);
+    linenoiseEditFeedChar(&editor, 2);
+    assert(editor.pos == 0);
+    linenoiseEditFeedChar(&editor, 6);
+    assert(editor.pos == 9);
+    linenoiseEditFeedChar(&editor, 127);
+    assert(editor.len == 0 && editor.pos == 0);
+    linenoiseEditFeedChar(&editor, 22);
+    assert(std::string(buffer) == "[Image 2]");
+    const auto content = tui::attach_draft_images(buffer);
+    assert(content.find("[Image 2]\n\nAttached files:\n") == 0);
+    assert(std::distance(std::filesystem::directory_iterator(root / "nebula/clipboard"), std::filesystem::directory_iterator{}) == 1);
+    const auto images = nebula::runtime::input_images(content);
+    assert(images.size() == 1 && images[0].media_type == "image/png" && images[0].label == "[Image 2]");
+    json request = {{"system", ""}, {"messages", json::array({{{"role", "user"}, {"content", content}}})}};
+    const auto responses = build_openai_responses_request(request, {{"model", "test"}});
+    assert(responses["input"][0]["content"].back()["type"] == "input_image");
+    assert(responses["input"][0]["content"][1]["text"] == "[Image 2]");
+    const auto chat = build_openai_chat_completions_request(request, {{"model", "test"}});
+    assert(chat["messages"][0]["content"].back()["type"] == "image_url");
+    const auto anthropic = build_anthropic_messages_request(request, {{"model", "test"}});
+    assert(anthropic["messages"][0]["content"].back()["source"]["media_type"] == "image/png");
+    linenoiseEditFeedChar(&editor, 127);
+    linenoiseEditFeedChar(&editor, 22);
+    assert(std::string(buffer) == "[Image 1]");
+    linenoiseEditFeedChar(&editor, 2);
+    linenoiseEditFeedChar(&editor, 4);
+    assert(editor.len == 0);
+    tui::attach_draft_images("");
+    // Platform bridges are subprocess adapters, tested without reading the user's clipboard.
+    std::ofstream(root / "wl-paste") << "#!/bin/sh\ncat '" << (root / "fixture.png").string() << "'\n";
+    chmod((root / "wl-paste").c_str(), 0700);
+    setenv("WAYLAND_DISPLAY", "wayland-test", 1);
+    linenoiseEditFeedChar(&editor, 22);
+    assert(std::string(buffer) == "[Image 1]");
+    linenoiseEditFeedChar(&editor, 23); // Ctrl+W must not split at the marker's internal space.
+    assert(editor.len == 0);
+    tui::attach_draft_images("");
+    std::ofstream(root / "powershell.exe") << "#!/bin/sh\nprintf '%s' '" << encoded << "'\n";
+    chmod((root / "powershell.exe").c_str(), 0700);
+    setenv("WSL_DISTRO_NAME", "test", 1);
+    linenoiseEditFeedChar(&editor, 22);
+    assert(std::string(buffer) == "[Image 1]");
+    const auto windows_content = tui::attach_draft_images(buffer);
+    assert(nebula::runtime::input_images(windows_content).size() == 1);
+    linenoiseEditFeedChar(&editor, 127);
+    for (const std::string sequence : {"[86;6u", "[118;6u", "[27;6;86~", "[27;6;118~", "[118;6:1u", "[118;6:2u"}) {
+        assert(linenoiseBufferInput(sequence.data(), sequence.size()) == 1);
+        assert(linenoiseEditFeedChar(&editor, 27) == linenoiseEditMore);
+        assert(std::string(buffer) == "[Image 1]");
+        linenoiseEditFeedChar(&editor, 127);
+        tui::attach_draft_images("");
+    }
+    const std::string release = "[118;6:3u";
+    assert(linenoiseBufferInput(release.data(), release.size()) == 1);
+    linenoiseEditFeedChar(&editor, 27);
+    assert(editor.len == 0); // Key release must not paste a second image.
+    const std::string alt_paste = "v";
+    assert(linenoiseBufferInput(alt_paste.data(), alt_paste.size()) == 1);
+    linenoiseEditFeedChar(&editor, 27);
+    assert(std::string(buffer) == "[Image 1]");
+    linenoiseEditFeedChar(&editor, 127);
+    tui::attach_draft_images("");
+    std::filesystem::current_path("/tmp");
+    std::filesystem::remove_all(root);
+}

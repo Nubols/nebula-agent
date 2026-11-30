@@ -1,0 +1,18 @@
+#pragma once
+
+#include "json.hpp"
+#include "remote/event_source.hpp"
+#include "remote/provider_protocol.hpp"
+
+#include <atomic>
+#include <memory>
+#include <string>
+
+using json = nlohmann::json;
+
+std::string effective_provider_for_session(const std::string& session_name);
+
+ProviderProtocol effective_protocol_for_session(const std::string& session_name, const std::string& provider, const std::string& url);
+
+std::unique_ptr<EventSource> make_provider_source(const std::string& provider, const std::string& url, const json& request,
+                                                  std::atomic<bool>* stop_flag);

@@ -1,0 +1,675 @@
+# HTTP API
+
+The agent exposes a REST + SSE API on `127.0.0.1:7777` by default. The port and
+bind address are configurable with `port` and `http_bind` in `config.json`.
+
+All responses are JSON unless noted. Except for `GET /`, `GET /health`, and the
+explicit liveness/readiness probes, every endpoint requires
+`Authorization: Bearer <token>`. Set the token with
+`NEBULA_HTTP_TOKEN` or `http_token`; otherwise Nebula creates an owner-only token
+at `~/.nebula/http-token`.
+
+CORS is disabled unless exact origins are listed in `http_allowed_origins` or
+`NEBULA_HTTP_ALLOWED_ORIGINS`. Wildcard origins are rejected. To expose the API
+on another interface, set `http_bind` explicitly; authentication remains required.
+
+```bash
+export NEBULA_HTTP_TOKEN="$(cat ~/.nebula/http-token)"
+```
+
+---
+
+## Provider sign-in
+
+All provider endpoints require the runtime bearer token. Cloud supplies its
+authenticated workspace gateway instead of exposing that token to the browser.
+Provider credentials belong to the runtime. See [Models](models.md) for the
+user-facing steps.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /auth/chatgpt` | Reports `authenticated`; never returns stored tokens. |
+| `POST /auth/chatgpt` | Starts a five-minute flow; returns `flow_id`, `authorization_url`, and `callback_supported: true`. |
+| `GET /auth/chatgpt/:flow_id` | Reports `pending`, `complete`, `error`, or `expired`, with a user-facing message. |
+| `DELETE /auth/chatgpt/:flow_id` | Cancels the pending attempt and releases its loopback listener. |
+| `POST /auth/chatgpt/:flow_id/callback` | Accepts JSON `{"callback_url":"..."}` from the user's browser; returns 202 when accepted or 400 when invalid. |
+| `DELETE /auth/chatgpt` | Removes this runtime's stored sign-in. |
+| `GET /auth/claude?refresh=1` | Checks the official CLI's current authentication state without returning credentials. |
+
+Remote ChatGPT completion accepts only the pending flow's exact loopback URL
+and OAuth state, rejects duplicate sensitive parameters and completed flows,
+and never fetches the supplied URL. The original runtime retains the PKCE
+verifier and performs token exchange and identity verification. Treat the
+callback URL as sensitive: send it only in the authenticated POST body, not in
+logs, analytics, browser storage, or a Cloud URL query.
+
+Claude installation/login runs through the host's terminal integration; it is
+not an unauthenticated runtime installer endpoint.
+
+## Health
+
+### `GET /`
+
+Returns `{"status": "ok"}`. Use as a liveness probe.
+
+### `GET /health/live`
+
+Unauthenticated process-liveness probe. A successful response means the HTTP
+process is alive; it does not guarantee initialization is complete.
+
+```json
+{"live":true,"status":"ok"}
+```
+
+### `GET /health/ready`
+
+Unauthenticated readiness probe for local launchers and managed workspace
+hosts. It returns `503` while Nebula is initializing or shutting down and `200`
+when the runtime can accept work.
+
+```json
+{"ready":true,"status":"ready"}
+```
+
+### `GET /version`
+
+Authenticated runtime and protocol version discovery.
+
+```json
+{"api_version":"1","name":"nebula","version":"0.1.0"}
+```
+
+### `GET /runtime/capabilities`
+
+Authenticated feature discovery. Clients should use these flags when a feature
+may differ between runtime versions. A feature set to `false` is explicitly not
+available in the running runtime.
+
+```json
+{
+  "name":"nebula",
+  "version":"0.1.0",
+  "api_version":"1",
+  "features":{
+    "chat_streaming":"sse",
+    "session_cwd":true,
+    "workspace_changes":true,
+    "workspace_revert":true
+  }
+}
+```
+
+---
+
+## Sessions
+
+A **session** is the runtime pairing of a chat with an optional agent configuration. Sessions are created automatically on first use and persist to disk — messages, overrides, and metadata survive process restarts and are reloaded on demand.
+
+Every session also has a persistent current directory inside the configured
+workspace. Relative Bash and file-tool paths resolve from this directory.
+
+### `PUT /chat/:name/cwd`
+
+Change a session's current directory without starting an agent turn. `path` may
+be workspace-relative or an absolute external project path, and must resolve to
+an existing directory. In Sandbox mode, the selected directory becomes the
+write boundary for that session.
+
+```json
+{"path":"projects/payments"}
+```
+
+The response is the updated session state, including `workspace_root`, `cwd`,
+and `cwd_updated_at_ms`. When an existing chat moves to a different directory,
+Nebula appends a passive `cwd_changed` event to its history. This informs the
+model on the next user turn without starting a turn by itself.
+
+### `GET /sessions`
+
+List all live sessions.
+
+**Response**
+
+```json
+{
+  "sessions": [
+    {
+      "chat": "2026-05-02-1430",
+      "agent": "build",
+      "description": "Focused build agent",
+      "model": "claude-sonnet-4-6"
+    },
+    {
+      "chat": "2026-05-02-1512"
+    }
+  ]
+}
+```
+
+Fields `agent`, `description`, and `model` are only present when the session has an agent definition.
+
+---
+
+## Chats
+
+### `GET /chats`
+
+List chats, their parent/child layout, effective agent, hook state, and any
+active run. `display_name` is the LLM-generated title when available; a client
+may show a temporary name until the first message has been titled. The order
+is already arranged for rendering as a session tree.
+
+**Response**
+
+```json
+{"chats": [{
+  "name": "main",
+  "display_name": "main",
+  "kind": "chat",
+  "parent_chat": null,
+  "depth": 0,
+  "run": null
+}]}
+```
+
+### `GET /runs/events`
+
+Long-lived `text/event-stream` connection for live activity indicators. The
+first event is a complete snapshot, followed by run lifecycle/status updates.
+
+```text
+data: {"type":"run_snapshot","runs":[]}
+data: {"type":"run_status","action":"started","run":{"chat":"main","status":"thinking"}}
+data: {"type":"run_status","action":"updated","run":{"chat":"main","status":"needs_input","input_prompt":"Allow tool?"}}
+data: {"type":"run_status","action":"finished","run":{"chat":"main","status":"done"}}
+data: {"type":"chat_title","chat":"main","display_name":"fix-login-flow"}
+```
+
+The stream emits heartbeats while idle and can be safely reconnected; each
+connection receives a fresh snapshot before incremental events.
+
+### `GET /mcps`
+
+Returns the configured MCP connection catalog without exposing raw credentials
+or connection settings. Each entry reports its `generation` and runtime `state`:
+`configured`, `loaded`, `stale`, `reconnecting`, or `failed`.
+
+### `POST /mcps`
+
+Creates or replaces a connection in the nearest workspace `mcp.json`. The
+request accepts a name, description, `transport` (`http` or `stdio`), and the
+corresponding URL or command array.
+
+Replacing a loaded connection marks its old generation stale immediately. New
+calls reconnect lazily using the replacement configuration, while an RPC already
+in progress finishes on its original connection. Failed replacements are reported
+as `failed` and never silently fall back to stale tools.
+
+### `PUT /agents/:name`
+
+Saves an agent Markdown document in the nearest workspace `.nebula/agents/`
+directory. The request body is `{"agent_md":"---\n..."}`.
+
+### `GET /chat/:name`
+
+Retrieve full message history for a chat. Tool calls and their results are collapsed into the preceding assistant message for readability.
+
+**Response**
+
+```json
+{
+  "chat": "main",
+  "messages": [
+    {
+      "role": "user",
+      "content": "refactor the auth module",
+      "created_at_ms": 1784649600000
+    },
+    {
+      "role": "assistant",
+      "content": "I'll start by reading the current implementation.",
+      "created_at_ms": 1784649601200,
+      "completed_at_ms": 1784649604300,
+      "tool_calls": [
+        {
+          "name": "read_file",
+          "args": {"path": "src/auth.cc"},
+          "result": {"content": "..."}
+        }
+      ]
+    },
+    {"role": "assistant", "content": "Here's my plan…"}
+  ]
+}
+```
+
+`created_at_ms` and `completed_at_ms` are Unix epoch timestamps used by clients
+for presentation and turn-duration reporting. They are session metadata only:
+Nebula removes them when projecting stored messages into model context, so the
+LLM never receives them. Older messages written before these fields existed may
+omit either timestamp.
+
+### `DELETE /chat/:name`
+
+Cancel any active turn, wait for it to finish, then delete the chat file and
+remove its session. The operation is idempotent and returns `204` even if the
+chat was already removed.
+
+### `POST /chat/:name/cancel`
+
+Request graceful cancellation of the active turn. The current provider
+response is allowed to finish so usage is recorded; no further tools or model
+requests are started. Partial assistant output is saved and the endpoint
+returns `202` with `{"ok":true,"status":"cancelling"}`. The request is
+`404` if no turn is active.
+
+### `GET /chat/:name/stream`
+
+Reconnect to an active turn's replayable SSE stream. Returns `204` when the chat
+has no active turn; this is an expected idle state, not an error.
+
+### `GET /chat/:name/events`
+
+Subscribe to hook and background-turn SSE events. A new connection replays the
+current active turn, then follows live events. Load completed history with
+`GET /chat/:name`; old completed turns are not duplicated into a new subscription.
+`X-Nebula-Replay-Policy: active-turn` identifies this behavior.
+
+The optional `?replay=tail` instead includes the retained completed tail, capped
+at 256 KiB or 256 events per bus. If earlier events were discarded, the stream
+first sends `{"type":"replay_reset","reason":"completed_history_trimmed",
+"history_required":true}`. Such a consumer must reload durable history rather
+than present a partial tail as a full answer. Active turns are fully retained;
+existing subscribers pin unread events until delivery or disconnect, so trimming
+does not interrupt their output.
+
+### Chat queue
+
+While a chat is busy, the user's new messages and the hooks that arrive for it
+wait in one queue, in arrival order, and each runs as its own turn when the
+previous one ends. Hooks never interrupt a turn. (Notices from a finished
+background terminal or subagent instead join the running turn before its next
+model request.)
+
+- `GET /chat/:name/queue` returns `{"items":[...]}` in run order. Each item is
+  `{"id", "kind": "message"|"hook", "label", "content", "steer"}`.
+- `POST /chat/:name/queue` with `{"message": "..."}` queues a message and
+  returns `202` with its `id`.
+- `DELETE /chat/:name/queue/:id` takes back one of the user's messages. Hooks
+  cannot be removed (`404`); pause hooks to stop them.
+- `POST /chat/:name/queue/:id/steer` stops the running turn and runs that
+  message next, ahead of waiting hooks, framed as an interruption (as Ctrl+S
+  in the TUI).
+
+Changes stream on `GET /chat/:name/events` as `{"type":"queue","items":[...]}`
+(only while something waits). A queued message's turn starts with
+`{"type":"queued_turn_start","message":{...}}`, then streams like any turn and
+ends with `hook_end`. A hook's `hook_start` is sent when it starts, not when it
+is queued.
+
+### Admission and overload
+
+The Runtime API retains its normal HTTP worker count and reserves four workers
+from long-lived SSE streams (one stream slot on pools with four or fewer workers).
+Excess streams or requests beyond bounded connection admission return `503`,
+`Retry-After: 1`, and
+`{"error":"runtime_overloaded","retry_after_seconds":1}` before a turn starts.
+This explicit response is safe to retry. A reset, arbitrary transport failure,
+or partial response is not equivalent to rejected admission; retrying those may
+duplicate work. Accepted normal connections are capped at 256, and the dedicated
+rejection lane at 32; kernel/network/client timeouts still apply outside those
+queues. Limits concern HTTP connections, not webhook fanout.
+
+### `GET /diagnostics/resources`
+
+Authenticated runtime resource counters: `sessions`, `event_buses`,
+`event_replay_bytes`, `event_replay_events`, `active_tasks`, `chat_mutexes`,
+`hook_order_entries`, and the completed replay byte/event limits. These report
+live ownership, not RSS or C++ allocation-stack attribution. The snapshot spans
+several separately locked registries, so inspect idle snapshots for leak/retention
+assertions rather than assuming an atomic cross-registry view during active work.
+The `allocator` object reports the startup arena policy and optional glibc
+arena used/free and mmap byte counters. These describe allocator ownership and
+caches, rather than resident pages; see `profiling/README.md` for overrides.
+
+### `POST /chat/:name/input`
+
+Respond to an input request with `{"id":"...","choice":0}`. The `id` may
+be the HTTP input id or the active run id for subagent/runtime input. Input
+requests remain open until answered or cancelled.
+
+### `PUT /chat/:name/hooks`
+
+Pause or resume hooks for a chat.
+
+```json
+{"paused": true}
+```
+
+---
+
+## Messaging
+
+### `POST /chat/:name`
+
+Send a message and receive a streaming response.
+
+**Request body**
+
+```json
+{
+  "message":  "user input text",
+  "agent":    "build",
+  "agent_md": "---\nmodel: gpt-4o\n---\nYou are a planner."
+}
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `message` | yes | User message text |
+| `agent` | no | Name of a `.nebula/agents/<name>.md` file. Applied on session creation only. |
+| `agent_md` | no | Inline raw agent.md markdown. Applied on session creation only. |
+
+`agent` and `agent_md` are ignored on subsequent requests to the same chat — use `PUT /chat/:name/agent` to change the agent after creation.
+
+**Response** — `text/event-stream`
+
+Each event is a JSON object on a `data:` line:
+
+```
+data: {"type":"thinking","content":"Let me consider the options…"}
+data: {"type":"text","content":"I'll refactor by extracting…"}
+data: {"type":"tool_call","name":"bash","args":{"cmd":"ls src/"}}
+data: {"type":"tool_result","name":"bash","result":{"output":"auth.cc\n","exit_code":0}}
+data: {"type":"text","content":"Here are the files."}
+data: {"type":"status","status":"stopped"}
+data: [DONE]
+```
+
+| Event type | Fields | Description |
+|------------|--------|-------------|
+| `text` | `content` | Streamed assistant text |
+| `thinking` | `content` | Transient live reasoning. It is not stored in chat history or sent back to the provider. |
+| `tool_call` | `name`, `args` | Tool about to execute |
+| `tool_result` | `name`, `result` | Tool execution result |
+| `status` | `status: "stopped"` | Turn stopped after the provider response drained |
+| `[DONE]` | — | Turn complete (literal string, not JSON) |
+
+---
+
+## Agent management
+
+### `PUT /chat/:name/agent`
+
+Set or replace the agent configuration for a session. Creates the session if it doesn't exist. Takes effect on the next turn.
+
+**Request body** — one of:
+
+```json
+{"agent": "reviewer"}
+```
+
+```json
+{"agent_md": "---\nmodel: gpt-4o\npermission:\n  bash: deny\n---\nYou are a reviewer."}
+```
+
+**Response** — `{"ok": true}` or `400` with an error message.
+
+---
+
+## Webhooks
+
+Webhook paths defined in `.nebula/hooks.json` are registered as `POST` routes on the same server.
+
+```
+POST /webhook/github    ← example path from hooks.json
+POST /webhook/linear
+```
+
+The agent processes the payload, renders the hook's prompt template, and runs an agent turn in the owning session(s). Returns `200 OK` immediately; the turn runs asynchronously.
+Webhook requests use the same bearer authentication as the rest of the API.
+
+See [hooks.md](hooks.md) for configuration details.
+
+---
+
+## Subscription usage
+
+`GET /usage?days=30` and the structured `/usage` command include
+`subscriptions` with recorded totals by provider. Each entry includes
+`requests`, `measuredRequests`, `missingUsageRequests`, `inputTokens`,
+`outputTokens`, `cachedTokens` and `totalTokens`. The token counts sum only
+requests with reported usage. Subscription usage is excluded from estimated
+API spend. These totals cover requests made through this Nebula runtime.
+Consult the provider's usage page for plan-wide usage and remaining limits.
+
+## Cost sources
+
+Each usage record's `price_estimate.cost_source` names where a priced amount
+came from: `reported` (what the provider said it charged), `catalog` (a
+models.dev list price), `configured` (`model_prices`) or `local` (a free local
+model). `GET /usage` daily rows count them as `reported_cost_requests`,
+`catalog_cost_requests`, `configured_cost_requests` and `local_requests`; the
+dashboard's `completeness` object has `reportedCostRequests`,
+`estimatedCostRequests` and `localRequests`. See
+[usage pricing](config.md#usage-pricing-snapshots).
+
+## Examples
+
+### Start a conversation
+
+```bash
+curl -N -X POST http://localhost:7777/chat/main \
+  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"message": "What files are in the src/ directory?"}' \
+  | grep '^data:' | sed 's/^data: //'
+```
+
+### Start a session with an agent
+
+```bash
+curl -N -X POST http://localhost:7777/chat/review-session \
+  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"message": "Review src/auth.cc", "agent": "reviewer"}'
+```
+
+### Change agent on an existing session
+
+```bash
+curl -X PUT http://localhost:7777/chat/review-session/agent \
+  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"agent": "build"}'
+```
+
+### Get chat history
+
+```bash
+curl -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  http://localhost:7777/chat/main | jq '.messages[] | {role, content}'
+```
+
+### Delete a chat
+
+```bash
+curl -X DELETE http://localhost:7777/chat/old-session \
+  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN"
+```
+# Chat search
+
+`GET /chats/search?q=redis&limit=20&offset=0` uses the same Runtime API
+authentication and workspace boundary as `/chats`. Empty queries return recent
+saved chats. Results include `name`, `display_name`, `project`, `cwd`,
+`workspace_root`, `agent`, `snippet`, and `updated_at_ms`. The envelope contains
+`chats`, matching `total`, unfiltered `total_chats`, `limit`, and `offset`.
+
+Whitespace-separated terms are literal, case-insensitive (ASCII), and all must
+match across title, project path, or user/assistant text. Title matches rank
+above project matches, then transcript matches; each group sorts newest first.
+Tools, system messages, and provider reasoning are excluded. Terminal/hidden
+subagents and transient chats follow the existing registry visibility rules.
+Limits are 1–100; offsets are nonnegative; queries are at most 512 UTF-8 bytes.
+Invalid parameters return 400. The rebuildable memory index reads changed
+transcripts only, checks metadata on each query, and evicts deleted files.
+# Workspace attachments
+
+`POST /files/upload?name=<encoded basename>&cwd=<project folder>` accepts raw file bytes with the
+same Runtime API authentication as chat requests. Returns `{ "path": "<absolute
+workspace path>", "size": <bytes> }`. Files are stored in
+`<project folder>/attachments` with unique names and owner-only permissions.
+The project folder defaults to the workspace root and must remain within it;
+each directory component is opened without following symlinks.
+Uploads never execute files. Filenames containing separators or control
+characters, and symlinked upload directories, are rejected. Maximum 10 MiB
+per request and 25 MiB retained attachment storage per attachment folder; remove old
+files to reclaim space. `DELETE /files/attachment?path=<absolute path>` removes
+an uploaded regular file in a workspace attachment folder, never arbitrary paths.
+The chat client uploads on selection, deletes on removal, and appends
+`Attached files:` followed by absolute paths to the user prompt.
+
+Permission requests use zero-based choices: 0 = Yes, 1 = Yes and auto-accept
+for this turn, 2 = No. Turn approval expires when the run ends and never
+persists a safe-command rule. A refusal returns declined: true with
+“What should Nebula do instead?” and ends the turn.
+
+command_result preserves runtime command data. /usage returns format
+usage with a daily snapshot; /config returns format config with effective
+settings. These snapshots are also saved in command history for reload.
+
+### Revision-checked configuration documents
+
+`GET /configuration/documents/{kind}/{name}?chat={session}` returns the
+writable document's `content`, `revision`, `exists`, and `source`. Supported
+kinds are `agents`, `skills`, `rules`, and `commands`. The optional session
+selects its working directory; otherwise the runtime workspace is used.
+This reads the writable target, not an inherited definition. An absent target
+returns empty content and revision `missing`, allowing an explicit new override.
+
+`PUT` to the same URL accepts `{"content":"...", "expected_revision":"..."}`.
+Capture the revision when opening the editor and retain it with the draft.
+A save validates the definition, acquires a cross-process lock, rereads the
+document, compares its revision, and replaces it atomically. It returns the
+new revision. A stale revision returns **409**, an absent revision **428**,
+and invalid content **400**; these failures leave the document unchanged.
+Reload or reconcile conflicting changes before retrying. Never fetch a fresh
+revision solely to bypass a conflict on an older draft.
+
+Packaged skills update their `SKILL.md` while preserving sibling files.
+Commands are saved as `.nebula/commands/<name>.md` prompt files and rules as `.nebula/rules/<name>.md`. Successful writes refresh the
+runtime capability catalogue; agent edits also refresh loaded profiles.
+Existing `PUT /agents/:name` and `PUT /capabilities/{skills|rules|commands}/:name`
+delegate to the same service and also require `expected_revision` in their
+existing request body. Text-capability deletes require the captured revision in
+the `If-Match` header. They return 409 when stale and 428 when absent.
+The document read response includes parsed `agent` or `skill` fields where
+applicable, derived from those same content bytes, so structured editors can
+keep a coherent draft and revision. An absent target can be populated from an
+inherited catalogue entry while retaining `missing` as its creation precondition.
+
+Structured `GET /configuration/entries/{hooks|mcps}/:name` returns `value`,
+`revision`, `exists`, `source`, and `shared_revision`. The revision covers the
+specific entry and its effective writable-layer metadata. Saves through existing
+`PUT /capabilities/hooks/:name` and `POST /mcps` require `expected_revision`;
+deletes require `If-Match`. These routes delegate to the same runtime service.
+The service locks the containing JSON document, rereads it, checks the entry's
+revision, and preserves unrelated entries and omitted credentials/extension
+fields. Invalid existing JSON is rejected rather than replaced with an empty
+configuration. Successful changes refresh discovery and the MCP catalogue.
+Hook sources retain the existing `reload_required` behavior.
+
+The document-level Telegram token is shared between hooks. When explicitly
+setting a nonempty `telegram_token`, also send the `expected_shared_revision`
+captured at editor opening. This prevents a new hook from bypassing conflicts on
+the shared token. Empty/omitted token fields retain the existing token.
+
+Deploy the matching frontend package with this API change; older clients do not
+supply preconditions and their text-document saves will be rejected with 428.
+
+Agent `EditFile` changes to configuration definitions use the same runtime
+persistence service. It validates the resulting document and compares the exact
+before-content under the same lock used by HTTP editing. A concurrent change
+produces a tool conflict without replacing the newer content. Ordinary file
+edits also lock their full read/match/replace operation, preserving disjoint
+changes from other file-tool writers.
+
+## Forking and editing
+
+`GET /chat/:name` returns `history_revision` and durable
+`history_start_index`/`history_end_index` on each projected message. Tool records
+folded into an assistant message are included in its end index.
+
+`POST /chat/:name/fork` accepts `{ "through_message": <history_end_index>,
+"history_revision": "<revision>" }` and returns HTTP 201 with `{ "chat":
+"<new session name>", "source": "<original>" }`. It copies session settings,
+recovery state and nested session files while trimming the conversation to the
+chosen reply. Concurrent changes return 409. The source project and chat remain
+unchanged; the fork receives an independent provider-routing identity.
+
+To edit the latest user turn, send the normal streaming `POST /chat/:name` with
+`message` containing the replacement and `replace_last_user` containing the exact
+original user message (including its attachment footer).
+The request also requires `replace_last_user_index`,
+`replace_last_user_created_at_ms`, and `replace_last_user_request_id` from that
+saved user message (`null` for missing legacy timestamp/request identity). These
+preconditions distinguish concurrent, identical user messages. A
+`user_accepted` SSE event confirms the saved index, timestamp and request identity;
+clients must await it before transferring draft attachment ownership.
+
+The runtime cancels and
+waits for any active work, then checks the latest persisted turn under the chat
+lock. It removes the latest user message and subsequent assistant work only if
+there has been no tool call. A changed original or any tool activity rejects the
+edit without modifying history or executing the replacement. Billing/request
+records remain intact. This editing operation is HTTP-only.
+
+`POST /chat/:name/images` accepts `{ "content": "<exact saved user message>" }`
+and returns `{ "images": [{ "label": "[Image 1]", "url": "data:image/..." }] }`.
+Only images referenced by a saved user message are exposed; a caller cannot use
+this endpoint to read arbitrary file paths. Normal Runtime API authentication
+applies to all of these routes.
+
+
+### ChatGPT plan sign-in
+
+The local runtime's `GET /auth/chatgpt` returns `authenticated`. Send
+`POST /auth/chatgpt` to start a loopback browser sign-in and receive a
+`flow_id` and `authorization_url`. Open the URL from a browser on the
+runtime's machine. Poll `GET /auth/chatgpt/:flow_id` for `pending`,
+`complete`, `error`, or `expired`. Use `DELETE /auth/chatgpt/:flow_id` to
+cancel. The runtime stores the resulting OAuth credentials locally.
+
+
+### Local Claude Code
+
+`GET /auth/claude` reports `authenticated` and a setup status. The local
+runtime checks the installed Claude Code CLI. Claude Code owns the login and
+credentials. When connected, `GET /models` lists the models the CLI resolves its picker
+aliases to, labelled with their versions, such as `Claude Haiku 5.5`. The
+runtime reuses a successful sign-in check for 30 seconds and the discovered
+model list for 5 minutes. OpenCode and ChatGPT account catalogs are also reused
+for 5 minutes per credential.
+If the CLI reports plan windows during a turn, `GET /usage` includes them in
+`claudeUsageWindows` with reset timestamps in Unix seconds. A window omits
+`usedPercent` when the CLI supplies only its reset time.
+
+
+### OpenRouter and Ollama
+
+`GET`, `POST` and `DELETE /auth/openrouter` work like the Firecrawl routes below:
+`authenticated` means a saved or environment key is available, `stored` that one
+was saved through the runtime, and the key is never returned. `GET /auth/ollama`
+returns `available`, `base_url` and the number of `models` the server lists, plus
+`error` when it answered but could not list models. A server that is not running
+is `available: false` without an error. `GET /models` includes both providers'
+models and marks Ollama configured while it serves models.
+
+### Firecrawl web tools
+
+`GET /auth/firecrawl` returns `authenticated` (a stored or environment key is
+available) and `stored` (a key was saved through the runtime). `POST
+/auth/firecrawl` with `{ "api_key": "fc-..." }` stores the key beneath the
+runtime's protected credential directory; `DELETE /auth/firecrawl` removes it
+and returns 204. Responses never include the key. The TUI equivalent is
+`/auth firecrawl`.

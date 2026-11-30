@@ -1,0 +1,11 @@
+#pragma once
+
+#include "json.hpp"
+
+#include <string>
+
+using json = nlohmann::json;
+
+std::string tool_display_label(const std::string& name);
+std::string tool_primary_argument(const std::string& name, const json& args);
+json tool_display_metadata(const std::string& name, const json& args);

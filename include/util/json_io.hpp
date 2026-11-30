@@ -1,0 +1,17 @@
+#pragma once
+
+#include "json.hpp"
+
+#include <string>
+
+using json = nlohmann::json;
+
+namespace nebula::json_io {
+
+json load_json(const std::string& path, const json& fallback);
+json load_object(const std::string& path);
+json load_array(const std::string& path);
+
+bool atomic_write_json(const std::string& path, const json& value, int indent = 2, int permissions = 0600);
+
+} // namespace nebula::json_io

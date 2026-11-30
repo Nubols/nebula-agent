@@ -1,0 +1,22 @@
+#pragma once
+#include "json.hpp"
+#include <optional>
+#include <string>
+#include <vector>
+struct Session;
+namespace nebula::runtime {
+// Neutral shared settings service: no terminal output, slash dispatch, or
+// credentials. Invalid requests are rejected before any mutation.
+// Serialize only initial runtime state; callers publish it with new-chat history.
+nlohmann::json initial_session_settings(const Session& session);
+
+// Internal model selectors already resolve/validate provider catalog entries.
+// This mutation preserves independently edited effort and other settings.
+void configure_capability_selection(const std::string& chat, const std::string& kind,
+                                    const std::optional<std::vector<std::string>>& selected);
+
+void configure_model_selection(const std::string& chat, const std::string& provider, const std::string& url, const std::string& model);
+nlohmann::json configuration_values(const std::string& chat, const nlohmann::json& messages);
+nlohmann::json inspect_configuration(const std::string& chat);
+nlohmann::json configure_session(const std::string& chat, const nlohmann::json& changes);
+} // namespace nebula::runtime

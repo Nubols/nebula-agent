@@ -1,0 +1,13 @@
+.git
+.codex
+.nebula
+.env
+.env.*
+obj
+nebula
+nebulad
+profiling/build
+profiling/results
+**/__pycache__
+compile_commands.json
+*.swp

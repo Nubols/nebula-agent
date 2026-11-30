@@ -1,0 +1,97 @@
+#include "runtime/runtime_info.hpp"
+#include "build_version.hpp"
+#include "platform/process.hpp"
+#include <filesystem>
+#include <sys/utsname.h>
+
+#include <atomic>
+#include <cstdlib>
+#include <string>
+#include <utility>
+
+namespace nebula::runtime {
+const char* const kVersion = NEBULA_BUILD_VERSION;
+namespace {
+
+std::atomic<bool> g_ready{false};
+
+} // namespace
+
+json version_json() {
+    const std::filesystem::path executable = nebula::platform::executable_path();
+    const bool error = executable.empty();
+    utsname platform{};
+    const bool has_platform = uname(&platform) == 0;
+    return {{"name", kName},
+            {"version", kVersion},
+            {"api_version", kApiVersion},
+            {"build", {{"revision", NEBULA_BUILD_REVISION}, {"dirty", NEBULA_BUILD_DIRTY}}},
+            {"installation",
+             {{"executable", error ? "" : executable.string()},
+              {"directory", error ? "" : executable.parent_path().string()},
+              {"os", has_platform ? platform.sysname : "unknown"},
+              {"architecture", has_platform ? platform.machine : "unknown"}}}};
+}
+
+json capabilities_json() {
+    json result = {{"name", kName},
+                   {"version", kVersion},
+                   {"api_version", kApiVersion},
+                   {"features",
+                    {{"agents", true},
+                     {"capability_management", true},
+                     {"chat_streaming", "sse"},
+                     {"explicit_workspace_paths", true},
+                     {"model_selection", true},
+                     {"provider_device_auth", true},
+                     {"pending_input", true},
+                     {"reasoning_effort", true},
+                     {"run_cancellation", true},
+                     {"security_modes", true},
+                     {"session_cwd", true},
+                     {"system_prompt_transparency", true},
+                     {"workspace_changes", true},
+                     {"workspace_revert", true}}}};
+    json metadata = external_metadata_json();
+    if (!metadata.empty())
+        result["runtime_metadata"] = std::move(metadata);
+    return result;
+}
+
+json external_metadata_json() {
+    const char* raw = std::getenv("NEBULA_RUNTIME_METADATA");
+    if (!raw || !*raw)
+        return json::object();
+    json parsed = json::parse(raw, nullptr, false);
+    return parsed.is_object() ? parsed : json::object();
+}
+
+std::string external_system_context() {
+    const char* raw = std::getenv("NEBULA_SYSTEM_CONTEXT");
+    if (!raw || !*raw)
+        return "";
+    constexpr std::size_t maximum_size = 16 * 1024;
+    std::string context(raw);
+    if (context.size() > maximum_size)
+        return "";
+    return context;
+}
+
+bool ready() {
+    return g_ready.load(std::memory_order_acquire);
+}
+
+void set_ready(bool value) {
+    g_ready.store(value, std::memory_order_release);
+}
+
+json liveness_json() {
+    return {{"status", "ok"}, {"live", true}};
+}
+
+json readiness_json() {
+    const bool is_ready = ready();
+    return {{"status", is_ready ? "ready" : "starting"}, {"ready", is_ready}};
+}
+
+} // namespace nebula::runtime

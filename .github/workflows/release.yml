@@ -1,0 +1,117 @@
+name: Release (manual)
+
+# Builds the prebuilt archives that scripts/install.sh and `nebula update`
+# download, and creates a DRAFT GitHub release for review. Nothing is public
+# until a maintainer publishes the draft; publishing makes it the "latest"
+# release that https://nubols.com/releases/agent/latest.txt redirects to.
+# Hosted jobs run only when explicitly requested (Actions → Release → Run workflow).
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also build the experimental macOS archives
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Build in the pinned Ubuntu 22.04 baseline
+        run: python3 scripts/release-linux.py --output "$RUNNER_TEMP/release"
+      - name: Smoke-test the archive in a clean Ubuntu 24.04
+        run: |
+          version=$(cat VERSION)
+          docker run --rm -v "$RUNNER_TEMP/release:/release:ro" ubuntu:24.04 sh -c "
+            apt-get update -qq && apt-get install -y -qq libcurl4t64 ca-certificates >/dev/null &&
+            mkdir /x && tar -xzf /release/v$version/nebula-linux-x86_64.tar.gz -C /x && /x/nebula --version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: ${{ runner.temp }}/release/v*/
+          if-no-files-found: error
+          retention-days: 3
+
+  macos:
+    if: inputs.macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            archive: nebula-darwin-arm64.tar.gz
+          - runner: macos-15-intel
+            archive: nebula-darwin-x86_64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      # Runs on macOS 13 and newer. OpenSSL's libcrypto is linked statically so
+      # users need no Homebrew; libcurl is the system's.
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: brew install openssl@3
+      - name: Build
+        run: make -j3 nebula LIBS="-lcurl $(brew --prefix openssl@3)/lib/libcrypto.a -lpthread"
+      - name: Check that only system libraries are linked
+        run: |
+          otool -L nebula
+          if otool -L nebula | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/)'; then
+            echo '::error::nebula links a non-system library'; exit 1
+          fi
+      - name: Portable tests
+        run: make -j3 platform_test doctor_test credential_helper_test cloud_providers_test
+      - name: Package
+        run: python3 scripts/package-release.py --binary nebula --archive ${{ matrix.archive }} --output "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.runner }}
+          path: ${{ runner.temp }}/release/v*/
+          if-no-files-found: error
+          retention-days: 3
+
+  draft:
+    needs: [linux, macos]
+    # Runs when macOS was skipped, but never after a failed build.
+    if: ${{ !cancelled() && needs.linux.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-*, path: artifacts }
+      - name: Merge archives and checksums
+        run: |
+          version=$(cat VERSION)
+          mkdir dist
+          find artifacts -path "*/v$version/*.tar.gz" -exec cp {} dist/ \;
+          cat artifacts/*/v"$version"/SHA256SUMS | sort -u -k2 > dist/SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
+          test "$(wc -l < dist/SHA256SUMS)" = "$(ls dist/*.tar.gz | wc -l)"
+          printf '%s\n' "$version" > dist/latest.txt
+          cp scripts/install.sh dist/install.sh
+          ls -l dist
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat VERSION)
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v$version already exists. Bump VERSION, or delete the draft first."; exit 1
+          fi
+          gh release create "v$version" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "Nebula $version" --generate-notes
+          echo "Draft release v$version created from $GITHUB_SHA. Review it, then publish." >> "$GITHUB_STEP_SUMMARY"

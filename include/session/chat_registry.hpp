@@ -1,0 +1,35 @@
+#pragma once
+
+#include "json.hpp"
+
+#include <string>
+#include <vector>
+
+using json = nlohmann::json;
+
+struct ChatEntry {
+    std::string name;
+    std::string display_name;
+    bool saved = false;
+    bool transient = false;
+    bool active = false;
+    bool hooks_paused = false;
+    bool has_hooks = false;
+    int depth = 0;
+    bool last_child = true;
+    bool has_next_sibling = false;
+    std::string agent;
+    std::string description;
+    std::string kind;
+    std::string parent_chat;
+    std::string purpose;
+    std::string status;
+    std::string summary;
+    bool terminal = false;
+};
+
+std::vector<ChatEntry> chat_registry_snapshot();
+json chat_registry_json();
+
+// Groups children beneath their parent and recomputes visible tree branches.
+std::vector<ChatEntry> nest_chat_entries(const std::vector<ChatEntry>& entries, bool prioritize_active = true);

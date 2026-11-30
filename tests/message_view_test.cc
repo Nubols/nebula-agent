@@ -1,0 +1,73 @@
+#include "http/message_view.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace {
+
+void require(bool condition, const std::string& message) {
+    if (condition)
+        return;
+    std::cerr << "FAIL: " << message << "\n";
+    std::exit(1);
+}
+
+} // namespace
+
+int main() {
+    json raw = json::array(
+        {{{"role", "user"}, {"content", "hello"}, {"created_at_ms", 1000}},
+         {{"role", "tool_use"}, {"name", "read_file"}, {"id", "call-1"}, {"args", {{"path", "README.md"}}}, {"created_at_ms", 1100}},
+         {{"role", "tool_result"},
+          {"name", "read_file"},
+          {"id", "call-1"},
+          {"result", {{"ok", true}}},
+          {"created_at_ms", 1100},
+          {"completed_at_ms", 1400}},
+         {{"role", "assistant"}, {"content", "done"}, {"created_at_ms", 1500}, {"completed_at_ms", 1700}}});
+
+    json view = collapse_messages_for_api(raw);
+    require(view.size() == 3, "tool activity collapses into an assistant message");
+    require(view[0].value("created_at_ms", 0LL) == 1000, "user timestamp survives the API projection");
+    require(view[1].value("created_at_ms", 0LL) == 1100 && view[1].value("completed_at_ms", 0LL) == 1400,
+            "tool timing becomes assistant turn timing");
+    require(view[1]["tool_calls"][0].value("created_at_ms", 0LL) == 1100 &&
+                view[1]["tool_calls"][0].value("completed_at_ms", 0LL) == 1400,
+            "tool timing remains available to the web transcript");
+    require(view[2].value("created_at_ms", 0LL) == 1500 && view[2].value("completed_at_ms", 0LL) == 1700,
+            "assistant timestamp survives the API projection");
+
+    json events = json::array({{{"role", "event"},
+                                {"hook", "workspace"},
+                                {"passive", true},
+                                {"change_id", "change-1"},
+                                {"trigger", "revert"},
+                                {"content", "legacy revert"}},
+                               {{"role", "event"},
+                                {"hook", "workspace"},
+                                {"passive", true},
+                                {"change_id", "change-1"},
+                                {"trigger", "revert"},
+                                {"silent", true},
+                                {"content", "new revert"}},
+                               {{"role", "event"}, {"hook", "gmail"}, {"content", "new mail"}}});
+    json visible = collapse_messages_for_api(events);
+    require(visible.size() == 1 && visible[0].value("content", "") == "new mail",
+            "workspace change notices stay out of chat without hiding other hooks");
+    json command = collapse_messages_for_api(json::array({{{"role", "user"}, {"content", "/context"}, {"command_input", true}},
+                                                          {{"role", "command"},
+                                                           {"command", "context"},
+                                                           {"format", "context"},
+                                                           {"content", "Context snapshot"},
+                                                           {"data", {{"limit", 100000}}}}}));
+    require(command.size() == 2 && command[1].value("role", "") == "command" && command[1]["data"].value("limit", 0) == 100000,
+            "structured command output survives the chat API projection");
+    json legacy = collapse_messages_for_api(
+        json::array({{{"role", "user"}, {"content", "/context"}}, {{"role", "assistant"}, {"content", "\033[90mContext\033[0m"}}}));
+    require(legacy[1].value("role", "") == "command" && legacy[1].value("content", "") == "Context",
+            "previous terminal-formatted command replies render as clean command results");
+
+    std::cout << "PASS: timestamped API message projection\n";
+    return 0;
+}

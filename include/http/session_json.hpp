@@ -1,0 +1,14 @@
+#pragma once
+
+#include "config/agent_md.hpp"
+#include "json.hpp"
+#include "session/session_manager.hpp"
+
+#include <string>
+
+using json = nlohmann::json;
+
+json agent_definition_json(const AgentDef& agent, bool include_agent_name = true);
+json agents_index_json();
+json session_state_json(const std::string& chat_name);
+json session_agent_json(const std::string& chat_name);

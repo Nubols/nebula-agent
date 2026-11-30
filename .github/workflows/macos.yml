@@ -1,0 +1,47 @@
+name: macOS
+
+# Builds and tests the macOS port on GitHub's Apple Silicon and Intel runners.
+# Hosted jobs run only when explicitly requested (Actions → macOS → Run workflow).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel] # arm64, x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install OpenSSL 3
+        run: brew install openssl@3
+      - name: Build
+        run: make -j3 nebula nebulad
+      - name: Version and doctor
+        run: |
+          ./nebula --version
+          ./nebula doctor || true
+      # Tests that do not depend on Linux-only features (Landlock, inotify,
+      # /proc). The full suite runs on Linux.
+      - name: Portable tests
+        run: >-
+          make -j3 platform_test model_catalog_test usage_test commands_service_test capabilities_test
+          configuration_documents_test http_security_test doctor_test spend_limit_test
+          catalog_providers_test credential_helper_test cloud_providers_test
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar -czf dist/nebula-macos-$(uname -m).tar.gz nebula nebulad LICENSE THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nebula-macos-${{ matrix.runner }}
+          path: dist/*.tar.gz

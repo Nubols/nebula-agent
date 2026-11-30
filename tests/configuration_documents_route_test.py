@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Revision-checked document editing through an isolated, real HTTP runtime."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+with tempfile.TemporaryDirectory(prefix="nebula-document-http-") as directory:
+    root = Path(directory)
+    state = root / "state"
+    state.mkdir()
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    (state / "config.json").write_text(json.dumps({"port": port, "http_token": "document-test"}))
+    env = {key: value for key, value in os.environ.items() if not key.startswith("NEBULA_")}
+    base = f"http://127.0.0.1:{port}"
+    def request(path, body=None, authenticated=True, method=None, revision=None):
+        headers = {"Content-Type": "application/json"}
+        if authenticated:
+            headers["Authorization"] = "Bearer document-test"
+        if revision is not None:
+            headers["If-Match"] = revision
+        data = json.dumps(body).encode() if body is not None else None
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    base + path, data=data, headers=headers,
+                    method=method or ("PUT" if body is not None else "GET")), timeout=5) as response:
+                return response.status, json.load(response)
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode()
+    with (root / "runtime.log").open("w") as log:
+        process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), "--serve",
+            "--workspace", directory, "--nebula-dir", str(state)],
+            env=env, stdout=log, stderr=log)
+        try:
+            for _ in range(100):
+                try:
+                    urllib.request.urlopen(base + "/health/ready", timeout=1).close()
+                    break
+                except OSError:
+                    time.sleep(.05)
+            path = "/configuration/documents/rules/review"
+            assert request(path, authenticated=False)[0] == 401
+            status, initial = request(path)
+            assert status == 200 and initial["revision"] == "missing" and not initial["exists"]
+            assert request(path, {"content": "No revision"})[0] == 428
+            status, saved = request(path, {"content": "First", "expected_revision": initial["revision"]})
+            assert status == 200
+            status, loaded = request(path)
+            assert loaded["content"] == "First" and loaded["revision"] == saved["revision"]
+            assert request(path, {"content": "Second", "expected_revision": loaded["revision"]})[0] == 200
+            assert request(path, {"content": "Overwrite", "expected_revision": loaded["revision"]})[0] == 409
+            assert request(path)[1]["content"] == "Second"
+            invalid = "/configuration/documents/skills/invalid"
+            assert request(invalid, {"content": "Broken", "expected_revision": "missing"})[0] == 400
+            assert not request(invalid)[1]["exists"]
+            skill = "/configuration/documents/skills/example"
+            assert request(skill, {"content": "---\nname: example\ndescription: Example\n---\nInstructions",
+                                   "expected_revision": "missing"})[0] == 200
+            catalog = request("/capabilities")[1]
+            assert any(item["name"] == "example" for item in catalog["skills"])
+            legacy = "/capabilities/rules/review"
+            before = request(path)[1]
+            assert request(legacy, {"content": "Third", "expected_revision": before["revision"]})[0] == 200
+            assert request(legacy, {"content": "Stale", "expected_revision": before["revision"]})[0] == 409
+            assert request(legacy, method="DELETE", revision=before["revision"])[0] == 409
+            assert request(path)[1]["content"] == "Third"
+            assert request(legacy, method="DELETE")[0] == 428
+            current = request(path)[1]
+            assert request(legacy, method="DELETE", revision=current["revision"])[0] == 200
+            assert not request(path)[1]["exists"]
+            agent_path = "/agents/Reviewer"
+            assert request(agent_path, {"agent_md": "Review carefully.", "expected_revision": "missing"})[0] == 201
+            agent = request("/configuration/documents/agents/Reviewer")[1]
+            assert agent["agent"]["name"] == "Reviewer" and agent["agent"]["prompt"] == "Review carefully."
+            assert request(agent_path, {"agent_md": "New", "expected_revision": agent["revision"]})[0] == 201
+            assert request(agent_path, {"agent_md": "Stale", "expected_revision": agent["revision"]})[0] == 409
+
+            entry_path = "/configuration/entries/hooks/http-hook"
+            initial_hook = request(entry_path)[1]
+            assert initial_hook["revision"] == "missing"
+            hook_path = "/capabilities/hooks/http-hook"
+            assert request(hook_path, {"event": "webhook", "path": "/hook", "prompt": "First",
+                                       "expected_revision": initial_hook["revision"]})[0] == 201
+            hook = request(entry_path)[1]
+            assert request(hook_path, {"prompt": "Second", "expected_revision": hook["revision"]})[0] == 200
+            assert request(hook_path, {"prompt": "Stale", "expected_revision": hook["revision"]})[0] == 409
+            assert request(hook_path, method="DELETE", revision=hook["revision"])[0] == 409
+            assert request(entry_path)[1]["value"]["prompt"] == "Second"
+            assert request("/mcps", {"name": "new-mcp", "transport": "stdio",
+                "command": ["cat"], "expected_revision": "missing"}, method="POST")[0] == 201
+            mcp = request("/configuration/entries/mcps/new-mcp")[1]
+            assert request("/mcps", {"name": "new-mcp", "description": "Updated",
+                "expected_revision": mcp["revision"]}, method="POST")[0] == 200
+            assert request("/mcps", {"name": "new-mcp", "description": "Stale",
+                "expected_revision": mcp["revision"]}, method="POST")[0] == 409
+            assert request("/mcps", {"name": "invalid", "transport": "stdio",
+                "command": [1], "expected_revision": "missing"}, method="POST")[0] == 400
+            assert request("/capabilities/mcps/new-mcp", method="DELETE")[0] == 428
+            print("configuration document HTTP tests passed")
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "architecture": "x86_64",
+  "build_target": "ubuntu-22.04",
+  "abi": {
+    "GLIBC": "2.35",
+    "GLIBCXX": "3.4.30",
+    "CXXABI": "1.3.13",
+    "openssl_soname": "libcrypto.so.3",
+    "OPENSSL": "3.0.0"
+  },
+  "targets": {
+    "ubuntu-22.04": {
+      "image": "ubuntu:22.04@sha256:0a9887931b0e38af2e3487ed39e29436b0535c4f3f52e57745baaf79d1898956",
+      "packages": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && apt-get install -y --no-install-recommends bash git ca-certificates libcurl4 libssl3 libstdc++6",
+      "installer_packages": [
+        "curl",
+        "tar",
+        "util-linux"
+      ]
+    },
+    "ubuntu-24.04": {
+      "image": "ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac",
+      "packages": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && apt-get install -y --no-install-recommends bash git ca-certificates libcurl4t64 libssl3t64 libstdc++6",
+      "installer_packages": [
+        "curl",
+        "tar",
+        "util-linux"
+      ]
+    },
+    "debian-12": {
+      "image": "debian:12-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587",
+      "packages": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && apt-get install -y --no-install-recommends bash git ca-certificates libcurl4 libssl3 libstdc++6",
+      "installer_packages": [
+        "curl",
+        "tar",
+        "util-linux"
+      ]
+    },
+    "debian-13": {
+      "image": "debian:13-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f",
+      "packages": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && apt-get install -y --no-install-recommends bash git ca-certificates libcurl4t64 libssl3t64 libstdc++6",
+      "installer_packages": [
+        "curl",
+        "tar",
+        "util-linux"
+      ]
+    },
+    "fedora-44": {
+      "image": "fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80",
+      "packages": "dnf upgrade --refresh -y && dnf install -y bash git ca-certificates libcurl openssl-libs libstdc++ && dnf clean all",
+      "installer_packages": [
+        "curl",
+        "tar",
+        "util-linux",
+        "diffutils"
+      ]
+    }
+  },
+  "vms": {
+    "ubuntu-22.04": {
+      "url": "https://cloud-images.ubuntu.com/jammy/20261004/jammy-server-cloudimg-amd64.img",
+      "sha256": "012d81fade7e8ff4428fc35dfeee711d66d1f47d5ea9c5c8ced96a85b959835c"
+    },
+    "ubuntu-24.04": {
+      "url": "https://cloud-images.ubuntu.com/noble/20260926/noble-server-cloudimg-amd64.img",
+      "sha256": "6a81c37564db9b1ee84e141922625e1d7c5b389b99bb3c572e0243607d5bb4d2"
+    }
+  },
+  "needed": [
+    "libcurl.so.4",
+    "libcrypto.so.3",
+    "libstdc++.so.6",
+    "libm.so.6",
+    "libgcc_s.so.1",
+    "libc.so.6"
+  ]
+}

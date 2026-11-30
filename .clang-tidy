@@ -1,0 +1,18 @@
+---
+Checks: >-
+  -*,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*,
+  bugprone-use-after-move,
+  bugprone-dangling-handle,
+  bugprone-inaccurate-erase,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memset-usage,
+  bugprone-string-constructor,
+  bugprone-unused-raii,
+  performance-unnecessary-copy-initialization,
+  performance-unnecessary-value-param,
+  performance-for-range-copy
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)(src|include)/(agent|auth|cli|config|hooks|http|nebulad|remote|runtime|security|session|tools|tui|util)/'
+FormatStyle: file

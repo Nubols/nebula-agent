@@ -1,0 +1,36 @@
+#pragma once
+
+#include "json.hpp"
+
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <mutex>
+#include <optional>
+
+using json = nlohmann::json;
+
+// Bounded, replayable status bus used by long-lived activity views.
+// Each consumer owns a cursor; new consumers start at the current cursor after
+// receiving a snapshot from RunRegistry, while reconnecting consumers can still
+// consume events that arrived during snapshot creation.
+class RunStatusBus {
+public:
+    static RunStatusBus& instance();
+
+    void publish(json event);
+    std::uint64_t cursor() const;
+    std::optional<json> pop(std::uint64_t& cursor, std::chrono::milliseconds timeout = std::chrono::seconds(15));
+
+private:
+    struct Event {
+        std::uint64_t id;
+        json payload;
+    };
+
+    mutable std::mutex mtx_;
+    std::condition_variable cv_;
+    std::deque<Event> events_;
+    std::uint64_t next_id_ = 1;
+};
