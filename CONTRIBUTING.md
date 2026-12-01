@@ -8,6 +8,22 @@ own code are submitted under the project MIT license; preserve third-party
 licenses and attribution. Report vulnerabilities privately as described in
 [SECURITY.md](SECURITY.md).
 
+## Branches and pull requests
+
+Start each change from an up-to-date `main` and use
+`codex/<type>-<short-description>` for the working branch. Use lowercase words
+separated by hyphens. Choose `fix`, `feat`, `docs`, `refactor`, `test`, or `chore`
+for the type; for example, `codex/fix-provider-caching` or
+`codex/docs-installation`. Keep one focused change per branch.
+
+Run the applicable checks locally, push the branch, and open a pull request
+against `main`. Describe the behavior change, validation, and any checks that
+could not run. Squash-merge the reviewed pull request and delete its branch.
+Keep `main` ready for release; direct commits are reserved for explicitly agreed
+small maintenance or policy changes. Use `vX.Y.Z` tags for releases rather than
+putting release versions in ordinary branch names. GitHub Actions stays
+manual-only; opening or merging a pull request does not require hosted CI.
+
 ## Contributor code quality
 
 LLVM 18 tools are optional contributor dependencies. End users keep the normal
