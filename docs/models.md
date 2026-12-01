@@ -55,6 +55,14 @@ fetches the pasted address. The attempt expires after five minutes. Treat the
 callback URL as sensitive and do not share it in chats or issue reports.
 An older operator must be restarted to adopt a runtime supporting this flow.
 
+ChatGPT requests use a persistent routing affinity shared with child chats and
+place reusable instructions in the initial developer input. Nebula preserves
+encrypted Responses reasoning for continuation on the same provider and model;
+it is not displayed or included in summaries. Cache reuse still depends on the
+provider: model switches, changed instructions/tools, compaction and cache expiry
+can cause misses. Usage totals include repeated input across requests; they are
+not the current context size. No separate cache service is needed.
+
 ## Claude Code
 
 Install the official Claude Code CLI and run `claude auth login` or configure
@@ -146,7 +154,11 @@ API calls, Nebula uses provider-reported token usage and models.dev list prices
 for USD estimates. A higher-context tier, such as Haiku 5.5's above 100,000
 tokens, is selected when total prompt input, including cache reads and writes,
 exceeds it. Estimates distinguish five-minute and one-hour cache writes when the
-API reports the split. Use `model_prices` for custom tariffs
+API reports the split. Native `api.anthropic.com` requests mark the tool catalog,
+system prompt and latest cacheable message for the default five-minute prompt
+cache. Compatible gateways keep their existing request shape; Nebula does not
+assume they support Anthropic cache controls. Claude Code manages its own cache.
+Use `model_prices` for custom tariffs
 and gateway pricing. Missing required rates leave the estimate unknown.
 
 ## OpenAI API and other endpoints

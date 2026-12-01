@@ -11,6 +11,7 @@ enum class EventType {
     ToolCallStart, // Name known; arguments are still streaming. Never executable.
     ToolCall,
     Usage,
+    ResponsesReasoning, // Encrypted continuation state; never rendered as text.
     AnthropicAssistant, // Exact provider blocks for an in-progress tool continuation.
     Done,
     Error,

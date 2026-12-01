@@ -143,8 +143,13 @@ std::unique_ptr<EventSource> make_provider_source(const std::string& provider, c
         return make_openai_chat_completions_source(endpoint, request, stop_flag, provider, std::move(credential));
     case ProviderProtocol::AnthropicMessages:
         return make_anthropic_messages_source(endpoint, request, stop_flag, provider);
-    case ProviderProtocol::InternalSse:
-        return make_curl_source(url, request.dump(), stop_flag);
+    case ProviderProtocol::InternalSse: {
+        json internal = request;
+        if (internal.contains("messages"))
+            for (auto& message : internal["messages"])
+                message.erase("responses_state");
+        return make_curl_source(url, internal.dump(), stop_flag);
+    }
     case ProviderProtocol::BedrockConverse:
     case ProviderProtocol::BedrockInvoke:
     case ProviderProtocol::GoogleInteractions:
