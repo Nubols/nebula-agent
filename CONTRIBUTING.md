@@ -8,6 +8,23 @@ own code are submitted under the project MIT license; preserve third-party
 licenses and attribution. Report vulnerabilities privately as described in
 [SECURITY.md](SECURITY.md).
 
+## Branch naming
+
+Use `<type>/<short-description>` for working branches, with lowercase words
+separated by hyphens.
+
+| Type | Example |
+| --- | --- |
+| `feat` | `feat/claude-auth` |
+| `fix` | `fix/provider-caching` |
+| `docs` | `docs/linux-installation` |
+| `refactor` | `refactor/session-storage` |
+| `test` | `test/wsl-installation` |
+| `chore` | `chore/update-dependencies` |
+
+Keep `main` as the integration branch. Use `vX.Y.Z` for release tags, such as
+`v0.2.0`. Do not add author or AI-tool prefixes to branch names.
+
 ## Contributor code quality
 
 LLVM 18 tools are optional contributor dependencies. End users keep the normal
