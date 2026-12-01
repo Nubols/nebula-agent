@@ -294,6 +294,21 @@ json build_anthropic_messages_request(const json& agent_request, const json& set
         request["tools"] = std::move(tools);
         request["tool_choice"] = {{"type", "auto"}};
     }
+    if (settings.value("provider", "") == "anthropic" &&
+        settings.value("url", "https://api.anthropic.com/v1/messages").rfind("https://api.anthropic.com/", 0) == 0) {
+        const json cache = {{"type", "ephemeral"}};
+        if (request.contains("tools"))
+            request["tools"].back()["cache_control"] = cache;
+        if (!system.empty())
+            request["system"] = json::array({{{"type", "text"}, {"text", system}, {"cache_control", cache}}});
+        // Tool results and user text are cacheable; never annotate signed thinking blocks.
+        if (!request["messages"].empty()) {
+            auto& tail = request["messages"].back()["content"];
+            if (!tail.empty() && tail.back().value("type", "") != "thinking" &&
+                tail.back().value("type", "") != "redacted_thinking")
+                tail.back()["cache_control"] = cache;
+        }
+    }
     const auto model = request.value("model", "");
     if (model == "claude-opus-5-5") {
         const auto configured = settings.value("reasoning_effort", json{});
@@ -450,7 +465,10 @@ std::vector<Event> AnthropicStreamParser::finalize() {
 std::unique_ptr<EventSource> make_anthropic_messages_source(const std::string& url, const json& agent_request,
                                                             std::atomic<bool>* stop_flag, const std::string& provider) {
     remote::ToolNameMap names;
-    const json request = build_anthropic_messages_request(agent_request, effective_settings(), &names);
+    auto settings = effective_settings();
+    settings["provider"] = provider;
+    settings["url"] = url;
+    const json request = build_anthropic_messages_request(agent_request, settings, &names);
     const ProviderAuthType auth_type = find_provider(provider).value_or(ProviderDefinition{}).auth_type;
     const auto provider_headers = provider_request_headers(provider, current_run_session_name());
     return std::make_unique<AnthropicCurlSource>(url, request, std::move(names), config_get_api_key(provider), auth_type, stop_flag,

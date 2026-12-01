@@ -27,7 +27,9 @@ int main() {
           {"completed_at_ms", 1400}},
          {{"role", "assistant"}, {"content", "done"}, {"created_at_ms", 1500}, {"completed_at_ms", 1700}}});
 
+    raw.back()["responses_state"] = {{"items", json::array({{{"encrypted_content", "opaque"}}})}};
     json view = collapse_messages_for_api(raw);
+    require(view.dump().find("responses_state") == std::string::npos, "private continuation state stays out of UI responses");
     require(view.size() == 3, "tool activity collapses into an assistant message");
     require(view[0].value("created_at_ms", 0LL) == 1000, "user timestamp survives the API projection");
     require(view[1].value("created_at_ms", 0LL) == 1100 && view[1].value("completed_at_ms", 0LL) == 1400,

@@ -78,8 +78,11 @@ int main() {
         requests.push_back(request);
         ++source_calls;
         if (source_calls == 1) {
+            Event state;
+            state.type = EventType::ResponsesReasoning;
+            state.protocol_data = {{"type", "reasoning"}, {"summary", json::array()}, {"encrypted_content", "opaque-runner-state"}};
             return std::make_unique<VectorSource>(std::vector<Event>{
-                Event::thinking_event("**Inspecting the tool request**"), Event::thinking_event("**Preparing the tool call**"),
+                state, Event::thinking_event("**Inspecting the tool request**"), Event::thinking_event("**Preparing the tool call**"),
                 Event::tool_event("loop_probe", {{"value", 7}}, "call-1", "item-1"),
                 Event::usage_event({{"prompt_tokens", 3}, {"completion_tokens", 1}}), Event::done_event()});
         }
@@ -114,6 +117,9 @@ int main() {
     require(thinking_chunks == 2, "complete reasoning headers are streamed and line-separated");
     require(requests.size() == 2, "both provider requests are observable");
     require(requests[1]["messages"].size() == 3, "second request includes user, tool-use, and tool-result messages");
+    require(requests[1]["messages"][1]["responses_state"]["items"][0]["encrypted_content"] == "opaque-runner-state" &&
+                durable_chat_messages(messages)[1].contains("responses_state"),
+            "runner retains encrypted continuation through tool execution and durable history");
     require(messages.size() == 4 && messages.back().value("role", "") == "assistant",
             "completed loop appends the final assistant message");
     for (const auto& message : messages)

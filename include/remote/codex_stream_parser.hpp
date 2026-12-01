@@ -20,6 +20,7 @@ class CodexStreamParser {
     std::map<std::string, FunctionAccum> functions;
     std::map<std::string, std::string> reasoning_text;
     std::set<std::string> emitted_items;
+    std::set<std::string> emitted_reasoning;
     bool done_sent = false;
     bool require_completed;
 

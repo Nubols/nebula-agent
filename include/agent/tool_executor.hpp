@@ -16,6 +16,7 @@ struct PendingToolCall {
     std::string id;
     std::string item_id;
     json args;
+    json responses_state = nullptr;
 };
 
 struct ToolExecutionResult {

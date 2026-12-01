@@ -9,6 +9,7 @@
 #include "session/session.hpp"
 
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -60,7 +61,7 @@ void request_contracts() {
             "standalone summary instructions and output allowances survive native conversion");
 
     const json responses = build_openai_responses_request(request, {{"model", "gpt-5.6-luna"}, {"reasoning_effort", "high"}}, &names);
-    require(responses["model"] == "gpt-5.6-luna" && responses["input"][1]["type"] == "function_call",
+    require(responses["model"] == "gpt-5.6-luna" && responses["input"][2]["type"] == "function_call",
             "Responses emits native function call items");
     require(!responses.contains("prompt_cache_key"), "Generic Responses requests do not leak Codex cache metadata");
     const json codex_responses = build_openai_responses_request(request, {{"model", "gpt-5.6-luna"}}, nullptr, "nebula:test");
@@ -72,6 +73,57 @@ void request_contracts() {
     require(anthropic["messages"][1]["content"][0]["type"] == "tool_use" &&
                 anthropic["messages"][2]["content"][0]["type"] == "tool_result",
             "Messages preserves native tool use and result blocks");
+}
+
+void cache_contracts() {
+    auto history = fixture_request();
+    const json settings = {{"model", "gpt-6.2-sol"}};
+    const auto first = build_chatgpt_responses_request(history, settings, nullptr, "session-affinity");
+    require(!first.contains("instructions") && first["input"][1]["role"] == "developer" &&
+                first["input"][1]["content"][0]["text"] == history["system"],
+            "ChatGPT instructions follow tools in a cacheable initial developer message");
+    require(first["prompt_cache_key"] == "session-affinity" && first["store"] == false && first["stream"] == true &&
+                first["include"] == json::array({"reasoning.encrypted_content"}) &&
+                !first.contains("tools") && !first.contains("previous_response_id"),
+            "ChatGPT preserves affinity and encrypted reasoning without stored server conversations");
+    history["messages"].push_back({{"role", "assistant"}, {"content", "Done"}});
+    history["messages"].push_back({{"role", "user"}, {"content", "Continue"}});
+    const auto next = build_chatgpt_responses_request(history, settings, nullptr, "session-affinity");
+    for (size_t i = 0; i < first["input"].size(); ++i)
+        require(first["input"][i].dump() == next["input"][i].dump(), "appending turns preserves the exact serialized prefix");
+    require(first["prompt_cache_key"] == next["prompt_cache_key"], "routing stays stable between turns");
+    require(build_chatgpt_responses_request(history, settings, nullptr, std::string(100, 'a'))["prompt_cache_key"]
+                .get<std::string>().size() <= 64, "cache keys stay within the API limit");
+    const json reasoning = {{"id", "rs_test"}, {"type", "reasoning"}, {"summary", json::array()},
+                            {"encrypted_content", "opaque-test-state"}};
+    history["messages"][1]["responses_state"] =
+        {{"model", "gpt-6.2-sol"}, {"provider", "openai-chatgpt"}, {"items", json::array({reasoning})}};
+    const auto replay = build_chatgpt_responses_request(history, settings);
+    save_chat("cache-replay", history["messages"]);
+    auto reopened = history;
+    reopened["messages"] = load_chat("cache-replay");
+    require(build_chatgpt_responses_request(reopened, settings) == replay,
+            "saving and reopening a chat preserves the exact continuation request");
+    require(replay["input"][3] == reasoning && replay["input"][4]["type"] == "function_call",
+            "encrypted reasoning retains its position before the tool call");
+    const auto switched = build_chatgpt_responses_request(history, {{"model", "other-model"}});
+    require(switched.dump().find("opaque-test-state") == std::string::npos &&
+                build_openai_chat_completions_request(history, settings).dump().find("opaque-test-state") == std::string::npos,
+            "opaque Responses state never crosses models or becomes chat-completions text");
+
+    const auto native =
+        build_anthropic_messages_request(fixture_request(), {{"model", "claude-sonnet-5-5"}, {"provider", "anthropic"}});
+    require(native["tools"].back()["cache_control"]["type"] == "ephemeral" &&
+                native["system"][0]["cache_control"]["type"] == "ephemeral" &&
+                native["messages"].back()["content"].back()["cache_control"]["type"] == "ephemeral",
+            "native Anthropic marks tools, system and conversation tail within its breakpoint budget");
+    const auto gateway = build_anthropic_messages_request(fixture_request(), {{"model", "claude-sonnet-5-5"}, {"provider", "custom"}});
+    const auto custom_endpoint = build_anthropic_messages_request(fixture_request(),
+        {{"model", "claude-sonnet-5-5"}, {"provider", "anthropic"}, {"url", "https://gateway.example/v1/messages"}});
+    require(custom_endpoint.dump().find("cache_control") == std::string::npos,
+            "custom Anthropic endpoints keep their existing request shape");
+    require(gateway.dump().find("cache_control") == std::string::npos,
+            "unverified compatible gateways do not receive unsupported cache fields");
 }
 
 void anthropic_stream_contract() {
@@ -194,11 +246,35 @@ void opencode_session_header_contract() {
     require(first.size() == 2 && first[0] == "User-Agent: nebula-agent/0.1" && first[1].rfind("x-opencode-session: ses_", 0) == 0,
             "OpenCode Go requests include attribution and a session header");
     require(second == first, "OpenCode Go keeps one stable session header within a conversation");
+    const auto headers = provider_request_headers("openai-chatgpt", current_run_session_name());
+    require(headers.size() == 2 && headers[0].rfind("session-id: ses_", 0) == 0 &&
+                headers == provider_request_headers("openai-chatgpt", current_run_session_name()),
+            "ChatGPT keeps stable session routing headers without leaking them to generic providers");
+    save_chat("cache-parent", json::array({{{"role", "user"}, {"content", "parent"}}}));
+    save_session_meta("cache-parent", {});
+    SessionMeta child;
+    child.parent_chat = "cache-parent";
+    save_session_meta("cache-child", child);
+    require(provider_session_affinity("cache-parent") == provider_session_affinity("cache-child"),
+            "child chats share parent affinity");
+    require(provider_request_headers("openai-chatgpt", "cache-child")[1] !=
+                provider_request_headers("openai-chatgpt", "cache-parent")[1],
+            "child chats retain a distinct thread identity");
+    child.parent_chat = "deleted-cache-parent";
+    save_session_meta("cache-orphan", child);
+    require(provider_session_affinity("cache-orphan") == load_or_create_session_opencode_id("cache-orphan") &&
+                !chat_exists("deleted-cache-parent"),
+            "orphan routing does not recreate a deleted parent");
 }
 
 } // namespace
 
 int main() {
+    char temporary[] = "/tmp/nebula-provider-cache-XXXXXX";
+    const char* home = mkdtemp(temporary);
+    require(home != nullptr, "isolated provider contract home");
+    setenv("HOME", home, 1);
+    std::filesystem::current_path(home);
     require(monthly_quota_message("Monthly usage limit reached. Resets in 8 days. Enable usage from your balance.") ==
                 "429: monthly quota exhausted; resets in 8 days",
             "monthly quota errors retain the actual reset interval");
@@ -208,9 +284,11 @@ int main() {
             "missing reset timing is not invented");
     require(!monthly_quota_message("Too many requests; try again later"), "transient rate limits are not monthly quota errors");
     request_contracts();
+    cache_contracts();
     anthropic_stream_contract();
     routing_and_discovery_contracts();
     opencode_session_header_contract();
+    std::filesystem::remove_all(home);
     std::cout << "PASS: provider protocol contracts\n";
     return 0;
 }

@@ -36,11 +36,24 @@ int main() {
     require(home != nullptr, "isolated home");
     setenv("HOME", home, 1);
     std::filesystem::current_path(home);
+    auto plain = json::array({{{"role", "assistant"}, {"content", "answer"}}});
+    auto opaque = plain;
+    opaque[0]["responses_state"] = {{"items", json::array({{{"encrypted_content", std::string(50000, 'x')}}})}};
+    require(estimate_request_tokens(plain, "", json::array()) == estimate_request_tokens(opaque, "", json::array()),
+            "encrypted bytes are not counted as visible text tokens");
     auto& sessions = SessionManager::instance();
     AgentDef agent;
     agent.context_limit = 8192;
     agent.max_tokens = 1024;
     sessions.get_or_create("compact-test", agent);
+    auto appended = json::array({{{"role", "user"}, {"content", "hello"}}, plain[0]});
+    auto appended_opaque = appended;
+    appended_opaque[1] = opaque[0];
+    sessions.get_or_create("cache-metrics", agent);
+    save_session_usage("cache-metrics", {{"input_tokens", 100}, {"output_tokens", 10}}, 1);
+    require(context_snapshot("cache-metrics", appended)["used"] == context_snapshot("cache-metrics", appended_opaque)["used"],
+            "new opaque state after a measured prefix cannot inflate context usage or trigger compaction");
+
     const json original =
         json::array({{{"role", "user"}, {"content", "Goal: preserve identifiers."}},
                      {{"role", "assistant"}, {"content", std::string(90000, 'x') + "IMPORTANT_TAIL"}},

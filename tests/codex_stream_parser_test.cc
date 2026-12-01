@@ -85,6 +85,18 @@ int main() {
             ++done_count;
     require(done_count == 1, "done is emitted once");
 
+    CodexStreamParser encrypted;
+    const json state = {{"id", "rs_encrypted"}, {"type", "reasoning"}, {"summary", json::array()},
+                        {"encrypted_content", "opaque-test-state"}};
+    const auto state_events = encrypted.feed(sse({{"type", "response.output_item.done"}, {"item", state}}));
+    require(state_events.size() == 1 && state_events[0].type == EventType::ResponsesReasoning &&
+                state_events[0].protocol_data == state && state_events[0].text.empty(),
+            "encrypted reasoning becomes private continuation state, never displayed text");
+    const auto duplicate_state = encrypted.feed(sse({{"type", "response.completed"},
+                                                   {"response", {{"output", json::array({state})}}}}));
+    for (const auto& event : duplicate_state)
+        require(event.type != EventType::ResponsesReasoning, "completion does not duplicate encrypted reasoning");
+
     CodexStreamParser plan({}, true);
     require(plan.feed("data: [DONE]\n\n").empty(), "plan needs response.completed");
     require(plan.finalize()[0].type == EventType::Error, "truncated plan stream fails");
