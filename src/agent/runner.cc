@@ -401,6 +401,7 @@ TurnResult run_turn(TurnRequest turn) {
             }
         };
         json latest_usage;
+        json responses_reasoning = json::array();
         std::vector<PendingToolCall> tool_calls; // collected silently; executed after streaming
         bool end_agent = false;
         bool saw_error = false;
@@ -449,6 +450,11 @@ TurnResult run_turn(TurnRequest turn) {
 
             case EventType::Usage:
                 latest_usage = ev->usage;
+                break;
+
+            case EventType::ResponsesReasoning:
+                saw_provider_output = true;
+                responses_reasoning.push_back(std::move(ev->protocol_data));
                 break;
 
             case EventType::AnthropicAssistant:
@@ -500,12 +506,17 @@ TurnResult run_turn(TurnRequest turn) {
         const bool retry_provider =
             saw_error && !saw_provider_output && !cancelled && provider_retryable && provider_retry_attempt < max_provider_retries;
 
+        json responses_state;
+        if (!saw_error && !cancelled && !responses_reasoning.empty())
+            responses_state = {{"provider", provider}, {"model", request_model}, {"items", std::move(responses_reasoning)}};
         const auto assistant_bytes = assistant_text.size();
         if (!assistant_text.empty() && (tool_calls.empty() || cancelled)) {
             json assistant = {{"role", "assistant"},
                               {"content", std::move(assistant_text)},
                               {"created_at_ms", assistant_started_at_ms == 0 ? message_timestamp_ms() : assistant_started_at_ms},
                               {"completed_at_ms", message_timestamp_ms()}};
+            if (responses_state.is_object())
+                assistant["responses_state"] = responses_state;
             if (cancelled)
                 assistant["stopped"] = true;
             messages.push_back(std::move(assistant));
@@ -521,7 +532,8 @@ TurnResult run_turn(TurnRequest turn) {
                                          latest_usage.value("input_tokens", latest_usage.value("prompt_tokens", 0LL)) +
                                              latest_usage.value("output_tokens", latest_usage.value("completion_tokens", 0LL)));
         } else {
-            tokens += static_cast<long long>((request.dump().size() + assistant_bytes + 3) / 4);
+            tokens += static_cast<long long>(estimate_request_tokens(request_messages, live_system, live_tools)) +
+                      static_cast<long long>((assistant_bytes + 3) / 4);
         }
         if ((max_run_cost > 0 || max_daily_cost > 0) && latest_usage.is_object() && !latest_usage.empty()) {
             const auto price =
@@ -612,6 +624,8 @@ TurnResult run_turn(TurnRequest turn) {
             anthropic_replay[pending_anthropic_replay.tool_id] = std::move(pending_anthropic_replay.protocol_data);
         }
 
+        if (responses_state.is_object() && !tool_calls.empty())
+            tool_calls.front().responses_state = std::move(responses_state);
         for (auto& call : tool_calls) {
             if (deadline.expired.load())
                 return fail("time_budget", "Run paused: time budget reached.");

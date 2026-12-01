@@ -29,18 +29,7 @@ json content_block(const std::string& type, const std::string& text) {
     return json::array({{{"type", type}, {"text", text}}});
 }
 
-std::string cache_key_for_chat(const std::string& chat_name) {
-    std::string out = "nebula:";
-    for (unsigned char c : chat_name) {
-        if (std::isalnum(c) || c == '-' || c == '_')
-            out.push_back(static_cast<char>(c));
-        else
-            out.push_back('_');
-    }
-    return out == "nebula:" ? "nebula:default" : out;
-}
-
-json convert_input(const json& messages, const remote::ToolNameMap& names) {
+json convert_input(const json& messages, const remote::ToolNameMap& names, const json& settings) {
     json input = json::array();
     int call_seq = 0;
     std::string last_call_id;
@@ -52,6 +41,16 @@ json convert_input(const json& messages, const remote::ToolNameMap& names) {
             text = remote::event_content_for_model(msg);
         }
 
+        // Opaque provider state is replayed only to the same provider/model, never as text.
+        const auto state = msg.value("responses_state", json::object());
+        if ((role == "assistant" || role == "tool_use") && settings.value("provider", "") == "openai-chatgpt" && state.is_object() &&
+            state.value("model", "") == settings.value("model", "") &&
+            state.value("provider", "") == settings.value("provider", "") && state.contains("items") && state["items"].is_array()) {
+            for (const auto& item : state["items"])
+                if (item.is_object() && item.value("type", "") == "reasoning" &&
+                    item.contains("encrypted_content") && item["encrypted_content"].is_string())
+                    input.push_back(item);
+        }
         if (role == "user") {
             auto content = content_block("input_text", text);
             for (const auto& image : nebula::runtime::input_images(msg.value("role", "") == "user" ? text : "")) {
@@ -118,14 +117,18 @@ json build_openai_responses_request_impl(const json& agent_req, const json& cfg,
     json native_tools = convert_tools(agent_req.value("tools", json::array()), names);
     json req = {
         {"model", cfg.value("model", "gpt-5.5")},
-        {"instructions", agent_req.value("system", "")},
-        {"input", convert_input(agent_req.value("messages", json::array()), names)},
+        {"input", convert_input(agent_req.value("messages", json::array()), names, cfg)},
         {"store", false},
         {"reasoning", {{"effort", cfg.value("reasoning_effort", "medium")}, {"summary", cfg.value("reasoning_summary", "auto")}}},
         {"tools", native_tools},
         {"tool_choice", "auto"},
         {"parallel_tool_calls", true},
         {"stream", true}};
+    const std::string system = agent_req.value("system", "");
+    if (!system.empty())
+        req["input"].insert(req["input"].begin(), json{{"role", "developer"}, {"content", content_block("input_text", system)}});
+    if (cfg.value("provider", "") == "openai-chatgpt")
+        req["include"] = json::array({"reasoning.encrypted_content"});
     if (agent_req.contains("max_tokens"))
         req["max_output_tokens"] = agent_req["max_tokens"];
     if (!prompt_cache_key.empty())
@@ -135,7 +138,7 @@ json build_openai_responses_request_impl(const json& agent_req, const json& cfg,
     return req;
 }
 
-BuiltCodexRequest build_responses_request(const json& agent_req, bool codex_request) {
+BuiltCodexRequest build_responses_request(const json& agent_req, bool chatgpt_request, const std::string& provider) {
     json cfg = load_config();
     const std::string& sname = current_run_session_name();
     if (!sname.empty()) {
@@ -152,11 +155,10 @@ BuiltCodexRequest build_responses_request(const json& agent_req, bool codex_requ
     }
 
     remote::ToolNameMap names;
-    json req =
-        build_openai_responses_request_impl(agent_req, cfg, &names, codex_request && !sname.empty() ? cache_key_for_chat(sname) : "");
-    // The Codex backend does not accept max_output_tokens.
-    if (codex_request)
-        req.erase("max_output_tokens");
+    cfg["provider"] = provider;
+    json req = chatgpt_request
+        ? build_chatgpt_responses_request(agent_req, cfg, &names, provider_session_affinity(sname))
+        : build_openai_responses_request_impl(agent_req, cfg, &names, "");
     return {std::move(req), std::move(names)};
 }
 
@@ -350,6 +352,22 @@ json build_openai_responses_request(const json& agent_request, const json& setti
     return build_openai_responses_request_impl(agent_request, settings, names, prompt_cache_key);
 }
 
+json build_chatgpt_responses_request(const json& agent_request, const json& settings, remote::ToolNameMap* names,
+                                    const std::string& affinity) {
+    json cfg = settings;
+    cfg["provider"] = "openai-chatgpt";
+    // The persisted affinity ID is short and stable across turns, renames and child chats.
+    json request = build_openai_responses_request_impl(agent_request, cfg, names, affinity.substr(0, 64));
+    if (!request["tools"].empty()) {
+        json tools = std::move(request["tools"]);
+        auto& input = request["input"];
+        input.insert(input.begin(), json{{"type", "additional_tools"}, {"role", "developer"}, {"tools", std::move(tools)}});
+    }
+    for (const auto* field : {"tools", "tool_choice", "parallel_tool_calls", "max_output_tokens"})
+        request.erase(field);
+    return request;
+}
+
 std::unique_ptr<EventSource> make_chatgpt_source(const json& agent_request, std::atomic<bool>* stop_flag) {
     std::string err;
     std::string token = chatgpt_access_token(&err);
@@ -371,21 +389,14 @@ std::unique_ptr<EventSource> make_chatgpt_source(const json& agent_request, std:
         return std::make_unique<ErrorSource>(err);
     }
 
-    BuiltCodexRequest built = build_responses_request(agent_request, true);
-    if (!built.req["tools"].empty()) {
-        json tools = std::move(built.req["tools"]);
-        auto& input = built.req["input"];
-        input.insert(input.begin(), json{{"type", "additional_tools"}, {"role", "developer"}, {"tools", std::move(tools)}});
-    }
-    for (const auto* field : {"tools", "tool_choice", "parallel_tool_calls", "prompt_cache_key"})
-        built.req.erase(field);
+    BuiltCodexRequest built = build_responses_request(agent_request, true, "openai-chatgpt");
     return std::make_unique<CodexCurlSource>("https://api.openai.com/v1/responses", built.req.dump(), std::move(built.names), token,
                                              stop_flag, "openai-chatgpt");
 }
 
 std::unique_ptr<EventSource> make_responses_source(const std::string& url, const json& agent_request, std::atomic<bool>* stop_flag,
                                                    const std::string& provider, std::string token) {
-    BuiltCodexRequest built = build_responses_request(agent_request, false);
+    BuiltCodexRequest built = build_responses_request(agent_request, false, provider);
     if (provider == "azure" && config_get_protocol().empty())
         built.req.erase("reasoning");
     if (token.empty())

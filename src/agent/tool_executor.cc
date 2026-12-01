@@ -138,6 +138,8 @@ ToolExecutionResult execute_tool_call(const PendingToolCall& call, json& message
                         {"created_at_ms", message_timestamp_ms()},
                         {"args", call.args}});
 
+    if (call.responses_state.is_object())
+        messages.back()["responses_state"] = call.responses_state;
     emit_tool_call(cbs, call);
 
     auto defer_for_rules = [&] {

@@ -94,9 +94,18 @@ int context_output_limit(const std::string& chat_name) {
     return context_limits(chat_name).output;
 }
 
+static json without_responses_state(json message) {
+    if (message.is_object())
+        message.erase("responses_state");
+    return message;
+}
+
 size_t estimate_request_tokens(const json& messages, const std::string& system, const json& tools) {
     // Include serialized framing, tools and system instructions, plus a margin.
-    return (messages.dump().size() + system.size() + tools.dump().size() + 3) / 4 + 128;
+    size_t bytes = 2;
+    for (const auto& message : messages)
+        bytes += without_responses_state(message).dump().size() + 1;
+    return (bytes + system.size() + tools.dump().size() + 3) / 4 + 128;
 }
 
 size_t estimate_chars(const json& messages) {
@@ -303,7 +312,7 @@ static size_t recent_tail_tokens(const ContextLimits& limits) {
 }
 
 static size_t message_tokens(const json& message) {
-    return (message.dump().size() + 3) / 4;
+    return (without_responses_state(message).dump().size() + 3) / 4;
 }
 
 // Index of the first message in the recent tail. A message that alone does
@@ -404,7 +413,7 @@ bool compact_session_context(const std::string& chat, const std::string& guidanc
         return false;
     std::string transcript;
     for (int i = start; i <= end; ++i)
-        transcript += "[" + std::to_string(i) + "] " + projected[i].dump() + "\n";
+        transcript += "[" + std::to_string(i) + "] " + without_responses_state(projected[i]).dump() + "\n";
 
     Session session = SessionManager::instance().get_or_create(chat);
     std::atomic<bool> local_stop{false};
@@ -509,7 +518,7 @@ static long long estimated_context_tokens(const std::string& chat, const json& e
     if (measured > 0 && measured_messages > 0 && measured_messages <= effective.size()) {
         json added = json::array();
         for (size_t i = measured_messages; i < effective.size(); ++i)
-            added.push_back(effective[i]);
+            added.push_back(without_responses_state(effective[i]));
         return measured + output + (added.empty() ? 0 : static_cast<long long>((added.dump().size() + 3) / 4));
     }
     return static_cast<long long>(estimate_request_tokens(effective, system, tools));

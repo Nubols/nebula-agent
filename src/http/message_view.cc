@@ -115,5 +115,8 @@ json collapse_messages_for_api(const json& raw) {
         }
     }
 
+    // Opaque model continuation data belongs to storage/transport, not the web transcript.
+    for (auto& message : out)
+        message.erase("responses_state");
     return out;
 }
