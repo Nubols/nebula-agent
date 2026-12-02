@@ -1,4 +1,5 @@
 #include "config/config.hpp"
+#include "runtime/configuration/capabilities.hpp"
 #include "runtime/configuration/configuration_documents.hpp"
 #include "runtime/paths.hpp"
 #include "tools/files.hpp"
@@ -247,6 +248,17 @@ int main() {
     for (int writer = 0; writer < 4; ++writer)
         require(shared_content.find("field-" + std::to_string(writer) + "=20\n") != std::string::npos,
                 "disjoint concurrent file-tool updates retained");
+    // The Default agent shares model, effort and security with /config.
+    const auto default_doc = read_configuration_document("agents", "Default");
+    save_configuration_document("agents", "Default",
+                                "---\nreasoning_effort: high\nsecurity_mode: full\n---\nBe brief.\n", default_doc.revision);
+    const auto global = load_config();
+    require(global.value("reasoning_effort", "") == "high" && global.value("security_mode", "") == "full",
+            "saving the Default agent's effort and security changes the global defaults");
+    const auto shared_default = capabilities(root.string())->default_agent;
+    require(shared_default && !shared_default->reasoning_effort && !shared_default->security_mode &&
+                shared_default->prompt.find("Be brief.") != std::string::npos,
+            "the Default agent file never overrides the global defaults");
     std::filesystem::remove_all(root);
     std::cout << "configuration document persistence tests passed\n";
 }

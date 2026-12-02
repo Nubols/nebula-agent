@@ -490,6 +490,35 @@ json show_workspace_change(const std::string& workspace_root, const std::string&
     return error_json("change not found: " + change_id);
 }
 
+json combined_workspace_patch(const std::string& workspace_root, const std::string& from_id, const std::string& to_id) {
+    if (workspace_root.empty()) {
+        const json found = show_workspace_change("", from_id);
+        if (found.contains("error"))
+            return found;
+        return combined_workspace_patch(found.value("workspace_root", ""), from_id, to_id);
+    }
+    std::lock_guard<std::mutex> process_lock(g_change_mutex);
+    const LedgerPaths paths = paths_for(workspace_root);
+    LedgerLock lock(paths.lock);
+    if (!lock.ok())
+        return error_json("cannot lock workspace change ledger");
+    json from, to;
+    for (const auto& record : load_journal(paths)) {
+        if (record.value("id", "") == from_id)
+            from = record;
+        if (record.value("id", "") == to_id)
+            to = record;
+    }
+    if (from.is_null() || to.is_null())
+        return error_json("change not found: " + (from.is_null() ? from_id : to_id));
+    const std::string path = from.value("path", "");
+    if (path.empty() || path != to.value("path", ""))
+        return error_json("changes belong to different files");
+    return {{"ok", true},
+            {"path", path},
+            {"patch", patch_between(paths, from.value("before_commit", ""), to.value("after_commit", ""), fs::path(path))}};
+}
+
 json mutate_workspace_change(const std::string& workspace_root, const std::string& change_id, const std::string& action) {
     if (workspace_root.empty()) {
         const json shown = show_workspace_change("", change_id);

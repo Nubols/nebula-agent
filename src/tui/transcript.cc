@@ -8,6 +8,7 @@
 #include "tui/markdown.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cwchar>
 #include <filesystem>
@@ -462,7 +463,17 @@ void render_assistant_message(const std::string& text) {
         std::cout << "\r\n";
 }
 
+namespace {
+std::atomic<bool> thinking_hidden{false};
+} // namespace
+
+void set_thinking_hidden(bool hidden) {
+    thinking_hidden = hidden;
+}
+
 void render_thinking_message(const std::string& text) {
+    if (thinking_hidden)
+        return;
     std::cout << "\r" << c(kGray) << "\033[3m";
     StreamMarkdown md(std::string(c(kGray)) + "\033[3m", false);
     md.feed(text);

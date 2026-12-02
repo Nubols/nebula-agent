@@ -404,6 +404,9 @@ CodexAuthResult run_chatgpt_login(const std::function<void(const std::string&)>&
         std::thread listener([&] {
             server.listen_after_bind();
         });
+        // stop() before the listener runs is lost and join() then waits
+        // forever, so only continue once it is listening.
+        server.wait_until_ready();
         try {
             show_url(authorize);
         } catch (...) {

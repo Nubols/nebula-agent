@@ -157,6 +157,11 @@ the same format as a named agent without changing the session into a named
 agent. Omitted selectors keep the ordinary default catalog; an explicit empty
 list such as `skills: []` disables that category.
 
+Default's model, reasoning effort and security mode are the global defaults set
+with `/config`, `/models` and `/effort` (Ctrl+D), shared by the TUI, Desktop and
+web. Those fields in `default-agent.md` are ignored; saving Default from Desktop
+writes them to `~/.nebula/config.json` instead.
+
 ### Body
 
 Everything after the closing `---` is the session's own system prompt. It **replaces** the rule files that would otherwise be loaded.

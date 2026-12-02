@@ -110,27 +110,29 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         assert 'Auto-compact:' not in menu_text and 'Token budget:' not in menu_text
         assert not re.search(r'\b(?:ON|OFF)\b', menu_text)
         assert b'Esc to exit' in output[start:] and b'Enter to exit' not in output[start:]
+        # /config edits global defaults, shared by every chat.
+        global_config = lambda: json.loads((state / 'config.json').read_text())
         send(' '); send('\x1b[B'); send(' '); send('\x1b')
-        wait(lambda: json.loads(location_path.read_text()).get('auto_compact') is False and
-                         json.loads(location_path.read_text()).get('hooks_paused') is True)
+        wait(lambda: global_config().get('auto_summarize') is False and
+                         global_config().get('hooks_enabled') is False)
         command('/context')
         assert b'Auto-compact disabled' in output
         start = len(output); send('/config\r'); wait(lambda: b'Auto-compact' in output[start:])
         send(' '); send('\x03')
         command('/cwd')
-        assert json.loads(location_path.read_text())['auto_compact'] is False
+        assert global_config()['auto_summarize'] is False
         start = len(output); send('/config\r'); wait(lambda: b'Auto-compact' in output[start:])
         send(' '); send('\x1b[B'); send(' '); send('\r')
-        wait(lambda: json.loads(location_path.read_text()).get('auto_compact') is True and
-                         not json.loads(location_path.read_text()).get('hooks_paused', False))
+        wait(lambda: global_config().get('auto_summarize') is True and
+                         global_config().get('hooks_enabled') is True)
         start = len(output); send('/config\r')
         wait(lambda: b'Token budget' in output[start:])
         send('\x1b[B\x1b[B '); send('\x1b[C'); send('\x1b')
-        wait(lambda: json.loads(location_path.read_text()).get('token_budget_enabled') is True and
-                         json.loads(location_path.read_text()).get('token_budget_tokens') == 1050000)
+        wait(lambda: global_config().get('run_token_budget_enabled') is True and
+                         global_config().get('run_max_total_tokens') == 1050000)
         start = len(output); send('/config\r'); wait(lambda: b'Token budget' in output[start:])
         send('\x1b[B\x1b[B '); send('\x1b')
-        wait(lambda: json.loads(location_path.read_text()).get('token_budget_enabled') is False)
+        wait(lambda: global_config().get('run_token_budget_enabled') is False)
         start = len(output); send('/mcps\r')
         wait(lambda: b'Select MCPs' in output[start:] and b'noisy' in output[start:])
         send('\x1b')
@@ -239,7 +241,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         config = json.loads((state / 'config.json').read_text())
         config['auto_summarize'] = False
         (state / 'config.json').write_text(json.dumps(config))
-        assert 'Auto-compact ON' in command('/context'), 'session selection overrides config defaults'
+        assert 'Auto-compact disabled' in command('/context'), 'chats follow the global /config value'
         command('/config auto-compact off')
         begin = len(output)
         off_text = command('/context')
@@ -258,7 +260,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         assert b'Second Model' not in output[begin:], 'unconfigured provider must not expose cached models'
         (state / 'config.json').write_text(json.dumps(config))
         for cmd, prompt, description in (
-            ('/effort', b'Select reasoning effort:', b'medium'),
+            ('/effort', b'Ctrl+D set default', b'medium'),
             ('/security', b'Select security mode:', b'agent permissions')):
             begin = len(output); send(cmd + '\r')
             wait(lambda: prompt in output[begin:] and b'[Current]' in output[begin:])
@@ -274,10 +276,22 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
             send('\r'); wait(lambda: output.endswith(b'\x1b[2C'))
             # Everything after the picker clears itself is what stays on screen.
             chosen = output[begin:]
-            summary = chosen[chosen.rfind(b'\x1b[J'):]
+            # Live pickers restore line wrap and the cursor once they clear.
+            summary = chosen[chosen.rfind(b'\x1b[J'):].replace(b'\x1b[?7h\x1b[?25h', b'')
             assert summary.startswith(b'\x1b[J\x1b[38;5;244m' + label + b'  \x1b[0m\x1b[97mDefault'), summary
             assert b'Select ' not in summary and b'[Current]' not in summary, summary
             assert echoed not in chosen, 'the runtime result is not printed a second time'
+        # Ctrl+D in /effort saves the global default, like /models.
+        begin = len(output); send('/effort\r'); wait(lambda: b'[Current]' in output[begin:])
+        send('\x1b[B' * 5 + '\x04')  # default, none, minimal, low, medium, high
+        wait(lambda: json.loads((state / 'config.json').read_text()).get('reasoning_effort') == 'high')
+        send('\x1b'); wait(lambda: output.endswith(b'\x1b[2C'))
+        # /config sets the global security mode and hides thinking.
+        command('/config security full hide-thinking on')
+        saved = json.loads((state / 'config.json').read_text())
+        assert saved['security_mode'] == 'full' and saved['hide_thinking'] is True, saved
+        command('/config security default hide-thinking off')
+        (state / 'config.json').write_text(json.dumps(config))
         assert 'Usage: /auth chatgpt|claude|opencode|openrouter|ollama|firecrawl' in command('/auth unknown')
         assert 'Unknown command' in command('/oauth codex')
         assert 'Install Claude Code' in command('/auth claude')
@@ -315,7 +329,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         assert stat.S_IMODE(firecrawl_token.stat().st_mode) == 0o600
         assert firecrawl_key.encode() not in output, 'Firecrawl key is masked'
         assert firecrawl_key not in (state / 'history').read_text(), 'Firecrawl key does not enter command history'
-        model_header = 'Models (↕) [Type to search · Enter select · Ctrl+D set default · Esc to exit]:'.encode()
+        model_header = 'Models (↕) [Type to search · ←/→ effort · Enter select · Ctrl+D set default · Esc to exit]:'.encode()
         def open_model_picker():
             begin = len(output)
             send('/models\r')

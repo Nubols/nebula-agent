@@ -498,7 +498,10 @@ public:
                     const auto quota = http_code == 429 ? monthly_quota_message(detail) : std::nullopt;
                     const bool can_retry = !quota && (retryable_http_status(http_code) || retryable_provider_message(detail));
                     std::lock_guard lock(mtx);
-                    events.push(Event::error_event(quota.value_or("HTTP " + std::to_string(http_code) + ": " + detail), can_retry,
+                    // The chat shows the provider's own JSON error, after the
+                    // quota summary or the HTTP status.
+                    const std::string shown = err.is_discarded() ? detail : raw_body;
+                    events.push(Event::error_event(quota ? *quota + "\n" + shown : "HTTP " + std::to_string(http_code) + ": " + shown, can_retry,
                                                    retry_after_ms, static_cast<int>(http_code)));
                 } else {
                     auto evs = parser.finalize();

@@ -351,7 +351,7 @@ and `safe_commands` are inherited from the global config.
 Runs pause with a recoverable failure when a budget is reached. Send a message
 in the same session to continue. These bounds include provider retries; zero disables request, elapsed-time and
 repetition bounds. The token bound is disabled unless `run_token_budget_enabled`
-is true (or `/config` enables it for the session). Tokens use provider usage when available, otherwise an estimate.
+is true (`/config` sets it for every chat). Tokens use provider usage when available, otherwise an estimate.
 
 | Field | Default | Meaning |
 |---|---|---|

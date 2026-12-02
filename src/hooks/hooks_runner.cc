@@ -2,6 +2,7 @@
 #include "agent/callbacks.hpp"
 #include "agent/runner.hpp"
 #include "agent/subagent.hpp"
+#include "config/config.hpp"
 #include "nebulad/work_queue.hpp"
 #include "runtime/configuration/capabilities.hpp"
 #include "runtime/configuration/configuration.hpp"
@@ -50,6 +51,9 @@ static bool definition_applies(const std::string& name, const std::string& ident
 
 std::vector<std::string> hook_targets(const std::string& hook_name, bool fire_default, const std::string& definition_id) {
     std::vector<std::string> targets;
+    // /config can turn hooks off for every chat.
+    if (!load_config().value("hooks_enabled", true))
+        return targets;
 
     if (!hook_name.empty()) {
         auto claimed = SessionManager::instance().sessions_for_hook(hook_name);

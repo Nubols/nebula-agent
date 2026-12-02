@@ -994,6 +994,16 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         res.set_content(result.dump(), "application/json");
     });
 
+    // GET /changes/combined?from=<id>&to=<id>: one file's net diff over a run
+    // of its changes (the first change's before state to the last's after).
+    svr.Get("/changes/combined", [](const httplib::Request& req, httplib::Response& res) {
+        set_cors(res);
+        json result = combined_workspace_patch("", req.get_param_value("from"), req.get_param_value("to"));
+        if (result.contains("error"))
+            res.status = 404;
+        res.set_content(result.dump(), "application/json");
+    });
+
     svr.Get(R"(/changes/([^/]+))", [](const httplib::Request& req, httplib::Response& res) {
         set_cors(res);
         json result = show_workspace_change("", req.matches[1]);
@@ -1400,7 +1410,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         set_cors(res);
         std::string name = req.matches[1];
         const auto snapshot = load_chat_snapshot(name);
-        json messages = collapse_messages_for_api(snapshot.messages);
+        json messages = collapse_messages_for_api(snapshot.messages, load_config().value("hide_thinking", false));
         for (auto& message : messages)
             message["history_revision"] = snapshot.revision;
         res.set_content(json{{"chat", name}, {"messages", messages}, {"history_revision", snapshot.revision}}.dump(),

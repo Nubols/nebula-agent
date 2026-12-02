@@ -6,6 +6,7 @@
 #include "http/response.hpp"
 #include "http/session_json.hpp"
 #include "runtime/configuration/capabilities.hpp"
+#include "runtime/configuration/configuration.hpp"
 #include "runtime/configuration/configuration_documents.hpp"
 #include "runtime/configuration/mcp_auth.hpp"
 #include "runtime/configuration/tool_catalog.hpp"
@@ -185,6 +186,19 @@ void setup_configuration_routes(httplib::Server& svr) {
     // GET /agents
     // Returns every agent .md file found in the .nebula/agents/ hierarchy.
     // Each entry has: name, and optionally description, model.
+    svr.Get("/configuration/defaults", [](const httplib::Request&, httplib::Response& res) {
+        set_cors(res);
+        res.set_content(nebula::runtime::configuration_defaults().dump(), "application/json");
+    });
+    svr.Patch("/configuration/defaults", [](const httplib::Request& req, httplib::Response& res) {
+        set_cors(res);
+        const auto body = json::parse(req.body, nullptr, false);
+        const auto result = nebula::runtime::configure_defaults(body);
+        if (result.contains("error"))
+            res.status = 400;
+        res.set_content(result.dump(), "application/json");
+    });
+
     svr.Get("/agents", [](const httplib::Request&, httplib::Response& res) {
         set_cors(res);
         res.set_content(agents_index_json().dump(), "application/json");
@@ -213,6 +227,15 @@ void setup_configuration_routes(httplib::Server& svr) {
                 result["agent"] = agent_definition_json(agent, false);
                 result["agent"]["name"] = std::string(req.matches[2]);
                 result["agent"]["prompt"] = agent.prompt;
+                const std::string name = req.matches[2];
+                if (name == "Default" || name == "default") {
+                    // Shared with /config: the global values, not the file's.
+                    const auto defaults = nebula::runtime::configuration_defaults();
+                    result["agent"]["model"] = defaults["model"];
+                    result["agent"]["reasoning_effort"] = defaults["reasoning_effort"];
+                    result["agent"]["security_mode"] = defaults["security_mode"];
+                    result["agent"].erase("thinking");
+                }
             } else if (doc.exists && kind == "skills") {
                 SkillDef skill;
                 std::vector<nebula::runtime::CapabilityDiagnostic> diagnostics;

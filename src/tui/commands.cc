@@ -656,6 +656,7 @@ static void authenticate_mcp(const std::string& name) {
     std::thread listener([&] {
         callback.listen_after_bind();
     });
+    callback.wait_until_ready(); // a stop() before it listens would be lost
     std::cout << "Open this URL to authorize " << name << ":\n"
               << event.at("authorization_url").get<std::string>() << "\nWaiting for login (Ctrl+C to cancel)...\n"
               << std::flush;
@@ -1095,10 +1096,13 @@ void register_builtin_commands() {
                           return run_session_command("/cwd" + (args.empty() ? "" : " " + args), messages, true, &history_revision);
                       }});
 
-    register_command({"config", "Configure session limits and hooks",
+    register_command({"config", "Configure global defaults",
                       [](json& messages, const std::string& args, [[maybe_unused]] std::string& history_revision) {
-                          if (!args.empty())
-                              return run_session_command("/config " + args, messages);
+                          if (!args.empty()) {
+                              const auto result = run_session_command("/config " + args, messages);
+                              tui::set_thinking_hidden(load_config().value("hide_thinking", false));
+                              return result;
+                          }
                           const auto chat = active_chat();
                           if (chat.empty())
                               return CommandResult::Continue;
@@ -1106,7 +1110,7 @@ void register_builtin_commands() {
                           const auto compact_value =
                               std::max(100000LL, settings.value("auto_compact_tokens", 250000LL) / 10000 * 10000);
                           const auto budget_value = std::clamp(settings.value("token_budget_tokens", 1000000LL), 50000LL, 5000000LL);
-                          std::vector<tui::SettingRow> original(5);
+                          std::vector<tui::SettingRow> original(7);
                           original[0].label = "Auto-compact";
                           original[0].enabled = settings.value("auto_compact", true);
                           original[0].numeric = true;
@@ -1126,8 +1130,14 @@ void register_builtin_commands() {
                           original[3].enabled = settings.value("scroll_chat_on_turn_end", false);
                           original[4].label = "Full conversation screen";
                           original[4].enabled = settings.value("conversation_screen", false);
+                          original[5].label = "Security";
+                          original[5].choices = {"default", "sandbox", "full"};
+                          const auto security = settings.value("security_mode", "default");
+                          original[5].value = security == "full" ? 2 : security == "sandbox" ? 1 : 0;
+                          original[6].label = "Hide thinking";
+                          original[6].enabled = settings.value("hide_thinking", false);
                           const auto selected =
-                              tui::settings_select("Session config (↕) [Space toggle · ←/→ adjust · Esc to exit]:", original);
+                              tui::settings_select("Global config (↕) [Space toggle · ←/→ adjust · Esc to exit]:", original);
                           std::string command = "/config";
                           if (selected[0].enabled != original[0].enabled)
                               command += std::string(" auto-compact ") + (selected[0].enabled ? "on" : "off");
@@ -1139,12 +1149,17 @@ void register_builtin_commands() {
                               command += std::string(" scroll-chat-on-turn-end ") + (selected[3].enabled ? "on" : "off");
                           if (selected[4].enabled != original[4].enabled)
                               command += std::string(" conversation-screen ") + (selected[4].enabled ? "on" : "off");
+                          if (selected[5].value != original[5].value)
+                              command += " security " + selected[5].choices.at(static_cast<size_t>(selected[5].value));
+                          if (selected[6].enabled != original[6].enabled)
+                              command += std::string(" hide-thinking ") + (selected[6].enabled ? "on" : "off");
                           if (selected[0].value != original[0].value)
                               command += " compact-tokens " + std::to_string(selected[0].value);
                           if (selected[2].value != original[2].value)
                               command += " budget-tokens " + std::to_string(selected[2].value);
                           if (command != "/config")
                               nebula::runtime::dispatch_session_command(chat, command, messages);
+                          tui::set_thinking_hidden(load_config().value("hide_thinking", false));
                           return CommandResult::Continue;
                       }});
 
@@ -1454,6 +1469,9 @@ void register_builtin_commands() {
                  std::string url;
                  std::string model;
                  bool clear_override = false;
+                 std::string effort = "";
+                 std::vector<std::string> efforts = {};
+                 bool effort_changed = false;
              };
 
              std::vector<tui::LiveSelectRow> display;
@@ -1481,6 +1499,14 @@ void register_builtin_commands() {
                  row.title = std::move(name);
                  row.title_color = tui::c(tui::kWhite);
                  row.suffix = provider_name(choice.provider);
+                 choice.efforts = reasoning_efforts_for(choice.model);
+                 const auto selected_session = SessionManager::instance().get(chat);
+                 choice.effort = selected_session ? selected_session->effective_reasoning_effort() : cfg.value("reasoning_effort", "medium");
+                 if (!choice.efforts.empty()) {
+                     if (std::find(choice.efforts.begin(), choice.efforts.end(), choice.effort) == choice.efforts.end())
+                         choice.effort = choice.efforts.front();
+                     row.chip = choice.effort;
+                 }
                  mark(row, choice);
                  display.push_back(std::move(row));
                  choices.push_back(std::move(choice));
@@ -1513,14 +1539,28 @@ void register_builtin_commands() {
              std::string saved_default;
              std::string notice;
              auto set_default = [&](int index, char action) {
-                 if (action != 'd' || index < 0 || index >= int(choices.size()) || choices[size_t(index)].clear_override)
+                 if (index < 0 || index >= int(choices.size()))
                      return;
-                 const auto chosen = choices[size_t(index)];
+                 auto& item = choices[static_cast<size_t>(index)];
+                 if ((action == '<' || action == '>') && !item.efforts.empty()) {
+                     const auto at = std::find(item.efforts.begin(), item.efforts.end(), item.effort);
+                     const auto count = static_cast<int>(item.efforts.size());
+                     const auto offset = at == item.efforts.end() ? 0 : static_cast<int>(at - item.efforts.begin());
+                     item.effort = item.efforts[static_cast<size_t>((offset + (action == '<' ? count - 1 : 1)) % count)];
+                     item.effort_changed = true;
+                     display[static_cast<size_t>(index)].chip = item.effort;
+                     return;
+                 }
+                 if (action != 'd' || (item.clear_override && !item.effort_changed))
+                     return;
+                 const auto chosen = item;
                  try {
                      update_config([&](json& config) {
                          config["provider"] = chosen.provider;
                          config["url"] = chosen.url;
                          config["model"] = chosen.model;
+                         if (!chosen.efforts.empty())
+                             config["reasoning_effort"] = chosen.effort;
                          // The discovered route supplies its own protocol.
                          config.erase("protocol");
                      });
@@ -1549,7 +1589,7 @@ void register_builtin_commands() {
                      mark(display[i], choices[i]);
              };
              const auto result =
-                 tui::live_select_rows("Models (↕) [Type to search · Enter select · Ctrl+D set default · Esc to exit]:",
+                 tui::live_select_rows("Models (↕) [Type to search · ←/→ effort · Enter select · Ctrl+D set default · Esc to exit]:",
                                        [&] {
                                            return display;
                                        },
@@ -1573,6 +1613,8 @@ void register_builtin_commands() {
              } else {
                  nebula::runtime::configure_model_selection(chat, choice.provider, choice.url, choice.model);
              }
+             if (choice.effort_changed)
+                 nebula::runtime::configure_session(chat, {{"reasoning_effort", choice.effort}});
              tui::print_field("Model", display[static_cast<size_t>(idx)].title);
              return CommandResult::Continue;
          }});
@@ -1614,11 +1656,31 @@ void register_builtin_commands() {
                                   }
                                   rows.push_back(std::move(row));
                               }
-                              int idx = tui::select_rows("Select reasoning effort: [Esc to exit]", rows, /*print_selection=*/true, {},
-                                                         nullptr, "Effort");
-                              if (idx < 0)
+                              std::string saved;
+                              const auto result = tui::live_select_rows(
+                                  "Effort (↕) [Enter select · Ctrl+D set default · Esc to exit]:",
+                                  [&] { return rows; }, 120, 0, false, {},
+                                  [&](int index, char action) {
+                                      if (action != 'd' || index <= 0 || index >= static_cast<int>(values.size()))
+                                          return;
+                                      const auto applied = nebula::runtime::configure_defaults({{"reasoning_effort", values[index]}});
+                                      if (applied.contains("error")) {
+                                          saved = applied["error"].get<std::string>();
+                                          return;
+                                      }
+                                      rows[0].suffix = "  " + values[index];
+                                      saved = "Default effort: " + values[index];
+                                  }, {true, "", {}});
+                              if (!saved.empty())
+                                  std::cout << saved << "\n";
+                              if (result.index < 0 || result.action != '\n')
                                   return CommandResult::Continue;
-                              chosen = values[static_cast<size_t>(idx)];
+                              // One line records the choice, as other pickers do.
+                              const auto& picked = rows[static_cast<size_t>(result.index)];
+                              std::cout << tui::c(tui::kGray) << "Effort  " << tui::c(tui::kReset) << tui::c(tui::kWhite)
+                                        << picked.title << tui::c(tui::kReset) << tui::c(tui::kGray) << picked.suffix
+                                        << tui::c(tui::kReset) << "\n";
+                              chosen = values[static_cast<size_t>(result.index)];
                           }
 
                           json unused = json::array();

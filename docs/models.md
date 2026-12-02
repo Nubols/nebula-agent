@@ -27,7 +27,7 @@ Start `nebula` in a project and sign in, for example:
 
 Every `/auth` command first checks for an existing sign-in. If you already have one, it says so and asks whether to sign in again, with **No** as the default; Esc, an empty key or a cancelled browser sign-in keeps the current one. Keys are typed into a masked prompt and saved only on this machine.
 
-In `/models`, type to filter by name or provider (every word must match). **Enter** picks a model for this chat. **Ctrl+D** makes the highlighted model your default for new chats; the picker stays open. Choose the **Default** row to stop overriding it in this chat. The list loads in the background when Nebula starts, so it opens instantly.
+In `/models`, type to filter by name or provider (every word must match). **Enter** picks a model for this chat. **Ctrl+D** makes the highlighted model your default for new chats; the picker stays open. **←/→** changes the highlighted model's reasoning effort; Enter uses it for this chat and Ctrl+D saves it with the default. In `/effort`, **Ctrl+D** likewise makes the highlighted effort the default. Choose the **Default** row to stop overriding it in this chat. The list loads in the background when Nebula starts, so it opens instantly.
 
 Send a short test:
 

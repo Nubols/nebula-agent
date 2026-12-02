@@ -381,6 +381,12 @@ std::shared_ptr<const CapabilitySnapshot> capabilities(const std::string& cwd) {
                 }
             } else if (file.kind == "config" && file.name == "default-agent.md") {
                 auto def = parse_agent_md(file.content);
+                // The Default agent's model, effort and security are the
+                // global /config ones; the file never overrides them.
+                def.model.reset();
+                def.reasoning_effort.reset();
+                def.thinking.reset();
+                def.security_mode.reset();
                 def.name = "Default";
                 def.source_file = file.path;
                 def.source_revision.assign(reinterpret_cast<const char*>(file.fingerprint.data()), file.fingerprint.size());

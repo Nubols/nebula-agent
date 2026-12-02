@@ -82,6 +82,10 @@ static ContextLimits context_limits(const std::string& chat_name) {
     limits.output = std::clamp(output, 1, limits.display < 32768 ? limits.display / 4 : limits.display / 2);
     limits.input = limits.display - limits.output - std::max(256, limits.display / 20);
     limits.auto_compact = limits.limit_estimated ? std::min(250000, limits.input) : limits.input * 4 / 5;
+    // The /config threshold applies to every chat, but never past what the
+    // model can take: a small window still compacts before it overflows.
+    if (cfg.contains("auto_compact_tokens") && cfg["auto_compact_tokens"].is_number_integer())
+        limits.auto_compact = std::clamp<long long>(cfg["auto_compact_tokens"].get<long long>(), 1, std::max(1, limits.input));
     if (session && session->auto_compact_tokens)
         limits.auto_compact = *session->auto_compact_tokens;
     return limits;

@@ -75,8 +75,10 @@ with tempfile.TemporaryDirectory(prefix='nebula-inherited-route-') as directory:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    (state / 'config.json').write_text(json.dumps({'port': port, 'http_token': 'route-test', 'provider': '', 'url': 'http://127.0.0.1:1/agent'}))
-    (state / 'default-agent.md').write_text('---\nmodel: opencode-go/deepseek-v4-pro\ntools: {}\n---\nReply briefly.\n')
+    (state / 'config.json').write_text(json.dumps({'port': port, 'http_token': 'route-test',
+                                                 'model': 'opencode-go/deepseek-v4-pro'}))
+    # Default's model is the global one (/config); its file sets the rest.
+    (state / 'default-agent.md').write_text('---\ntools: {}\n---\nReply briefly.\n')
     env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
     env.update(NEBULA_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{provider.server_port}/v1', NEBULA_OPENCODE_GO_API_KEY='test-only')
     with (root / 'runtime.log').open('w') as log:
@@ -106,6 +108,8 @@ with tempfile.TemporaryDirectory(prefix='nebula-inherited-route-') as directory:
             with urllib.request.urlopen(request, timeout=10) as response:
                 output = response.read().decode()
             assert '**429: monthly quota exhausted; resets in 8 days**' in output, output
+            # The provider's own error follows as a JSON block.
+            assert '```json' in output and 'Monthly usage limit reached' in output, output
             assert len(quota_requests) == 1, 'Monthly quota must not be retried'
             print('PASS: monthly quota is displayed in chat immediately without retries')
             # The runtime has already cached this session; a peer now selects

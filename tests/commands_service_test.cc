@@ -1,6 +1,10 @@
+#include "config/config.hpp"
 #include "config/ext_commands.hpp"
 #include "runtime/configuration/capabilities.hpp"
 #include "runtime/configuration/commands.hpp"
+#include "runtime/execution/process_state.hpp"
+#include "runtime/execution/run_registry.hpp"
+#include "runtime/execution/task_supervisor.hpp"
 #include "session/session.hpp"
 #include "session/session_manager.hpp"
 #include "tools/builtins.hpp"
@@ -89,7 +93,8 @@ int main() {
     require(!limits.data.value("conversation_screen", true), "conversation screen defaults to disabled");
     const auto screen = nebula::runtime::dispatch_session_command("test", "/config conversation-screen on", messages);
     require(screen.data.value("conversation_screen", false), "conversation screen toggle is applied");
-    require(load_session_runtime("test").value("conversation_screen", false), "conversation screen toggle is persisted");
+    require(load_config().value("conversation_screen", false) && !load_session_runtime("test").contains("conversation_screen"),
+            "conversation screen toggle is a global default");
     nebula::runtime::dispatch_session_command("test", "/config conversation-screen off", messages);
     require(!limits.data.value("scroll_chat_on_turn_end", true), "turn-end scrolling defaults to disabled");
     require(!limits.data.value("token_budget_enabled", true), "token budget defaults to disabled");
@@ -104,9 +109,9 @@ int main() {
                 limits.data["scroll_chat_on_turn_end"] == true,
             "numeric config survives session reload");
     nebula::runtime::dispatch_session_command("test", "/config budget-tokens 49999", messages);
-    require(load_session_runtime("test")["token_budget_tokens"] == 50000, "out of range budget does not mutate settings");
+    require(load_config()["run_max_total_tokens"] == 50000, "out of range budget does not mutate settings");
     nebula::runtime::dispatch_session_command("test", "/config compact-tokens 99000 token-budget off", messages);
-    require(load_session_runtime("test")["token_budget_enabled"] == true, "invalid multi-setting request is atomic");
+    require(load_config()["run_token_budget_enabled"] == true, "invalid multi-setting request is atomic");
     // agent: switches the session's profile before the prompt; subagent: true delegates it instead.
     write(root / "project/.nebula/agents/reviewer.md", "---\ntools:\n  read_file: allow\n---\nYou review code.\n");
     write(root / "project/.nebula/commands/audit.md", "---\nagent: reviewer\n---\nAudit $ARGUMENTS\n");
@@ -127,6 +132,12 @@ int main() {
     load_ext_commands();
     require(nebula::runtime::dispatch_session_command("test", "/context", messages).user_message == "override",
             "custom command may override builtin");
+    // The delegated worker can still persist its result after the assertions.
+    // Stop and join owned work before removing the fixture's files.
+    g_stop.store(true);
+    for (const auto& run : RunRegistry::instance().snapshot())
+        RunRegistry::instance().cancel(run.run_id);
+    TaskSupervisor::instance().shutdown(std::chrono::seconds(2));
     fs::current_path("/tmp");
     fs::remove_all(root);
     std::cout << "PASS: prompt commands, placeholders, shell blocks, nested names, precedence and API allowlist\n";

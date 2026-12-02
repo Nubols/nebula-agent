@@ -2,6 +2,7 @@
 #include "config/config.hpp"
 #include "config/mcp.hpp"
 #include "runtime/configuration/capabilities.hpp"
+#include "runtime/configuration/configuration.hpp"
 #include "session/session_manager.hpp"
 #include "util/file_lock.hpp"
 #include "util/json_io.hpp"
@@ -161,9 +162,25 @@ ConfigurationDocument save_configuration_document(const std::string& kind, const
     const auto current = read(path);
     if (current.revision != expected_revision)
         throw DocumentError(DocumentFailure::Conflict, "Configuration changed since it was loaded; reload before saving");
+    const bool is_default = name == "Default" || name == "default";
+    if (agent && is_default) {
+        // The Default agent shares its model, effort and security with
+        // /config: saving them here changes the global defaults.
+        json shared = json::object();
+        if (agent->model)
+            shared["model"] = *agent->model;
+        shared["reasoning_effort"] = agent->reasoning_effort.value_or("default");
+        shared["security_mode"] = security_mode_name(agent->security_mode.value_or(SecurityMode::Default));
+        const auto applied = configure_defaults(shared);
+        if (applied.contains("error"))
+            throw DocumentError(DocumentFailure::Invalid, applied["error"].get<std::string>());
+        agent->model.reset();
+        agent->reasoning_effort.reset();
+        agent->thinking.reset();
+        agent->security_mode.reset();
+    }
     write(path, content, false);
     if (agent) {
-        const bool is_default = name == "Default" || name == "default";
         agent->name = is_default ? "Default" : name;
         agent->source_file = path.string();
         std::array<unsigned char, SHA256_DIGEST_LENGTH> digest{};

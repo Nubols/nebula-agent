@@ -28,6 +28,29 @@
 
 namespace {
 
+// How a failed turn's error reads in the chat. A provider's JSON body
+// ("HTTP 429: {...}") is shown pretty-printed after the one-line summary:
+// a fenced JSON block for Markdown chats, indented JSON for terminals.
+std::string error_display(const std::string& detail, bool markdown) {
+    const bool quota = detail.rfind("429: monthly quota exhausted", 0) == 0;
+    std::string summary = detail, body;
+    const auto start = detail.find_first_of("{[");
+    if (start != std::string::npos) {
+        const auto parsed = json::parse(detail.substr(start), nullptr, false);
+        if (!parsed.is_discarded() && (parsed.is_object() || parsed.is_array())) {
+            summary = detail.substr(0, start);
+            while (!summary.empty() && (summary.back() == ' ' || summary.back() == ':' || summary.back() == '\n'))
+                summary.pop_back();
+            body = parsed.dump(2, ' ', false, json::error_handler_t::replace);
+        }
+    }
+    std::string out = markdown ? (quota ? "**" + summary + "**" : "[error] " + summary) : summary;
+    if (!body.empty())
+        out += markdown ? "\n```json\n" + body + "\n```" : "\n" + body;
+    return out + (markdown ? "\n" : "");
+}
+
+
 constexpr auto kDraftCheckpointInterval = std::chrono::seconds(3);
 
 // The same stop flag reaches provider streams and cancellable tools.
@@ -122,6 +145,8 @@ TurnResult run_turn(TurnRequest turn) {
     const std::string& usage_purpose = turn.usage_purpose;
     const bool update_context_usage = turn.update_context_usage;
     const bool use_compaction = turn.use_compaction;
+    // /config "Hide thinking": the model still reasons; nothing shows it.
+    const bool hide_thinking = load_config().value("hide_thinking", false);
 
     JobStopScope job_stop(turn.job_budget, stop_flag);
     RunContext context;
@@ -209,9 +234,9 @@ TurnResult run_turn(TurnRequest turn) {
     };
     auto fail = [&](const std::string& code, const std::string& detail) {
         if (cbs.on_error)
-            cbs.on_error(detail);
+            cbs.on_error(error_display(detail, false));
         else if (cbs.on_text)
-            cbs.on_text(detail.rfind("429: monthly quota exhausted", 0) == 0 ? "**" + detail + "**\n" : "[error] " + detail + "\n");
+            cbs.on_text(error_display(detail, true));
         checkpoint();
         return TurnResult{TurnStatus::Failed, code, detail};
     };
@@ -417,7 +442,7 @@ TurnResult run_turn(TurnRequest turn) {
             switch (ev->type) {
             case EventType::Thinking:
                 saw_provider_output = true;
-                if (cbs.on_thinking)
+                if (cbs.on_thinking && !hide_thinking)
                     cbs.on_thinking(ev->text);
                 break;
 

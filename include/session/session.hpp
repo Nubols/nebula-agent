@@ -253,6 +253,8 @@ std::vector<std::string> load_session_loaded_mcps(const std::string& chat_name);
 
 void save_session_auto_compact(const std::string& chat_name, bool enabled);
 void save_session_numeric_settings(const std::string& chat_name, const json& settings);
+// Drops a chat's own values for these settings, so it follows the global ones.
+void clear_session_numeric_settings(const std::string& chat_name, const std::vector<std::string>& keys);
 void save_session_hooks_paused(const std::string& chat_name, bool paused);
 bool load_session_hooks_paused(const std::string& chat_name);
 

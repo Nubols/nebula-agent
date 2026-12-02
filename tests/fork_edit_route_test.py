@@ -43,8 +43,8 @@ with tempfile.TemporaryDirectory(prefix='nebula-fork-edit-http-') as directory:
     image.write_bytes(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3x8AAAAASUVORK5CYII='))
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
-    (state / 'config.json').write_text(json.dumps({'port':port, 'http_token':'fork-edit-test'}))
-    (state / 'default-agent.md').write_text('---\nmodel: opencode-go/deepseek-v4-pro\ntools: {}\n---\nReply briefly.\n')
+    (state / 'config.json').write_text(json.dumps({'port':port, 'http_token':'fork-edit-test', 'model':'opencode-go/deepseek-v4-pro'}))
+    (state / 'default-agent.md').write_text('---\ntools: {}\n---\nReply briefly.\n')
     original = f'QUESTION_OLD [Image 1]\n\nAttached files:\n[Image 1]\t{image}'
     history = [{'role':'user','content':'FIRST','created_at_ms':1}, {'role':'assistant','content':'FIRST_REPLY','created_at_ms':2},
                {'role':'user','content':original,'created_at_ms':3}, {'role':'assistant','content':'OLD_WORK','created_at_ms':4}]

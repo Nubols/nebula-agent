@@ -173,7 +173,9 @@ public:
                 if (result != CURLE_OK) {
                     events.push(Event::error_event(std::string("curl: ") + curl_easy_strerror(result), true));
                 } else if (status >= 400) {
-                    events.push(Event::error_event("HTTP " + std::to_string(status) + ": " + error_detail(raw_body),
+                    // The chat shows the provider's own JSON error when there is one.
+                    const bool json_body = json::parse(raw_body, nullptr, false).is_object();
+                    events.push(Event::error_event("HTTP " + std::to_string(status) + ": " + (json_body ? raw_body : error_detail(raw_body)),
                                                    retryable_status(status), std::max(0L, retry_after_seconds) * 1000LL,
                                                    static_cast<int>(status)));
                 } else {
