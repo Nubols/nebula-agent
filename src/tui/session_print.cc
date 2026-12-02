@@ -1,6 +1,9 @@
 #include "tui/session_print.hpp"
+#include "auth/codex_auth.hpp"
 #include "config/config.hpp"
 #include "config/mcp.hpp"
+#include "remote/claude_cli_source.hpp"
+#include "remote/model_catalog.hpp"
 #include "remote/model_registry.hpp"
 #include "session/chat_title.hpp"
 #include "session/session.hpp"
@@ -81,6 +84,20 @@ std::string model_title(const std::string& model) {
 }
 } // namespace
 
+namespace {
+// A provider is set up the way the runtime API counts it, without network
+// calls: a ChatGPT sign-in, a key for a built-in provider, or a signed-in
+// Claude Code. (Ollama needs a running server, so it is not counted here.)
+bool any_provider_configured() {
+    if (chatgpt_has_credentials())
+        return true;
+    for (const auto& provider : built_in_providers())
+        if (provider.id != "ollama" && provider.id != "openai-chatgpt" && !config_get_api_key(provider.id).empty())
+            return true;
+    return claude_cli_status().value("authenticated", false);
+}
+} // namespace
+
 void print_session_info(const std::string& chat_name, std::size_t msg_count, int api_port, const std::optional<AgentDef>& agent,
                         const HooksConfig& hooks_cfg, bool serve_mode) {
     (void)msg_count;
@@ -112,8 +129,13 @@ void print_session_info(const std::string& chat_name, std::size_t msg_count, int
         if (agent && !agent->name.empty())
             std::cout << sep << "  ·  Agent " << rs << agent->name;
     } else {
-        std::cout << model_title(model) << sep << "  ·  " << rs << capitalized(effort) << sep << "  ·  " << rs
-                  << capitalized(explanation.security_mode);
+        // Without a model nothing can run yet: say how to get one.
+        if (model.empty() && !serve_mode)
+            std::cout << tui::c(tui::kError)
+                      << (any_provider_configured() ? "Pick a model with /models" : "Configure a provider with /auth") << rs;
+        else
+            std::cout << model_title(model);
+        std::cout << sep << "  ·  " << rs << capitalized(effort) << sep << "  ·  " << rs << capitalized(explanation.security_mode);
         if (serve_mode)
             std::cout << sep << "  ·  " << rs << "port " << api_port;
     }

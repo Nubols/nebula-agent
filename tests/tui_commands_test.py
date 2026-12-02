@@ -256,7 +256,7 @@ with tempfile.TemporaryDirectory(prefix='nubols-command-ui-') as directory:
         (state / 'config.json').write_text(json.dumps(model_config))
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 100, 130, 0, 0))
         begin = len(output); send('/models\r')
-        wait(lambda: b'Run /auth chatgpt to connect your ChatGPT plan.' in output[begin:] and output.endswith(b'\x1b[2C'))
+        wait(lambda: b'Configure a provider with /auth' in output[begin:] and output.endswith(b'\x1b[2C'))
         assert b'Second Model' not in output[begin:], 'unconfigured provider must not expose cached models'
         (state / 'config.json').write_text(json.dumps(config))
         for cmd, prompt, description in (

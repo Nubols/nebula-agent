@@ -1450,9 +1450,8 @@ void register_builtin_commands() {
              auto catalog_models = catalog_future.get();
              built_in_models.insert(built_in_models.end(), catalog_models.begin(), catalog_models.end());
              if (built_in_models.empty()) {
-                 tui::print_field("Model", current.empty() ? "(backend default)" : current);
-                 if (!chatgpt_has_credentials())
-                     std::cout << "Run /auth chatgpt to connect your ChatGPT plan.\n";
+                 // Nothing to choose from: no provider is set up yet.
+                 std::cout << tui::c(tui::kError) << "Configure a provider with /auth" << tui::c(tui::kReset) << "\n";
                  return CommandResult::Continue;
              }
              for (const auto& warning : catalog_warnings)
