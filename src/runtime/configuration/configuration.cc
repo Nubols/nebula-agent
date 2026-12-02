@@ -209,9 +209,8 @@ json inspect_configuration(const std::string& chat) {
     sources["security_mode"] = !session.inherited_security                     ? session_source(session)
                                : session.agent && session.agent->security_mode ? agent_source(session)
                                                                                : file_source("security_mode");
-    sources["hooks"] = load_config().value("hooks_enabled", true) && load_session_hooks_paused(chat)
-                           ? session_source(session)
-                           : file_source("hooks_enabled");
+    sources["hooks"] = load_config().value("hooks_enabled", true) && load_session_hooks_paused(chat) ? session_source(session)
+                                                                                                     : file_source("hooks_enabled");
     json available = {{"agents", json::array()},
                       {"skills", json::array()},
                       {"mcps", json::array()},
