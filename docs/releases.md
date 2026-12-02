@@ -12,6 +12,7 @@ see GitHub addresses: `https://nubols.com` redirects stable paths there
 | Address | Redirects to |
 | --- | --- |
 | `https://nubols.com/install.sh` | `install.sh` of the latest release |
+| `https://nubols.com/install.ps1` | `install.ps1` (Windows, installs inside WSL) of the latest release |
 | `https://nubols.com/releases/agent/latest.txt` | `latest.txt` of the latest release |
 | `https://nubols.com/releases/agent/v<version>/<file>` | that file of release `v<version>` |
 
@@ -19,6 +20,7 @@ Each release holds:
 
 ```
 install.sh
+install.ps1                      Windows: runs install.sh inside WSL, adds a nubols command
 latest.txt                       the version, for example 0.2.0
 SHA256SUMS                       one line per archive
 nubols-linux-x86_64.tar.gz       built on Ubuntu 22.04, runs on 22.04 and newer

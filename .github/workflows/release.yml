@@ -103,6 +103,7 @@ jobs:
           test "$(wc -l < dist/SHA256SUMS)" = "$(ls dist/*.tar.gz | wc -l)"
           printf '%s\n' "$version" > dist/latest.txt
           cp scripts/install.sh dist/install.sh
+          cp scripts/install.ps1 dist/install.ps1
           ls -l dist
       - name: Create the draft release
         env:
