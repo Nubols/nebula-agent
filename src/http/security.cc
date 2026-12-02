@@ -156,19 +156,19 @@ HttpSecurityConfig load_http_security_config() {
     const json config = load_config();
     HttpSecurityConfig security;
 
-    if (const char* bind = std::getenv("NEBULA_HTTP_BIND"); bind && *bind)
+    if (const char* bind = std::getenv("NUBOLS_HTTP_BIND"); bind && *bind)
         security.bind_address = bind;
     else
         security.bind_address = config.value("http_bind", "127.0.0.1");
 
-    if (const char* token = std::getenv("NEBULA_HTTP_TOKEN"); token && *token)
+    if (const char* token = std::getenv("NUBOLS_HTTP_TOKEN"); token && *token)
         security.bearer_token = token;
     else if (config.contains("http_token") && config["http_token"].is_string())
         security.bearer_token = expand_env_vars(config["http_token"].get<std::string>());
     if (security.bearer_token.empty())
         security.bearer_token = load_or_create_token();
 
-    if (const char* origins = std::getenv("NEBULA_HTTP_ALLOWED_ORIGINS"); origins && *origins) {
+    if (const char* origins = std::getenv("NUBOLS_HTTP_ALLOWED_ORIGINS"); origins && *origins) {
         security.allowed_origins = split_origins(origins);
     } else if (config.contains("http_allowed_origins") && config["http_allowed_origins"].is_array()) {
         for (const auto& origin : config["http_allowed_origins"])
@@ -182,15 +182,15 @@ HttpSecurityConfig load_http_security_config() {
 }
 
 int load_http_port() {
-    const char* override = std::getenv("NEBULA_HTTP_PORT");
+    const char* override = std::getenv("NUBOLS_HTTP_PORT");
     if (!override)
         return load_config().value("port", 7777);
     const std::string value(override);
     if (value.empty() || value.size() > 5 || value.find_first_not_of("0123456789") != std::string::npos)
-        throw std::runtime_error("NEBULA_HTTP_PORT must be an integer from 1 to 65535");
+        throw std::runtime_error("NUBOLS_HTTP_PORT must be an integer from 1 to 65535");
     const int port = std::stoi(value);
     if (port < 1 || port > 65535)
-        throw std::runtime_error("NEBULA_HTTP_PORT must be an integer from 1 to 65535");
+        throw std::runtime_error("NUBOLS_HTTP_PORT must be an integer from 1 to 65535");
     return port;
 }
 
@@ -205,7 +205,7 @@ std::optional<std::string> http_security_error(const HttpSecurityConfig& config)
                           config.bind_address.rfind("127.", 0) == 0;
     if (!loopback && config.bearer_token.size() < 32)
         return "HTTP bearer token must be at least 32 characters when binding to " + config.bind_address +
-               "; unset NEBULA_HTTP_TOKEN to use the generated token";
+               "; unset NUBOLS_HTTP_TOKEN to use the generated token";
     for (const auto& origin : config.allowed_origins)
         if (origin == "*")
             return "Wildcard HTTP CORS origins are not allowed";

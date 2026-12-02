@@ -150,7 +150,7 @@ def terminal_lines(raw, columns=100, normal=False):
     return [''.join(line).rstrip() for line in lines]
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-tui-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
     root = Path(directory); state = root / 'state'; state.mkdir()
     provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
     threading.Thread(target=provider.serve_forever, daemon=True).start()
@@ -161,14 +161,14 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-') as directory:
     (state / 'agents').mkdir()
     (state / 'agents' / 'test.md').write_text('---\npermission:\n  list_files: allow\n  bash: ask\n  edit_file: ask\n---\nUse tools carefully.\n')
     editor = root / 'editor.sh'; editor.write_text('#!/bin/sh\nprintf EDITED_DRAFT > "$1"\n'); editor.chmod(0o700)
-    env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
     # Full command logs are opt-in; this test covers retained logs.
     # This test runs long enough to reach the daily models.dev refresh; keep it offline.
-    env.update(HOME=directory, TERM='xterm-256color', EDITOR=str(editor), NEBULA_COMMAND_LOGS='1', NEBULA_MODELS_FETCH='0')
+    env.update(HOME=directory, TERM='xterm-256color', EDITOR=str(editor), NUBOLS_COMMAND_LOGS='1', NUBOLS_MODELS_FETCH='0')
     transcript = bytearray()
     master, slave = pty.openpty()
     fcntl.ioctl(slave, __import__('termios').TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
-    process = subprocess.Popen([binary, '--agent', 'test', '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--agent', 'test', '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     def pump():
@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-') as directory:
         with socket.socket() as available:
             available.bind(('127.0.0.1', port))
         assert not (state / 'http-token').exists(), 'TUI does not initialize HTTP credentials'
-        no_terminal = subprocess.run([binary, '--workspace', directory, '--nebula-dir', str(state)],
+        no_terminal = subprocess.run([binary, '--workspace', directory, '--nubols-dir', str(state)],
                                      input=b'', capture_output=True, env=env, timeout=5)
         assert no_terminal.returncode == 2 and b'use --serve' in no_terminal.stderr, 'redirected stdin cannot enable HTTP implicitly'
         assert '\x1b[0K> ' in output(), 'idle composer uses the normal terminal prompt'
@@ -405,7 +405,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-') as directory:
         send('LIST_RUN\r'); until(lambda: visible('LIST_DONE'), pump); until(idle, pump)
         assert '\n'.join(terminal_lines(output(), normal=True)).count('ListFiles(') == header_count + 1, 'file listing header is printed once'
         send('DECLINE_RUN\r'); until(lambda: visible('3. No'), pump)
-        send('3'); until(lambda: 'What should Nebula do instead?' in output(), pump); until(idle, pump)
+        send('3'); until(lambda: 'What should Nubols do instead?' in output(), pump); until(idle, pump)
         assert not (root / 'declined.txt').exists(), 'No does not execute the shell command'
         send('CANCEL_APPROVAL\r'); until(lambda: visible('3. No'), pump)
         stopped = output().count('[Stopped')
@@ -472,7 +472,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-') as directory:
         master, slave = pty.openpty()
         fcntl.ioctl(slave, __import__('termios').TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
         transcript.clear()
-        process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nebula-dir', str(state)],
+        process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nubols-dir', str(state)],
             stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
         os.close(slave)
         until(lambda: 'Ctrl+Q scope' in output(), pump)

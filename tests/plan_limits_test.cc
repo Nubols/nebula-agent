@@ -13,10 +13,10 @@
 using nebula::runtime::PlanWindow;
 
 int main() {
-    char temporary[] = "/tmp/nebula-plan-limits-XXXXXX";
+    char temporary[] = "/tmp/nubols-plan-limits-XXXXXX";
     const auto root = mkdtemp(temporary);
     assert(root);
-    nebula::runtime::configure_paths({root, std::string(root) + "/.nebula"});
+    nebula::runtime::configure_paths({root, std::string(root) + "/.nubols"});
     const long long now = std::time(nullptr);
 
     assert(nebula::runtime::plan_window_id(300) == "five_hour");
@@ -35,7 +35,7 @@ int main() {
         if (window["id"] == "seven_day")
             assert(window["usedPercent"] == 100.0); // clamped
     }
-    assert(std::filesystem::exists(std::string(root) + "/.nebula/cache/plan-limits.json"));
+    assert(std::filesystem::exists(std::string(root) + "/.nubols/cache/plan-limits.json"));
 
     // Another provider is independent; a different account replaces the old windows.
     nebula::runtime::record_plan_windows("codex", {{"five_hour", 10.0, now + 600, 300}});

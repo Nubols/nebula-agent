@@ -53,7 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--probe', action='append', required=True)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='nebula-curl-tls-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-curl-tls-') as directory:
         root = Path(directory)
         cert, key = root / 'cert.pem', root / 'key.pem'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',

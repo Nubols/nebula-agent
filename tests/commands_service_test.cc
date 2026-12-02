@@ -34,7 +34,7 @@ static std::string expand(const std::string& prompt, const std::string& args) {
         error);
 }
 int main() {
-    char pattern[] = "/tmp/nebula-command-service-XXXXXX";
+    char pattern[] = "/tmp/nubols-command-service-XXXXXX";
     char* dir = mkdtemp(pattern);
     require(dir != nullptr, "temporary workspace");
     const fs::path root(dir);
@@ -53,20 +53,20 @@ int main() {
             "arguments are appended without placeholders");
     require(expand("Explain.", "") == "Explain.", "nothing is appended without arguments");
 
-    write(root / ".nebula/commands/demo.md", "global $ARGUMENTS");
-    write(root / "project/.nebula/commands/demo.md", "---\ndescription: Review a file\n---\nReview $1 for $2.\n");
-    write(root / "project/.nebula/commands/team/review.md", "Team review of $ARGUMENTS");
-    write(root / "project/.nebula/commands/status.md", "Status:\n!`printf 'on %s' \"$1\" && printf ' warn' >&2`\nDone.");
-    write(root / "project/.nebula/commands/broken.md", "---\ntemplate: nope\n---\nbody");
-    write(root / "project/.nebula/commands/legacy", "#!/bin/sh\nprintf old\n");
-    fs::permissions(root / "project/.nebula/commands/legacy", fs::perms::owner_all);
+    write(root / ".nubols/commands/demo.md", "global $ARGUMENTS");
+    write(root / "project/.nubols/commands/demo.md", "---\ndescription: Review a file\n---\nReview $1 for $2.\n");
+    write(root / "project/.nubols/commands/team/review.md", "Team review of $ARGUMENTS");
+    write(root / "project/.nubols/commands/status.md", "Status:\n!`printf 'on %s' \"$1\" && printf ' warn' >&2`\nDone.");
+    write(root / "project/.nubols/commands/broken.md", "---\ntemplate: nope\n---\nbody");
+    write(root / "project/.nubols/commands/legacy", "#!/bin/sh\nprintf old\n");
+    fs::permissions(root / "project/.nubols/commands/legacy", fs::perms::owner_all);
     load_ext_commands();
     const auto commands = all_ext_commands();
     bool script_reported = false;
     for (const auto& diagnostic : nebula::runtime::capabilities()->diagnostics)
         script_reported |= diagnostic.path.find("legacy") != std::string::npos;
     require(!script_reported, "a script beside the commands is not a command and not an error");
-    require(commands.at("demo").path == (root / "project/.nebula/commands/demo.md").string(), "workspace command overrides global");
+    require(commands.at("demo").path == (root / "project/.nubols/commands/demo.md").string(), "workspace command overrides global");
     require(commands.at("demo").description == "Review a file", "description comes from frontmatter");
     require(commands.count("team/review"), "subfolders give slash-separated names");
     require(!commands.count("legacy") && !commands.count("broken"), "scripts and invalid files are not commands");
@@ -113,9 +113,9 @@ int main() {
     nebula::runtime::dispatch_session_command("test", "/config compact-tokens 99000 token-budget off", messages);
     require(load_config()["run_token_budget_enabled"] == true, "invalid multi-setting request is atomic");
     // agent: switches the session's profile before the prompt; subagent: true delegates it instead.
-    write(root / "project/.nebula/agents/reviewer.md", "---\ntools:\n  read_file: allow\n---\nYou review code.\n");
-    write(root / "project/.nebula/commands/audit.md", "---\nagent: reviewer\n---\nAudit $ARGUMENTS\n");
-    write(root / "project/.nebula/commands/delegate.md", "---\nsubagent: true\n---\nInvestigate $ARGUMENTS\n");
+    write(root / "project/.nubols/agents/reviewer.md", "---\ntools:\n  read_file: allow\n---\nYou review code.\n");
+    write(root / "project/.nubols/commands/audit.md", "---\nagent: reviewer\n---\nAudit $ARGUMENTS\n");
+    write(root / "project/.nubols/commands/delegate.md", "---\nsubagent: true\n---\nInvestigate $ARGUMENTS\n");
     load_ext_commands();
     SessionManager::instance().get_or_create("test");
     auto audit = nebula::runtime::dispatch_session_command("test", "/audit parser.cc", messages);
@@ -128,7 +128,7 @@ int main() {
             "subagent: true creates a subagent instead of a turn in the session");
     const std::string child = delegated.data["subagent"].value("chat", "");
     require(load_chat(child).dump().find("Investigate the cache") != std::string::npos, "the subagent receives the expanded prompt");
-    write(root / "project/.nebula/commands/context.md", "override");
+    write(root / "project/.nubols/commands/context.md", "override");
     load_ext_commands();
     require(nebula::runtime::dispatch_session_command("test", "/context", messages).user_message == "override",
             "custom command may override builtin");

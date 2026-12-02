@@ -22,7 +22,7 @@ void require(bool condition, const std::string& message) {
 } // namespace
 
 int main() {
-    char program[] = "nebula";
+    char program[] = "nubols";
     char debug[] = "--debug";
     char* argv[] = {program, debug};
     CliOptions options = parse_cli_options(2, argv);
@@ -32,9 +32,9 @@ int main() {
     char* serve_argv[] = {program, serve};
     require(parse_cli_options(2, serve_argv).server_mode, "--serve enables HTTP serving explicitly");
 
-    const fs::path root = fs::temp_directory_path() / ("nebula-debug-log-test-" + std::to_string(std::rand()));
+    const fs::path root = fs::temp_directory_path() / ("nubols-debug-log-test-" + std::to_string(std::rand()));
     fs::create_directories(root);
-    const fs::path log_path = root / "nebula-debug.log";
+    const fs::path log_path = root / "nubols-debug.log";
 
     nebula::debug::initialize(log_path);
     require(nebula::debug::enabled(), "debug sink is enabled");

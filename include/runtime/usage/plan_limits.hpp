@@ -8,7 +8,7 @@
 
 // Subscription plan limits as providers last reported them (Claude Code's
 // five-hour and weekly windows, Codex's primary and secondary windows). Kept
-// per provider in <nebula-dir>/cache/plan-limits.json so they survive restarts;
+// per provider in <nubols-dir>/cache/plan-limits.json so they survive restarts;
 // expired windows are never returned.
 namespace nebula::runtime {
 

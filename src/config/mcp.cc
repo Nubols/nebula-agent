@@ -557,7 +557,7 @@ static bool handshake(MCPSession& sess, bool is_http, const json& cfg, McpServer
                       std::vector<McpToolDefinition>& definitions) {
     auto init = sess.rpc("initialize", {{"protocolVersion", "2024-11-05"},
                                         {"capabilities", json::object()},
-                                        {"clientInfo", {{"name", "nebula"}, {"version", "0.1"}}}});
+                                        {"clientInfo", {{"name", "nubols"}, {"version", "0.1"}}}});
     if (!init)
         return false;
 

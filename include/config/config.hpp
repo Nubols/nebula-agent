@@ -8,8 +8,8 @@ using json = nlohmann::json;
 
 // ── Config file location ───────────────────────────────────────────────────
 //
-// Config is loaded by merging every config.json found between ~/.nebula/ and
-// the closest .nebula/ ancestor of the current working directory, in
+// Config is loaded by merging every config.json found between ~/.nubols/ and
+// the closest .nubols/ ancestor of the current working directory, in
 // outermost-to-innermost order (innermost wins for scalars; arrays are
 // concatenated across all layers).
 //
@@ -17,19 +17,19 @@ using json = nlohmann::json;
 //
 //  url          (string)   Backend endpoint.
 //                          Default: "http://localhost:8000/agent"
-//                          Env override: NEBULA_URL
+//                          Env override: NUBOLS_URL
 //
 //  model        (string)   Model name passed to the backend.
 //                          Default: "" (backend decides)
-//                          Env override: NEBULA_MODEL
+//                          Env override: NUBOLS_MODEL
 //
 //  api_key      (string)   API key sent in the Authorization header.
 //                          Default: "" (unauthenticated)
-//                          Env override: NEBULA_API_KEY
+//                          Env override: NUBOLS_API_KEY
 //
 //  opencode_go_api_key (string)
 //                          OpenCode Go API key.
-//                          Env override: NEBULA_OPENCODE_GO_API_KEY
+//                          Env override: NUBOLS_OPENCODE_GO_API_KEY
 //
 //  protocol     (string)   Explicit wire protocol override. Normally inferred
 //                          from the selected model route.
@@ -48,15 +48,15 @@ using json = nlohmann::json;
 //                          Default: 7777
 //
 //  http_bind    (string)   HTTP bind address. Default: "127.0.0.1".
-//                          Env override: NEBULA_HTTP_BIND
+//                          Env override: NUBOLS_HTTP_BIND
 //
 //  http_token   (string)   Bearer token for all non-health HTTP endpoints.
-//                          When absent, ~/.nebula/http-token is generated.
-//                          Env override: NEBULA_HTTP_TOKEN
+//                          When absent, ~/.nubols/http-token is generated.
+//                          Env override: NUBOLS_HTTP_TOKEN
 //
 //  http_allowed_origins (array of string)
 //                          Exact CORS origins. Wildcards are rejected.
-//                          Env override: NEBULA_HTTP_ALLOWED_ORIGINS
+//                          Env override: NUBOLS_HTTP_ALLOWED_ORIGINS
 //
 //  unsafe_commands (array of string)
 //                          Shell command prefixes that always require explicit
@@ -65,7 +65,7 @@ using json = nlohmann::json;
 //
 // ── Env var priority ──────────────────────────────────────────────────────
 //
-//  env var  >  closest .nebula/config.json  >  ...  >  ~/.nebula/config.json
+//  env var  >  closest .nubols/config.json  >  ...  >  ~/.nubols/config.json
 //
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -75,12 +75,12 @@ json load_config();
 // Explicit invalidation after a validated file-tool configuration edit.
 void invalidate_config_cache();
 
-// Writes cfg to ~/.nebula/config.json (the global layer only).
+// Writes cfg to ~/.nubols/config.json (the global layer only).
 // Invalidates the cache so the next load_config() re-reads from disk.
 void save_config(const json& cfg);
 
 // Atomically loads the merged config, applies mutate while holding the config
-// cache mutex, then writes the result to ~/.nebula/config.json.
+// cache mutex, then writes the result to ~/.nubols/config.json.
 void update_config(const std::function<void(json&)>& mutate);
 
 // Convenience accessors (also check env vars — see above).

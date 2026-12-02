@@ -43,11 +43,11 @@ server.posts = 0
 threading.Thread(target=server.serve_forever, daemon=True).start()
 binary = str(Path(sys.argv[1]).resolve())
 
-with tempfile.TemporaryDirectory(prefix="nebula-spend-") as directory:
+with tempfile.TemporaryDirectory(prefix="nubols-spend-") as directory:
     root = Path(directory)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("NEBULA_")}
-    env.update(HOME=directory, NEBULA_MODELS_FETCH="0", NEBULA_OPENROUTER_API_KEY="key",
-               NEBULA_OPENROUTER_BASE_URL=f"http://127.0.0.1:{server.server_port}/api/v1")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("NUBOLS_")}
+    env.update(HOME=directory, NUBOLS_MODELS_FETCH="0", NUBOLS_OPENROUTER_API_KEY="key",
+               NUBOLS_OPENROUTER_BASE_URL=f"http://127.0.0.1:{server.server_port}/api/v1")
 
     def batch(name, config, *flags):
         state, workspace = root / f"{name}-state", root / name
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="nebula-spend-") as directory:
         (state / "config.json").write_text(json.dumps({"provider": "openrouter", "model": "vendor/model",
                                                        "auto_summarize": False, **config}))
         before = server.posts
-        proc = subprocess.run([binary, "--nebula-dir", state, "--workspace", workspace, "--batch", "List files forever",
+        proc = subprocess.run([binary, "--nubols-dir", state, "--workspace", workspace, "--batch", "List files forever",
                                "--output", "json", *flags], cwd=workspace, env=env, text=True, capture_output=True, timeout=60)
         return json.loads(proc.stdout), proc.returncode, server.posts - before, proc.stderr
 

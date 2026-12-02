@@ -31,7 +31,7 @@ private:
     std::optional<Event> event_;
 };
 int main() {
-    char temporary[] = "/tmp/nebula-compaction-XXXXXX";
+    char temporary[] = "/tmp/nubols-compaction-XXXXXX";
     const char* home = mkdtemp(temporary);
     require(home != nullptr, "isolated home");
     setenv("HOME", home, 1);

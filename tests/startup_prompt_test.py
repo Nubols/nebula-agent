@@ -14,13 +14,13 @@ import termios
 import time
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-startup-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-startup-') as directory:
     state = Path(directory) / 'state'
     state.mkdir()
     (state / 'config.json').write_text(json.dumps({
         'provider': 'mock', 'model': 'mock-model', 'url': 'http://127.0.0.1:1/agent'}))
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(('NEBULA_', 'LINENOISE_'))}
+           if not key.startswith(('NUBOLS_', 'LINENOISE_'))}
     env.update(HOME=directory, TERM='xterm-256color')
     missing = str(Path(directory) / 'missing-hook-file')
     hooks = [{'event': 'file', 'path': missing, 'prompt': 'Missing file'},
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-startup-') as directory:
     for columns in (100, 0):
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, columns, 0, 0))
-        process = subprocess.Popen([binary, '--workspace', directory, '--nebula-dir', str(state)],
+        process = subprocess.Popen([binary, '--workspace', directory, '--nubols-dir', str(state)],
             stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
         os.close(slave)
         output = bytearray()

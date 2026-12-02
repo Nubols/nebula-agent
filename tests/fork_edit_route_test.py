@@ -32,7 +32,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
 threading.Thread(target=provider.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(prefix='nebula-fork-edit-http-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-fork-edit-http-') as directory:
     root = Path(directory)
     state = root / 'state'
     chats = state / 'chats'
@@ -55,8 +55,8 @@ with tempfile.TemporaryDirectory(prefix='nebula-fork-edit-http-') as directory:
     (chats / 'original/assets/photo.png').write_bytes(image.read_bytes())
     history[0]['content'] = f'FIRST [Image 1]\n\nAttached files:\n[Image 1]\t{chats}/original/assets/photo.png'
     (chats / 'original.json').write_text(json.dumps(history))
-    env = {key:value for key,value in os.environ.items() if not key.startswith('NEBULA_')}
-    env.update(HOME=directory, NEBULA_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{provider.server_port}/v1', NEBULA_OPENCODE_GO_API_KEY='test-only')
+    env = {key:value for key,value in os.environ.items() if not key.startswith('NUBOLS_')}
+    env.update(HOME=directory, NUBOLS_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{provider.server_port}/v1', NUBOLS_OPENCODE_GO_API_KEY='test-only')
     base = f'http://127.0.0.1:{port}'
     def request(path, data=None, authenticated=True):
         headers = {'Content-Type':'application/json'}
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-fork-edit-http-') as directory:
             with urllib.request.urlopen(req, timeout=15) as response: return response.status, response.read().decode()
         except urllib.error.HTTPError as error: return error.code, error.read().decode()
     with (root/'runtime.log').open('w') as log:
-        runtime = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nebula-dir', str(state)], env=env, stdout=log, stderr=log)
+        runtime = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nubols-dir', str(state)], env=env, stdout=log, stderr=log)
         try:
             for _ in range(100):
                 try:

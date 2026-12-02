@@ -8,16 +8,16 @@ binary = str(Path(sys.argv[1]).resolve())
 
 
 def prompt_bytes(mode):
-    with tempfile.TemporaryDirectory(prefix='nebula-prompt-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-prompt-') as directory:
         state = Path(directory) / 'state'
         state.mkdir()
         (state / 'config.json').write_text(json.dumps({'model': 'mock-model', 'provider': 'mock',
                                                         'url': 'http://127.0.0.1:1/agent'}))
-        env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
-        env.update(HOME=directory, TERM='xterm-256color', NEBULA_MODELS_FETCH='0', NEBULA_MODELS_PREFETCH='0')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
+        env.update(HOME=directory, TERM='xterm-256color', NUBOLS_MODELS_FETCH='0', NUBOLS_MODELS_PREFETCH='0')
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
-        args = [binary, '--workspace', directory, '--nebula-dir', str(state)]
+        args = [binary, '--workspace', directory, '--nubols-dir', str(state)]
         if mode:
             args += ['--security', mode]
         process = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)

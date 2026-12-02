@@ -37,7 +37,7 @@ void require(bool condition, const std::string& message) {
 class TempHome {
 public:
     TempHome() {
-        char pattern[] = "/tmp/nebula-session-manager-test-XXXXXX";
+        char pattern[] = "/tmp/nubols-session-manager-test-XXXXXX";
         char* created = mkdtemp(pattern);
         require(created != nullptr, "create temporary HOME");
         path_ = created;
@@ -62,7 +62,7 @@ int main() {
         const auto base = std::filesystem::current_path();
         std::filesystem::create_directories("identity/repo/src");
         std::filesystem::create_directories("identity/repo/.git");
-        std::filesystem::create_directories("identity/repo/src/.nebula");
+        std::filesystem::create_directories("identity/repo/src/.nubols");
         require(discover_project_root((base / "identity/repo/src").string()) == (base / "identity/repo/src").string(),
                 "nearest project marker wins");
         require(discover_project_root((base / "identity/repo").string()) == (base / "identity/repo").string(), "Git root detected");
@@ -162,7 +162,7 @@ int main() {
         require(fresh.reasoning_effort.empty() && fresh.default_profile && !fresh.selected_skills && !fresh.selected_mcps &&
                     fresh.security_mode == SecurityMode::Default,
                 "removed peer settings restore inheritance without restarting");
-        const auto profile = std::filesystem::path(std::getenv("HOME")) / ".nebula/agents/peer-profile.md";
+        const auto profile = std::filesystem::path(std::getenv("HOME")) / ".nubols/agents/peer-profile.md";
         std::filesystem::create_directories(profile.parent_path());
         std::ofstream(profile) << "---\nmodel: profile-model\n---\nSaved named profile";
         save_session_agent(chat, "peer-profile", "");
@@ -269,9 +269,9 @@ int main() {
                 "explicit session routing overrides the agent profile");
     }
 
-    require(setenv("NEBULA_API_KEY", "generic-key", 1) == 0, "set generic provider key");
+    require(setenv("NUBOLS_API_KEY", "generic-key", 1) == 0, "set generic provider key");
     require(config_get_api_key("openai") == "generic-key", "other OpenAI-compatible providers retain the generic key");
-    unsetenv("NEBULA_API_KEY");
+    unsetenv("NUBOLS_API_KEY");
 
     {
         const auto transient_config = new_transient_chat_id();
@@ -406,8 +406,8 @@ int main() {
     require(sessions.get("default-profile-live")->security_mode == SecurityMode::Full,
             "profile refresh preserves an explicit session security mode");
 
-    std::filesystem::create_directories(std::filesystem::path(std::getenv("HOME")) / ".nebula");
-    const auto default_profile_path = std::filesystem::path(std::getenv("HOME")) / ".nebula" / "default-agent.md";
+    std::filesystem::create_directories(std::filesystem::path(std::getenv("HOME")) / ".nubols");
+    const auto default_profile_path = std::filesystem::path(std::getenv("HOME")) / ".nubols" / "default-agent.md";
     {
         std::ofstream profile(default_profile_path);
         profile << "---\nmodel: persisted-profile-model\nsecurity_mode: sandbox\n---\n";

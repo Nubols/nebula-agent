@@ -5,7 +5,7 @@ MCP is the standard protocol for exposing tools to an LLM. The agent reads the M
 ## Connect your first server
 
 1. Choose a trusted server and identify its transport and credentials.
-2. Add its definition to project `.nebula/mcp.json`, preserving existing entries.
+2. Add its definition to project `.nubols/mcp.json`, preserving existing entries.
 3. Open `/mcps` and select it. Named profiles must select it through `mcp:` unless session selection overrides that list.
 4. Ask for a harmless read through the server and inspect the result.
 
@@ -29,17 +29,17 @@ Use `include` to keep a large catalog focused. Store credentials in environment 
     },
     {
       "name":    "local-tools",
-      "command": ["python3", ".nebula/servers/my_tools.py"]
+      "command": ["python3", ".nubols/servers/my_tools.py"]
     }
   ]
 }
 ```
 
-Loaded hierarchically — workspace `mcp.json` overrides global `~/.nebula/mcp.json` by server name.
+Loaded hierarchically — workspace `mcp.json` overrides global `~/.nubols/mcp.json` by server name.
 
 Top-level `excluded` temporarily disables named servers after hierarchical merging, without deleting their config.
 
-When a loaded server's configuration changes, Nebula assigns a new generation
+When a loaded server's configuration changes, Nubols assigns a new generation
 and marks the old one stale. Existing RPCs drain on the connection they started
 with; the next session tool resolution or explicit load reconnects lazily. The
 new generation is published only after a successful handshake. A failed reload
@@ -56,7 +56,7 @@ The agent spawns the server as a child process and communicates via stdin/stdout
 ```json
 {
   "name":    "example",
-  "command": ["python3", ".nebula/servers/example_mcp.py"],
+  "command": ["python3", ".nubols/servers/example_mcp.py"],
   "env":     { "MY_VAR": "value" }
 }
 ```
@@ -124,7 +124,7 @@ Use top-level `excluded` to skip entire MCP servers by name while keeping their 
   "excluded": ["github", "local-tools"],
   "servers": [
     { "name": "github", "url": "..." },
-    { "name": "local-tools", "command": ["python3", ".nebula/servers/my_tools.py"] }
+    { "name": "local-tools", "command": ["python3", ".nubols/servers/my_tools.py"] }
   ]
 }
 ```
@@ -210,7 +210,7 @@ for line in sys.stdin:
     if resp: print(json.dumps(resp), flush=True)
 ```
 
-Place it in `.nebula/servers/my_server.py` and reference it in `mcp.json`.
+Place it in `.nubols/servers/my_server.py` and reference it in `mcp.json`.
 
 ## HTTP authentication
 
@@ -225,7 +225,7 @@ metadata. Configure a preregistered client with `oauth.client_id`, optionally
 `client_secret_post`). Alternatively configure `oauth.client_metadata_url` when
 supported by the provider; dynamic registration is used as a fallback.
 Tokens are bound to the resource/client configuration and stored privately under
-`~/.nebula/oauth/mcp/` (directories 0700, files 0600). They never appear in auth
+`~/.nubols/oauth/mcp/` (directories 0700, files 0600). They never appear in auth
 events. Expiring tokens refresh automatically; a 401 permits one refresh/retry.
 A revoked refresh token or insufficient scopes requires another login.
 
@@ -252,7 +252,7 @@ Stdio RPCs have a 30-second timeout and a 1 MiB response-line limit. Stdio
 reads/writes, transport-lock waits, and HTTP requests honor the active runtime
 cancellation flag, including a batch job deadline.
 
-Credential refreshes are serialized across Nebula processes sharing the state
+Credential refreshes are serialized across Nubols processes sharing the state
 directory. The runtime rereads credentials under the lock before refreshing.
 A 401 retry identifies its rejected token; if another process already replaced
 it, the retry uses the new valid token. Pending sign-in exchanges reject a

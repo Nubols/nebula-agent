@@ -4,13 +4,13 @@ A session is one conversation with saved history and settings. It is separate fr
 
 ## Start and resume
 
-Launch `nebula` in a project for a fresh unnamed conversation. It is persisted once it has content.
+Launch `nubols` in a project for a fresh unnamed conversation. It is persisted once it has content.
 
 ```sh
-nebula --continue
+nubols --continue
 ```
 
-The picker initially shows conversations whose working directories belong to this project. Nebula looks upward for the nearest Git entry or `.nebula` directory; without either it uses the launch workspace. Type to search titles, projects and transcripts. Press **Ctrl+Q** to switch between this project and all chats, **Ctrl+X** to stop a session's work and **Ctrl+S** to toggle its hooks. Escape clears the search, then starts a new conversation.
+The picker initially shows conversations whose working directories belong to this project. Nubols looks upward for the nearest Git entry or `.nubols` directory; without either it uses the launch workspace. Type to search titles, projects and transcripts. Press **Ctrl+Q** to switch between this project and all chats, **Ctrl+X** to stop a session's work and **Ctrl+S** to toggle its hooks. Escape clears the search, then starts a new conversation.
 
 Inside the terminal, `/chats` opens the same picker on all chats, including unsaved ones; Ctrl+Q narrows it to this project. `/chats <query>` starts with that search. `/new` starts a fresh conversation. Use a new session for an unrelated task.
 
@@ -18,7 +18,7 @@ Inside the terminal, `/chats` opens the same picker on all chats, including unsa
 
 The working directory determines relative file paths and shell execution. `/cwd` shows it and the saved session paths; `!pwd` prints the shell directory.
 
-The workspace root is also a write boundary in sandbox mode. It is not necessarily the same as a nested working directory. Launchers can set `--workspace` and `--nebula-dir` explicitly; see [runtime paths](config.md#runtime-paths).
+The workspace root is also a write boundary in sandbox mode. It is not necessarily the same as a nested working directory. Launchers can set `--workspace` and `--nubols-dir` explicitly; see [runtime paths](config.md#runtime-paths).
 
 Sessions with known missing directories cannot be continued until that directory is restored. Legacy sessions without enough path information appear as directory unknown and report a fallback when opened.
 

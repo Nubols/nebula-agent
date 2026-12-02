@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Nebula batch on three local coding tasks and save reproducible evidence."""
+"""Run Nubols batch on three local coding tasks and save reproducible evidence."""
 import argparse
 from collections import Counter
 import hashlib
@@ -69,7 +69,7 @@ def parsed_events(path):
 
 def task_run(args, name, out):
     out.mkdir()
-    with tempfile.TemporaryDirectory(prefix="nebula-coding-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="nubols-coding-") as temporary:
         root = Path(temporary)
         workspace, state, home = (root / part for part in ("workspace", "state", "home"))
         shutil.copytree(FIXTURES / name, workspace)
@@ -91,7 +91,7 @@ def task_run(args, name, out):
         env = {"HOME": str(home), "PATH": os.defpath, "LC_ALL": "C.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1"}
         command = ["/usr/bin/time", "-f", "%M", "-o", str(out / "rss-kib.txt"),
-                   str(args.binary), "--workspace", str(workspace), "--nebula-dir", str(state),
+                   str(args.binary), "--workspace", str(workspace), "--nubols-dir", str(state),
                    "--agent", "coding-benchmark", "--security", "sandbox", "--yes", "--debug",
                    "--timeout", str(args.timeout), "--max-requests", str(args.max_requests),
                    "--batch", prompt, "--output", "jsonl"]
@@ -110,7 +110,7 @@ def task_run(args, name, out):
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
         elapsed = time.monotonic() - start
-        debug_log = state / "nebula-debug.log"
+        debug_log = state / "nubols-debug.log"
         if debug_log.is_file():
             shutil.copyfile(debug_log, out / "debug.jsonl")
         try:

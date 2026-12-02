@@ -65,13 +65,13 @@ def alive(pid):
     except FileNotFoundError: return False
 
 try:
-    with tempfile.TemporaryDirectory(prefix="nebula-reliability-jobs-") as directory:
+    with tempfile.TemporaryDirectory(prefix="nubols-reliability-jobs-") as directory:
         root = Path(directory); state = root/"state"; (state/"chats").mkdir(parents=True); (state/"agents").mkdir()
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0)); port = sock.getsockname()[1]
         (state/"config.json").write_text(json.dumps({"port":port,"http_token":"workload-test","provider":"openai","model":"fixture","api_key":"test-only","url":f"http://127.0.0.1:{provider.server_port}/v1/chat/completions","auto_summarize":False}))
         (state/"agents/runner.md").write_text("---\npermission:\n  read_file: allow\n  edit_file: allow\n  bash: allow\n---\nComplete the tiny coding task.\n")
-        env = {k:v for k,v in os.environ.items() if not k.startswith("NEBULA_")}; env["HOME"] = directory
+        env = {k:v for k,v in os.environ.items() if not k.startswith("NUBOLS_")}; env["HOME"] = directory
         process = None; logs = []
         def request(path, body=None, stream=False, method=None):
             connection = http.client.HTTPConnection("127.0.0.1",port,timeout=15)
@@ -96,7 +96,7 @@ try:
             finally: connection.close()
         def start():
             log = (root/f"runtime-{len(logs)}.log").open("w"); logs.append(log)
-            proc = subprocess.Popen([binary,"--serve","--workspace",directory,"--nebula-dir",str(state)],env=env,stdout=log,stderr=log)
+            proc = subprocess.Popen([binary,"--serve","--workspace",directory,"--nubols-dir",str(state)],env=env,stdout=log,stderr=log)
             # Health shape is intentionally not needed by the workload contract.
             def reachable():
                 assert proc.poll() is None,"runtime exited"

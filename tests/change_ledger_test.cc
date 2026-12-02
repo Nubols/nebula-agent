@@ -36,7 +36,7 @@ std::string read_file(const fs::path& path) {
 } // namespace
 
 int main() {
-    char pattern[] = "/tmp/nebula-change-ledger-test-XXXXXX";
+    char pattern[] = "/tmp/nubols-change-ledger-test-XXXXXX";
     char* created = mkdtemp(pattern);
     require(created != nullptr, "temporary root created");
     const fs::path root(created);
@@ -91,7 +91,7 @@ int main() {
     json project_listed = list_workspace_changes(workspace.string(), "ledger-test");
     require(project_listed.value("ok", false) && project_listed["changes"].size() == 2,
             "Review lists edits from a chat rooted in a workspace subfolder");
-    require(!sandbox_write_path_allowed(context.workspace_root, "/etc/nebula-ledger-test", nullptr),
+    require(!sandbox_write_path_allowed(context.workspace_root, "/etc/nubols-ledger-test", nullptr),
             "workspace-wide ledger does not expand a project's sandbox boundary");
 
     json reverted = mutate_workspace_change(workspace.string(), id, "revert");

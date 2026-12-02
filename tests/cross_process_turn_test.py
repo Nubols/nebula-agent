@@ -49,7 +49,7 @@ def request(port, path, body=None, method=None):
 
 provider = http.server.ThreadingHTTPServer(('127.0.0.1',0), Provider)
 threading.Thread(target=provider.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(prefix='nebula-cross-process-turn-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-cross-process-turn-') as directory:
     root = Path(directory)
     state = root / 'state'
     (state / 'chats').mkdir(parents=True)
@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-cross-process-turn-') as directo
     (state / 'chats/shared.session').write_text(json.dumps({'cwd':directory,'workspace_root':directory,'project_root':directory}))
     ports = [free_port(), free_port()]
     processes, logs, results, errors = [], [], {}, []
-    env = {key:value for key,value in os.environ.items() if not key.startswith('NEBULA_')}
+    env = {key:value for key,value in os.environ.items() if not key.startswith('NUBOLS_')}
     config = {'http_token':'lease-test','provider':'openai','model':'fixture','api_key':'test-only',
               'url':f'http://127.0.0.1:{provider.server_port}/v1/chat/completions','auto_summarize':False}
     def turn(port, prompt):
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-cross-process-turn-') as directo
         pid, master = pty.fork()
         if pid == 0:
             os.chdir(directory)
-            os.execve(binary, [binary,'--continue','--workspace',directory,'--nebula-dir',str(state)], env)
+            os.execve(binary, [binary,'--continue','--workspace',directory,'--nubols-dir',str(state)], env)
         os.set_blocking(master, False)
         buffer = bytearray()
         def wait_for(needle):
@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-cross-process-turn-') as directo
             config['port'] = port
             (state / 'config.json').write_text(json.dumps(config))
             log = (root / f'runtime-{port}.log').open('w'); logs.append(log)
-            process = subprocess.Popen([str(Path(sys.argv[1]).resolve()),'--serve','--workspace',directory,'--nebula-dir',str(state)],
+            process = subprocess.Popen([str(Path(sys.argv[1]).resolve()),'--serve','--workspace',directory,'--nubols-dir',str(state)],
                                        env=env, stdout=log, stderr=log)
             processes.append(process)
             for _ in range(100):

@@ -1,10 +1,10 @@
-# Nebula Agent
+# Nubols Agent
 
-Nebula is a local AI agent for your files and workflows. Bring your own model,
+Nubols is a local AI agent for your files and workflows. Bring your own model,
 work in the terminal, and let it explore a project, edit files and check results.
 It also supports batch tasks, subagents, skills, MCP servers and scheduled hooks.
 
-For a windowed interface, see [Nebula Desktop](https://github.com/Nubols/nebula-desktop).
+For a windowed interface, see [Nubols Desktop](https://github.com/Nubols/nebula-desktop).
 
 ## Get started
 
@@ -12,11 +12,11 @@ Install on **Linux x86_64**, or inside **Ubuntu on WSL 2** on Windows:
 
 ```sh
 curl -fsSL https://nubols.com/install.sh | bash
-nebula
+nubols
 ```
 
 The installer adds `~/.local/bin` to supported shell startup files. Open a new
-terminal if `nebula` is not found. Run `nebula update` to install later releases.
+terminal if `nubols` is not found. Run `nubols update` to install later releases.
 You can also download the archive and checksums from
 [GitHub Releases](https://github.com/Nubols/nebula-agent/releases/latest).
 
@@ -31,18 +31,18 @@ sudo apt-get install -y build-essential make libcurl4-openssl-dev libssl-dev git
 From this checkout:
 
 ```sh
-make -j2 nebula
-./nebula
+make -j2 nubols
+./nubols
 ```
 
-Inside Nebula, run `/auth` to connect a provider, then `/models` to choose a model.
+Inside Nubols, run `/auth` to connect a provider, then `/models` to choose a model.
 Ask it to inspect your project or give it a small task. Model services may charge
-separately. Run `./nebula doctor` if something does not work.
+separately. Run `./nubols doctor` if something does not work.
 
-To run `nebula` from any directory:
+To run `nubols` from any directory:
 
 ```sh
-install -Dm755 nebula ~/.local/bin/nebula
+install -Dm755 nubols ~/.local/bin/nubols
 export PATH="$HOME/.local/bin:$PATH"
 ```
 

@@ -16,8 +16,8 @@ class TuiHistoryBenchmarkTests(unittest.TestCase):
 
     def test_real_pty_records_usage_and_full_tool_results(self):
         root=Path(__file__).resolve().parent.parent
-        binary=os.getenv('PROFILE_TEST_BINARY',str(root/'nebula'))
-        if not Path(binary).exists(): self.skipTest('build nebula first')
+        binary=os.getenv('PROFILE_TEST_BINARY',str(root/'nubols'))
+        if not Path(binary).exists(): self.skipTest('build nubols first')
         with tempfile.TemporaryDirectory() as temp:
             output=Path(temp)/'run'
             subprocess.run(['python3',str(root/'profiling/tui_history_memory.py'),'--binary',binary,
@@ -36,8 +36,8 @@ class TuiHistoryBenchmarkTests(unittest.TestCase):
 
     def test_bounded_cycles_both_adapters(self):
         root=Path(__file__).resolve().parent.parent
-        binary=os.getenv('PROFILE_TEST_BINARY',str(root/'nebula'))
-        if not Path(binary).exists(): self.skipTest('build nebula first')
+        binary=os.getenv('PROFILE_TEST_BINARY',str(root/'nubols'))
+        if not Path(binary).exists(): self.skipTest('build nubols first')
         for mode in ('tui','http'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
                 output=Path(temp)/'run'

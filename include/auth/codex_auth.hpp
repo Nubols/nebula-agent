@@ -37,7 +37,7 @@ CodexAuthResult chatgpt_browser_login_callback(const std::string& flow_id, const
 void chatgpt_browser_login_cancel(const std::string& flow_id);
 ChatGptLoginStart chatgpt_oauth_login();
 bool chatgpt_has_credentials();
-// Forgets Nebula's ChatGPT sign-in (the plan tokens it stored). Returns false
+// Forgets Nubols' ChatGPT sign-in (the plan tokens it stored). Returns false
 // when the stored file could not be removed.
 bool chatgpt_sign_out();
 std::string chatgpt_access_token(std::string* error = nullptr);

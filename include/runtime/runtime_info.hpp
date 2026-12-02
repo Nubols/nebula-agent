@@ -6,7 +6,7 @@ using json = nlohmann::json;
 
 namespace nebula::runtime {
 
-inline constexpr const char* kName = "nebula";
+inline constexpr const char* kName = "nubols";
 extern const char* const kVersion;
 inline constexpr const char* kApiVersion = "1";
 

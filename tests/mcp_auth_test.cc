@@ -36,18 +36,18 @@ void rejects(Fn fn, const char* message) {
 }
 int main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == "--token-child") {
-        configure_paths({argv[2], (fs::path(argv[2]) / ".nebula").string()});
+        configure_paths({argv[2], (fs::path(argv[2]) / ".nubols").string()});
         try {
             return mcp_access_token(json{{"url", argv[3]}}, true, "access-secret") == "refreshed-secret" ? 0 : 1;
         } catch (...) {
             return 2;
         }
     }
-    char temp[] = "/tmp/nebula-mcp-auth-XXXXXX";
+    char temp[] = "/tmp/nubols-mcp-auth-XXXXXX";
     const char* dir = mkdtemp(temp);
     check(dir, "mkdtemp");
     fs::path root(dir);
-    configure_paths({root.string(), (root / ".nebula").string()});
+    configure_paths({root.string(), (root / ".nubols").string()});
     httplib::Server server;
     server.new_task_queue = [] {
         return new httplib::ThreadPool(1);
@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
     try {
         json config{{"url", origin + "/mcp"}};
         check(mcp_access_token(config).empty(), "no credentials means no bearer token");
-        std::ofstream(root / ".nebula/mcp.json") << json{{"servers", json::array({{{"name", "fixture"}, {"url", origin + "/mcp"}}})}};
+        std::ofstream(root / ".nubols/mcp.json") << json{{"servers", json::array({{{"name", "fixture"}, {"url", origin + "/mcp"}}})}};
         init_mcp_catalog();
         const auto unauthorized = ensure_mcp_server("fixture");
         check(!unauthorized.ok && mcp_stats().at("fixture").state == "authorization_required",
@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
         check(McpManager::instance().call_tool("fixture", "ping", json::object())["output"] == "pong",
               "401 refresh retries MCP tool call");
         check(mcp_access_token(config) == "refreshed-secret" && refreshes == 1, "forced refresh uses rotation once");
-        for (const auto& entry : fs::directory_iterator(root / ".nebula/oauth/mcp")) {
+        for (const auto& entry : fs::directory_iterator(root / ".nubols/oauth/mcp")) {
             struct stat st {};
             stat(entry.path().c_str(), &st);
             check((st.st_mode & 0777) == 0600, "private token storage");
@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
         const auto stale_flow = begin_mcp_authorization("fixture", config, origin + "/callback");
         // Reset only the test fixture to an expired grant. Both independent
         // processes must reread under the lock and share one rotated token.
-        for (const auto& entry : fs::directory_iterator(root / ".nebula/oauth/mcp")) {
+        for (const auto& entry : fs::directory_iterator(root / ".nubols/oauth/mcp")) {
             if (entry.path().extension() != ".json")
                 continue;
             CredentialTransaction transaction(entry.path().string());

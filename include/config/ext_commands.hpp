@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-// A user command: a Markdown prompt template in .nebula/commands/<name>.md
+// A user command: a Markdown prompt template in .nubols/commands/<name>.md
 // (subfolders give names like team/review). The body is the prompt; see
 // expand_command_template() for $ARGUMENTS, $1.. and !`shell` blocks.
 struct ExtCommand {

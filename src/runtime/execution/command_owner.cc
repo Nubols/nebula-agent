@@ -202,7 +202,7 @@ pid_t fork_command_owner(CommandOwner& owner, int output_read, int output_write)
             signal(SIGTERM, SIG_IGN);
             signal(SIGINT, SIG_IGN);
             signal(SIGHUP, SIG_IGN);
-            execl(nebula::platform::reexec_path(), "nebula-command-owner", "--internal-command-owner", shell_arg, status_arg,
+            execl(nebula::platform::reexec_path(), "nubols-command-owner", "--internal-command-owner", shell_arg, status_arg,
                   lifetime_arg, static_cast<char*>(nullptr));
             signal(SIGTERM, owner_signal);
             signal(SIGINT, owner_signal);

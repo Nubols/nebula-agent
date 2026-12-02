@@ -31,7 +31,7 @@ static json merge_configs(const json& a, const json& b) {
 
 // Returns all candidate config.json paths ordered global → outermost workspace
 // → innermost workspace. Unlike find_nebula_dirs(), we probe every ancestor's
-// .nebula/ directory even if it doesn't exist yet — load_config() skips files
+// .nubols/ directory even if it doesn't exist yet — load_config() skips files
 // that don't exist via the mtime nullopt check.
 static std::vector<std::string> find_config_paths() {
     const char* home_env = std::getenv("HOME");
@@ -44,7 +44,7 @@ static std::vector<std::string> find_config_paths() {
         std::error_code ec;
         if (fs::equivalent(cur, home_path, ec) || ec)
             break;
-        workspace.push_back((cur / ".nebula" / "config.json").string());
+        workspace.push_back((cur / ".nubols" / "config.json").string());
         fs::path parent = cur.parent_path();
         if (parent == cur)
             break;
@@ -54,7 +54,7 @@ static std::vector<std::string> find_config_paths() {
     std::reverse(workspace.begin(), workspace.end()); // outermost first
 
     std::vector<std::string> result;
-    result.push_back(nebula_dir() + "/config.json"); // global (~/.nebula)
+    result.push_back(nebula_dir() + "/config.json"); // global (~/.nubols)
     result.insert(result.end(), workspace.begin(), workspace.end());
     return result;
 }
@@ -164,11 +164,11 @@ static std::string env_or(const char* var, const std::string& fallback) {
 }
 
 std::string config_get_url() {
-    return env_or("NEBULA_URL", load_config().value("url", "http://localhost:8000/agent"));
+    return env_or("NUBOLS_URL", load_config().value("url", "http://localhost:8000/agent"));
 }
 
 std::string config_get_model() {
-    return env_or("NEBULA_MODEL", load_config().value("model", ""));
+    return env_or("NUBOLS_MODEL", load_config().value("model", ""));
 }
 
 static std::string expand_env_reference(const std::string& value) {
@@ -184,7 +184,7 @@ static std::string expand_env_reference(const std::string& value) {
 // Credential precedence is the same for every provider (docs/environment.md):
 // an explicit in-app sign-in (/auth or the settings UI) > the provider's
 // environment variable > a mounted key file > the config file. The generic
-// NEBULA_API_KEY and config api_key apply only when no provider source is set.
+// NUBOLS_API_KEY and config api_key apply only when no provider source is set.
 ApiKeyResolution resolve_api_key(const std::string& provider) {
     json cfg = load_config();
     auto from_config = [](const std::string& value, std::string source) {
@@ -193,11 +193,11 @@ ApiKeyResolution resolve_api_key(const std::string& provider) {
     if (provider == "opencode-go") {
         if (auto member_key = opencode_api_key(); !member_key.empty())
             return {member_key, "saved with /auth"};
-        if (auto key = env_or("NEBULA_OPENCODE_GO_API_KEY", ""); !key.empty())
-            return from_config(key, "NEBULA_OPENCODE_GO_API_KEY");
-        if (const char* key_file = std::getenv("NEBULA_OPENCODE_GO_KEY_FILE")) {
+        if (auto key = env_or("NUBOLS_OPENCODE_GO_API_KEY", ""); !key.empty())
+            return from_config(key, "NUBOLS_OPENCODE_GO_API_KEY");
+        if (const char* key_file = std::getenv("NUBOLS_OPENCODE_GO_KEY_FILE")) {
             if (auto org_key = opencode_read_key_file(key_file); !org_key.empty())
-                return {org_key, "NEBULA_OPENCODE_GO_KEY_FILE"};
+                return {org_key, "NUBOLS_OPENCODE_GO_KEY_FILE"};
         }
         if (auto key = cfg.value("opencode_go_api_key", ""); !key.empty())
             return from_config(key, "configuration (opencode_go_api_key)");
@@ -205,8 +205,8 @@ ApiKeyResolution resolve_api_key(const std::string& provider) {
     if (provider == "openrouter") {
         if (auto stored = stored_api_key("openrouter"); !stored.empty())
             return {stored, "saved with /auth"};
-        if (auto env = env_or("NEBULA_OPENROUTER_API_KEY", ""); !env.empty())
-            return {env, "NEBULA_OPENROUTER_API_KEY"};
+        if (auto env = env_or("NUBOLS_OPENROUTER_API_KEY", ""); !env.empty())
+            return {env, "NUBOLS_OPENROUTER_API_KEY"};
     }
     const std::vector<const char*> provider_env =
         provider == "azure"            ? std::vector<const char*>{"AZURE_OPENAI_AUTH_TOKEN", "AZURE_OPENAI_API_KEY"}
@@ -229,8 +229,8 @@ ApiKeyResolution resolve_api_key(const std::string& provider) {
     if (provider == "azure" || provider == "google-vertex" || provider == "amazon-bedrock" || provider == "openrouter" ||
         provider == "ollama")
         return {};
-    if (auto env = env_or("NEBULA_API_KEY", ""); !env.empty())
-        return from_config(env, "NEBULA_API_KEY");
+    if (auto env = env_or("NUBOLS_API_KEY", ""); !env.empty())
+        return from_config(env, "NUBOLS_API_KEY");
     if (auto key = cfg.value("api_key", ""); !key.empty())
         return from_config(key, "configuration (api_key)");
     return {};

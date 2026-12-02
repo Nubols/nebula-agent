@@ -111,9 +111,9 @@ class ProfilingTests(unittest.TestCase):
             self.skipTest('Use make profile-test for the real runtime isolation check')
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / '.nebula').mkdir()
+            (root / '.nubols').mkdir()
             # This must not override the benchmark provider or authentication.
-            (root / '.nebula' / 'config.json').write_text(json.dumps({
+            (root / '.nubols' / 'config.json').write_text(json.dumps({
                 'url': 'http://127.0.0.1:1/agent', 'http_token': 'poisoned-config', 'provider': 'mock'}))
             output = root / 'results'
             process = subprocess.run([sys.executable, str(Path(__file__).parent.resolve() / 'run.py'),

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Offline shell color/TTY passthrough, interactive input and nested Nebula."""
+"""Offline shell color/TTY passthrough, interactive input and nested Nubols."""
 import fcntl, json, os, pty, re, select, struct, subprocess, sys, tempfile, termios, time
 from pathlib import Path
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-shell-') as temp:
+with tempfile.TemporaryDirectory(prefix='nubols-shell-') as temp:
     root = Path(temp)
-    for state in (root/'state', root/'.nebula'):
+    for state in (root/'state', root/'.nubols'):
         state.mkdir()
         (state/'config.json').write_text(json.dumps({'provider':'mock', 'model':'mock-model', 'url':'http://127.0.0.1:1'}))
-    (root/'nebula').symlink_to(binary)
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
-    env.update(HOME=temp, TERM='xterm-256color', NEBULA_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
+    (root/'nubols').symlink_to(binary)
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
+    env.update(HOME=temp, TERM='xterm-256color', NUBOLS_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
-    process = subprocess.Popen([binary,'--workspace',temp,'--nebula-dir',str(root/'state')],
+    process = subprocess.Popen([binary,'--workspace',temp,'--nubols-dir',str(root/'state')],
         stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True)
     os.close(slave); raw = bytearray()
     def pump():
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-shell-') as temp:
         wait(lambda:b'INPUT_READY: ' in raw[begin:] and not raw.endswith(b'\x1b[2C'))
         send('interactive value\r')
         wait(lambda:b'READ:interactive value' in raw[begin:] and raw.endswith(b'\x1b[2C'))
-        tips=raw.count(b'Tip:');send('!./nebula\r')
+        tips=raw.count(b'Tip:');send('!./nubols\r')
         wait(lambda:raw.count(b'Tip:')>tips and raw.endswith(b'\x1b[2C'))
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 18, 70, 0, 0))
         time.sleep(.15)
@@ -67,4 +67,4 @@ with tempfile.TemporaryDirectory(prefix='nebula-shell-') as temp:
         try:process.wait(timeout=3)
         except subprocess.TimeoutExpired:process.kill();process.wait()
         os.close(master)
-print('PASS: shell TTY/color passthrough, interactive input, nested ./nebula, resize, Ctrl+C and parent terminal restoration')
+print('PASS: shell TTY/color passthrough, interactive input, nested ./nubols, resize, Ctrl+C and parent terminal restoration')

@@ -1,10 +1,10 @@
-# Configure Nebula by asking
+# Configure Nubols by asking
 
 Configurer is a built-in profile for setup work. It has opt-in configuration tools that ordinary profiles do not carry. No source checkout is required: the binary bundles documentation and installation metadata.
 
 ## Describe the outcome
 
-Switch with `/agent configurer`, or launch `nebula --configurer`. Then ask:
+Switch with `/agent configurer`, or launch `nubols --configurer`. Then ask:
 
 > Create a project-local reviewer that can read and search files but cannot run commands or edit. Keep my current model.
 

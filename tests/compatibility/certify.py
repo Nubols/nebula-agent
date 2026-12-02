@@ -22,11 +22,11 @@ def qualify(release, userlands, kernels, installer):
     assert summary['source_revision'] == manifest['version']['build']['revision']
     assert summary['artifact_sha256'] == sha
     assert manifest['build']['matrix_sha256'] == hashlib.sha256((HERE / 'matrix.json').read_bytes()).hexdigest()
-    actual = inspect(str(release / 'artifact/nebula'), matrix)
+    actual = inspect(str(release / 'artifact/nubols'), matrix)
     assert actual['sha256'] == sha
     for field in ('version', 'api_version', 'build'):
         assert actual['version'][field] == manifest['version'][field]
-    archive = release / ('v' + summary['version']) / 'nebula-linux-x86_64.tar.gz'
+    archive = release / ('v' + summary['version']) / 'nubols-linux-x86_64.tar.gz'
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == summary['archive_sha256']
     expected = set(matrix['targets'])
     assert len(userlands) == len(expected) and {r['target'] for r in userlands} == expected, 'Incomplete distro matrix'

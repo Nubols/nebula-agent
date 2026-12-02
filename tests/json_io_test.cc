@@ -14,7 +14,7 @@ static void require(bool condition, const char* message) {
 }
 
 int main() {
-    char pattern[] = "/tmp/nebula-json-io-XXXXXX";
+    char pattern[] = "/tmp/nubols-json-io-XXXXXX";
     char* directory = mkdtemp(pattern);
     require(directory != nullptr, "create isolated directory");
     std::filesystem::path root(directory);

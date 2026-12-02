@@ -141,7 +141,7 @@ terminal, including shrink/widen cycles, a long paragraph, Unicode and a multili
 draft. Supply Node.js or Bun and an installed `@xterm/headless` entry point:
 
 ```sh
-python3 tests/tui_resize_test.py ./nebula --runtime node \
+python3 tests/tui_resize_test.py ./nubols --runtime node \
   --xterm /path/to/node_modules/@xterm/headless/lib-headless/xterm-headless.js
 ```
 
@@ -175,10 +175,10 @@ Transient provider failures show a retry attempt indicator in place of Thinking.
 
 ## Continue a project session
 
-`nebula --continue` and `/chats` share one searchable picker (`pick_chat` in
+`nubols --continue` and `/chats` share one searchable picker (`pick_chat` in
 `src/tui/commands.cc`). `--continue` lists saved chats ordered by most recently
 saved activity; `/chats` also lists unsaved and live sessions. The project is the
-nearest `.git` entry (including worktree files) or `.nebula` directory above the
+nearest `.git` entry (including worktree files) or `.nubols` directory above the
 workspace; without a marker it uses the launch workspace. `--continue` starts on
 chats whose cwd is beneath that project and `/chats` on all chats; Ctrl+Q toggles
 **All chats / This project**, including when the project list is empty. Typing

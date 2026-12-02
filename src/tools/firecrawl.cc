@@ -38,7 +38,7 @@ std::string trim_trailing_slashes(std::string value) {
 }
 
 std::string firecrawl_url(const std::string& endpoint) {
-    const char* configured = std::getenv("NEBULA_FIRECRAWL_API_URL");
+    const char* configured = std::getenv("NUBOLS_FIRECRAWL_API_URL");
     std::string base = configured && *configured ? configured : "https://api.firecrawl.dev";
     base = trim_trailing_slashes(std::move(base));
     const bool includes_version = base.size() >= 3 && base.compare(base.size() - 3, 3, "/v2") == 0;
@@ -66,7 +66,7 @@ FirecrawlResponse firecrawl_post(const std::string& endpoint, const nlohmann::js
     FirecrawlResponse response;
     const std::string url = firecrawl_url(endpoint);
     if (!valid_base_url(url)) {
-        response.error = "NEBULA_FIRECRAWL_API_URL must use http:// or https://";
+        response.error = "NUBOLS_FIRECRAWL_API_URL must use http:// or https://";
         return response;
     }
 
@@ -100,7 +100,7 @@ FirecrawlResponse firecrawl_post(const std::string& endpoint, const nlohmann::js
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 70L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "nebula/0.1");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "nubols/0.1");
 #if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
 #else

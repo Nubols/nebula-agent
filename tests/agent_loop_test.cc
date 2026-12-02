@@ -65,14 +65,14 @@ RunCallbacks buffered_callbacks(std::string& text, int& tool_calls, int& tool_re
 
 int main() {
     {
-        // Never read or write the developer's own ~/.nebula (its config can
+        // Never read or write the developer's own ~/.nubols (its config can
         // hide thinking, for example).
         char isolated[] = "/tmp/nebula-agent-loop-XXXXXX";
         const char* home = mkdtemp(isolated);
         require(home != nullptr, "create an isolated home");
         setenv("HOME", home, 1);
-        unsetenv("NEBULA_DIR");
-        nebula::runtime::configure_paths({home, std::string(home) + "/.nebula"});
+        unsetenv("NUBOLS_DIR");
+        nebula::runtime::configure_paths({home, std::string(home) + "/.nubols"});
     }
     std::atomic<int> executions{0};
     register_tool({"loop_probe", "Test the request/tool/request loop", {{"type", "object"}}, [&executions](const json& args) {
@@ -382,7 +382,7 @@ int main() {
 
     {
         namespace fs = std::filesystem;
-        char temporary[] = "/tmp/nebula-scoped-rules-XXXXXX";
+        char temporary[] = "/tmp/nubols-scoped-rules-XXXXXX";
         const auto directory = mkdtemp(temporary);
         require(directory, "create scoped rules fixture");
         const fs::path root(directory);

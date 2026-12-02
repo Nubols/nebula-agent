@@ -1,6 +1,6 @@
 # Third-party notices
 
-Nebula's own code is MIT licensed. The files below retain their upstream
+Nubols' own code is MIT licensed. The files below retain their upstream
 licenses and copyright notices; the root LICENSE does not replace them.
 Include this file and the licenses directory with source and binary releases.
 

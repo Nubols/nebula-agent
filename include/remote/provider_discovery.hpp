@@ -9,7 +9,7 @@
 using json = nlohmann::json;
 
 // Parses an OpenAI-style GET /models response and keeps only models for which
-// Nebula has an explicit, safe wire-protocol route.
+// Nubols has an explicit, safe wire-protocol route.
 std::vector<RuntimeModelInfo> parse_provider_models(const std::string& provider, const json& response, std::string* warning = nullptr);
 
 // Returns an empty list without error when the provider has no configured key.

@@ -53,13 +53,13 @@ server = http.server.ThreadingHTTPServer(('127.0.0.1',0),Provider)
 origin = 'http://127.0.0.1:'+str(server.server_port)
 thread = threading.Thread(target=server.serve_forever); thread.start()
 try:
-    with tempfile.TemporaryDirectory(prefix='nebula-auth-adapters-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-auth-adapters-') as directory:
         root=Path(directory); state=root/'state'; state.mkdir()
         with socket.socket() as sock:
             sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]
         (state/'config.json').write_text(json.dumps({'port':port,'http_token':'adapter-test'}))
         (state/'mcp.json').write_text(json.dumps({'excluded':['fixture'], 'servers':[{'name':'fixture','url':origin+'/mcp'}]}))
-        env={k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+        env={k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
         env.update(HOME=directory,TERM='xterm-256color')
         base='http://127.0.0.1:'+str(port)
         def post(path, body, auth=True):
@@ -70,15 +70,15 @@ try:
                     return response.status,json.load(response)
             except urllib.error.HTTPError as error: return error.code,error.read()
         with (root/'http.log').open('w') as log:
-            process=subprocess.Popen([binary,'--serve','--workspace',directory,'--nebula-dir',str(state)],env=env,stdout=log,stderr=log)
+            process=subprocess.Popen([binary,'--serve','--workspace',directory,'--nubols-dir',str(state)],env=env,stdout=log,stderr=log)
             try:
                 for _ in range(100):
                     try: urllib.request.urlopen(base+'/health/ready',timeout=1).close(); break
                     except OSError: time.sleep(.05)
                 assert post('/mcps/fixture/auth',{'redirect_uri':origin+'/callback'},False)[0]==401
                 assert post('/mcps/auth/callback',{'state':'bad','code':'code'},False)[0]==401
-                project=root/'project'; (project/'.nebula').mkdir(parents=True)
-                (project/'.nebula/mcp.json').write_text(json.dumps({'servers':[{'name':'project-only','url':origin+'/mcp'}]}))
+                project=root/'project'; (project/'.nubols').mkdir(parents=True)
+                (project/'.nubols/mcp.json').write_text(json.dumps({'servers':[{'name':'project-only','url':origin+'/mcp'}]}))
                 (state/'chats').mkdir(exist_ok=True)
                 (state/'chats/project.json').write_text('[]')
                 (state/'chats/project.session').write_text(json.dumps({'cwd':str(project)}))
@@ -101,7 +101,7 @@ try:
                 process.terminate(); process.wait(timeout=10)
         master,slave=pty.openpty()
         fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',30,160,0,0))
-        process=subprocess.Popen([binary,'--workspace',directory,'--nebula-dir',str(state)],env=env,stdin=slave,stdout=slave,stderr=slave,start_new_session=True)
+        process=subprocess.Popen([binary,'--workspace',directory,'--nubols-dir',str(state)],env=env,stdin=slave,stdout=slave,stderr=slave,start_new_session=True)
         os.close(slave); output=bytearray()
         def wait(predicate):
             deadline=time.monotonic()+10

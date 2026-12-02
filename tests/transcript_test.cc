@@ -32,7 +32,7 @@ int main(int argc, char**) {
     if (argc > 1) {
         tui::StreamMarkdown md;
         const std::string text = "| Name | Size | Type |\n|---|---|---|\n| AGENTS.md | 14.6 KB | Markdown |\n| 界界.cc | 370 B | "
-                                 "Source |\n| nebula | 5.3 MB | Binary |\n";
+                                 "Source |\n| nubols | 5.3 MB | Binary |\n";
         for (char ch : text)
             md.feed(std::string(1, ch));
         md.flush();

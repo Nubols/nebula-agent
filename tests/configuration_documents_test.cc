@@ -18,11 +18,11 @@ void require(bool ok, const char* why) {
     }
 }
 int main() {
-    char pattern[] = "/tmp/nebula-documents-XXXXXX";
+    char pattern[] = "/tmp/nubols-documents-XXXXXX";
     require(mkdtemp(pattern), "temporary directory");
     const std::filesystem::path root = pattern;
     setenv("HOME", pattern, 1);
-    std::filesystem::create_directories(root / ".nebula");
+    std::filesystem::create_directories(root / ".nubols");
     std::filesystem::current_path(root);
     auto missing = read_configuration_document("rules", "test");
     require(!missing.exists && missing.revision == "missing", "missing revision");
@@ -71,18 +71,18 @@ int main() {
     }
     require(!read_configuration_document("skills", "bad").exists, "validation does not write");
     save_configuration_document("commands", "hello", "Say hello to $ARGUMENTS\n", "missing");
-    require(std::filesystem::exists(root / ".nebula/commands/hello.md") &&
-                access((root / ".nebula/commands/hello.md").c_str(), X_OK) != 0,
+    require(std::filesystem::exists(root / ".nubols/commands/hello.md") &&
+                access((root / ".nubols/commands/hello.md").c_str(), X_OK) != 0,
             "commands are saved as Markdown prompt files");
-    std::filesystem::create_directories(root / ".nebula/skills/package");
-    std::ofstream(root / ".nebula/skills/package/SKILL.md") << "---\nname: package\ndescription: original\n---\nOld";
-    std::ofstream(root / ".nebula/skills/package/asset.txt") << "Keep";
+    std::filesystem::create_directories(root / ".nubols/skills/package");
+    std::ofstream(root / ".nubols/skills/package/SKILL.md") << "---\nname: package\ndescription: original\n---\nOld";
+    std::ofstream(root / ".nubols/skills/package/asset.txt") << "Keep";
     const auto packaged = read_configuration_document("skills", "package");
     save_configuration_document("skills", "package", "---\nname: package\ndescription: changed\n---\nNew", packaged.revision);
-    require(std::filesystem::exists(root / ".nebula/skills/package/asset.txt"), "package assets preserved");
+    require(std::filesystem::exists(root / ".nubols/skills/package/asset.txt"), "package assets preserved");
 
     using json = nlohmann::json;
-    std::ofstream(root / ".nebula/hooks.json") << R"({"port":9999,"extension":"keep","hooks":[]})";
+    std::ofstream(root / ".nubols/hooks.json") << R"({"port":9999,"extension":"keep","hooks":[]})";
     // Four separate processes create/update different entries in one JSON file.
     // Per-entry revisions must not conflict with unrelated updates.
     std::vector<pid_t> writers;
@@ -114,7 +114,7 @@ int main() {
         require(read_configuration_entry("hooks", "writer-" + std::to_string(writer)).value["prompt"] == "9",
                 "all concurrent hook updates preserved");
     json hook_doc;
-    std::ifstream(root / ".nebula/hooks.json") >> hook_doc;
+    std::ifstream(root / ".nubols/hooks.json") >> hook_doc;
     require(hook_doc["port"] == 9999 && hook_doc["extension"] == "keep", "document extension fields preserved");
     const auto hook = read_configuration_entry("hooks", "writer-0");
     const auto changed =
@@ -172,9 +172,9 @@ int main() {
     }
     require(delete_configuration_entry("mcps", "example", mcp_edit.revision), "MCP deleted");
     json mcp_doc;
-    std::ifstream(root / ".nebula/mcp.json") >> mcp_doc;
+    std::ifstream(root / ".nubols/mcp.json") >> mcp_doc;
     require(mcp_doc["excluded"].empty(), "MCP deletion removes excluded membership");
-    std::ofstream(root / ".nebula/mcp.json") << "{broken";
+    std::ofstream(root / ".nubols/mcp.json") << "{broken";
     try {
         save_configuration_entry("mcps", "recover", {{"url", "https://example.test"}}, "missing");
         require(false, "malformed document overwritten");
@@ -182,10 +182,10 @@ int main() {
         require(error.failure == DocumentFailure::Invalid, "existing malformed document rejected");
     }
     std::string malformed;
-    std::ifstream(root / ".nebula/mcp.json") >> malformed;
+    std::ifstream(root / ".nubols/mcp.json") >> malformed;
     require(malformed == "{broken", "malformed document left intact");
 
-    const auto config_path = root / ".nebula/config.json";
+    const auto config_path = root / ".nubols/config.json";
     require(commit_configuration_file(config_path.string(), std::nullopt, R"({"test_setting":1})"),
             "configuration file-tool creation delegates to service");
     require(load_config()["test_setting"] == 1, "created config visible");
@@ -198,7 +198,7 @@ int main() {
     } catch (const DocumentError& error) {
         require(error.failure == DocumentFailure::Conflict, "file-tool conflict");
     }
-    const auto rules_path = root / ".nebula/rules/test.md";
+    const auto rules_path = root / ".nubols/rules/test.md";
     const auto rule_before_tool = read_configuration_document("rules", "test");
     save_configuration_document("rules", "test", "Changed by HTTP", rule_before_tool.revision);
     try {
@@ -208,7 +208,7 @@ int main() {
         require(error.failure == DocumentFailure::Conflict, "HTTP/tool conflict");
     }
     require(read_configuration_document("rules", "test").content == "Changed by HTTP", "HTTP change retained");
-    const auto bad_skill_path = root / ".nebula/skills/tool-bad.md";
+    const auto bad_skill_path = root / ".nubols/skills/tool-bad.md";
     const auto bad_skill = handle_edit_file({{"path", bad_skill_path.string()}, {"new_text", "No frontmatter"}});
     require(bad_skill.contains("error") && !std::filesystem::exists(bad_skill_path),
             "EditFile validates configuration before writing");

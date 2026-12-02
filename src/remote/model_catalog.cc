@@ -23,15 +23,15 @@ static std::string base_url_from(const char* variable, const char* fallback) {
 }
 
 std::string openrouter_base_url() {
-    return base_url_from("NEBULA_OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1");
+    return base_url_from("NUBOLS_OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1");
 }
 
 std::string ollama_base_url() {
-    return base_url_from("NEBULA_OLLAMA_BASE_URL", "http://localhost:11434/v1");
+    return base_url_from("NUBOLS_OLLAMA_BASE_URL", "http://localhost:11434/v1");
 }
 
 std::string opencode_go_base_url() {
-    const char* env = std::getenv("NEBULA_OPENCODE_GO_BASE_URL");
+    const char* env = std::getenv("NUBOLS_OPENCODE_GO_BASE_URL");
     if (env && *env)
         return env;
     return "https://opencode.ai/zen/go/v1";
@@ -55,12 +55,12 @@ bool resource_name(const std::string& text) {
 const std::vector<ProviderDefinition>& built_in_providers() {
     static const std::vector<ProviderDefinition> providers = {
         {"openai-chatgpt", "ChatGPT plan", ProviderAuthType::ChatGptOAuth, "", ""},
-        {"opencode-go", "OpenCode Go", ProviderAuthType::Bearer, "https://opencode.ai/zen/go/v1/models", "NEBULA_OPENCODE_GO_API_KEY"},
+        {"opencode-go", "OpenCode Go", ProviderAuthType::Bearer, "https://opencode.ai/zen/go/v1/models", "NUBOLS_OPENCODE_GO_API_KEY"},
         {"azure", "Azure OpenAI", ProviderAuthType::Bearer, "", "AZURE_OPENAI_API_KEY"},
         {"google-vertex", "Vertex AI", ProviderAuthType::Bearer, "", "GOOGLE_VERTEX_ACCESS_TOKEN"},
         {"amazon-bedrock", "Amazon Bedrock", ProviderAuthType::Bearer, "", "AWS_BEARER_TOKEN_BEDROCK"},
         // Discovery URLs follow openrouter_base_url() and ollama_base_url().
-        {"openrouter", "OpenRouter", ProviderAuthType::Bearer, "https://openrouter.ai/api/v1/models", "NEBULA_OPENROUTER_API_KEY"},
+        {"openrouter", "OpenRouter", ProviderAuthType::Bearer, "https://openrouter.ai/api/v1/models", "NUBOLS_OPENROUTER_API_KEY"},
         {"ollama", "Ollama", ProviderAuthType::None, "http://localhost:11434/v1/models", ""},
     };
     return providers;

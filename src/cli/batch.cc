@@ -86,7 +86,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     try {
         prompt = read_prompt(options);
     } catch (const std::invalid_argument& error) {
-        std::cerr << "nebula: " << error.what() << "\n";
+        std::cerr << "nubols: " << error.what() << "\n";
         const int code = g_stop ? 130 : 2;
         output->error(error.what(), "invalid_request");
         output->finish(code, json::object());
@@ -95,7 +95,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     nebula::runtime::configure_paths({options.workspace_root, options.nebula_dir});
     configure_model_registry((nebula::runtime::nebula_root() / "cache").string());
     if (options.debug)
-        nebula::debug::initialize(nebula::runtime::nebula_root() / "nebula-debug.log");
+        nebula::debug::initialize(nebula::runtime::nebula_root() / "nubols-debug.log");
     struct Cleanup {
         bool& cancelled_on_error;
         ~Cleanup() {
@@ -114,7 +114,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     state->output = output;
     set_diagnostic_sink([state](const json& event) {
         std::lock_guard<std::mutex> guard(state->mutex);
-        std::cerr << "nebula: " << event.value("source", "runtime") << ": " << event.value("message", "") << "\n";
+        std::cerr << "nubols: " << event.value("source", "runtime") << ": " << event.value("message", "") << "\n";
         state->output->event("diagnostic", {{"diagnostic", event}});
         if (event.value("source", "").rfind("task:", 0) == 0) {
             state->failed = true;
@@ -130,7 +130,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     if (!options.agent_name.empty()) {
         agent = load_agent_file(options.agent_name);
         if (!agent) {
-            std::cerr << "nebula: agent not found: " << options.agent_name << "\n";
+            std::cerr << "nubols: agent not found: " << options.agent_name << "\n";
             output->error("agent not found: " + options.agent_name, "invalid_agent");
             output->finish(2, budget->summary());
             return 2;
@@ -157,9 +157,9 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
         state->blocked = true;
         state->output->permission(question, choices == turn_approval_options());
         std::lock_guard<std::mutex> guard(state->mutex);
-        std::cerr << "nebula: input required: " << question << "\n";
+        std::cerr << "nubols: input required: " << question << "\n";
         if (choices == turn_approval_options())
-            std::cerr << "nebula: use --yes to approve permission requests for this invocation\n";
+            std::cerr << "nubols: use --yes to approve permission requests for this invocation\n";
         return -1;
     };
     set_background_observer_factory([input, state](const BackgroundRunInfo& info) {
@@ -214,13 +214,13 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
         state->denied = true;
         state->failed = true;
         std::lock_guard<std::mutex> guard(state->mutex);
-        std::cerr << "nebula: " << result["error"].get<std::string>() << "\n";
+        std::cerr << "nubols: " << result["error"].get<std::string>() << "\n";
     };
     callbacks.on_user_input = input;
     callbacks.on_error = [state](const std::string& text) {
         state->output->error(text);
         std::lock_guard<std::mutex> guard(state->mutex);
-        std::cerr << "nebula: " << text << "\n";
+        std::cerr << "nubols: " << text << "\n";
     };
     std::string history_revision = load_chat_snapshot(chat).revision;
     json messages = json::array({{{"role", "user"}, {"content", prompt}, {"created_at_ms", message_timestamp_ms()}}});
@@ -253,7 +253,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
         if (!outcome.completed()) {
             result = outcome.status == TurnStatus::Cancelled ? 130 : 1;
             if (outcome.status == TurnStatus::Ended)
-                std::cerr << "nebula: task ended before completion\n";
+                std::cerr << "nubols: task ended before completion\n";
             if (outcome.status == TurnStatus::Ended)
                 state->output->error("task ended before completion", "incomplete_turn");
             break;
@@ -296,7 +296,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     if (!budget->reason().empty()) {
         result = 1;
         const auto reason = budget->reason();
-        std::cerr << "nebula: batch job "
+        std::cerr << "nubols: batch job "
                   << (reason == "time_budget"   ? "deadline"
                       : reason == "cost_budget" ? "spend limit"
                                                 : "request limit")
@@ -325,7 +325,7 @@ static int run_batch_impl(const CliOptions& options, const std::shared_ptr<Batch
     std::cerr << " · " << usage["priced_requests"] << " priced · " << usage["unknown_pricing_requests"] << " unknown pricing · "
               << usage["subscription_requests"] << " subscription requests (tokens only)\n";
     if (!output->finish(result, usage, budget->reason())) {
-        std::cerr << "nebula: cannot write batch output\n";
+        std::cerr << "nubols: cannot write batch output\n";
         return 1;
     }
     return result;
@@ -338,7 +338,7 @@ int run_batch(const CliOptions& options) {
     try {
         return run_batch_impl(options, output, cancelled_on_error, budget);
     } catch (const std::exception& error) {
-        std::cerr << "nebula: " << error.what() << "\n";
+        std::cerr << "nubols: " << error.what() << "\n";
         output->error(error.what(), "runtime_failure");
         const int code = cancelled_on_error && (!budget || budget->reason().empty()) ? 130 : 1;
         output->finish(code, budget ? budget->summary() : json::object(),

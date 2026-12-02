@@ -5,7 +5,7 @@ from pathlib import Path
 
 binary = str(Path(sys.argv[1]).resolve())
 ansi = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
-with tempfile.TemporaryDirectory(prefix="nebula-continue-") as temp:
+with tempfile.TemporaryDirectory(prefix="nubols-continue-") as temp:
     root = Path(temp)
     project = root / "project"; nested = project / "src/deep"
     nested.mkdir(parents=True); (project / ".git").write_text("gitdir: ignored\n")
@@ -29,13 +29,13 @@ with tempfile.TemporaryDirectory(prefix="nebula-continue-") as temp:
                        "kind":"subagent","parent_chat":"recent-local"}, 24)
     (state / "hooks.json").write_text(json.dumps({"hooks": [{"event":"webhook","path":"/selector-test","name":"selector-test","default":True,"prompt":"unused"}]}))
     legacy_before = (state / "chats/legacy.json").read_bytes()
-    env = {k:v for k,v in os.environ.items() if not k.startswith("NEBULA_")}
-    env.update(HOME=temp, TERM="xterm-256color", NEBULA_OPENCODE_GO_BASE_URL="http://127.0.0.1:1")
+    env = {k:v for k,v in os.environ.items() if not k.startswith("NUBOLS_")}
+    env.update(HOME=temp, TERM="xterm-256color", NUBOLS_OPENCODE_GO_BASE_URL="http://127.0.0.1:1")
     class App:
         def __init__(self, directory):
             self.master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH",30,120,0,0))
-            self.proc = subprocess.Popen([binary,"--continue","--workspace",str(directory),"--nebula-dir",str(state)],stdin=slave,stdout=slave,stderr=slave,env=env)
+            self.proc = subprocess.Popen([binary,"--continue","--workspace",str(directory),"--nubols-dir",str(state)],stdin=slave,stdout=slave,stderr=slave,env=env)
             os.close(slave); self.raw=bytearray()
         def text(self):
             while select.select([self.master],[],[],0)[0]:
@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix="nebula-continue-") as temp:
         location=json.loads((state / "chats/legacy.session").read_text())
         assert location["cwd"]==str(other) and location["project_root"]==str(other)
     finally:app.close()
-    empty=root / "empty";empty.mkdir();(empty / ".nebula").mkdir()
+    empty=root / "empty";empty.mkdir();(empty / ".nubols").mkdir()
     app=App(empty)
     try:
         app.wait("No chats in this project.");app.send("\r");time.sleep(.2)

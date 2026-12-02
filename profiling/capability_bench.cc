@@ -14,7 +14,7 @@ static long rss_kib() {
     return -1;
 }
 int main() {
-    char pattern[] = "/tmp/nebula-capability-profile-XXXXXX";
+    char pattern[] = "/tmp/nubols-capability-profile-XXXXXX";
     const char* temporary = mkdtemp(pattern); if (!temporary) return 1;
     const fs::path root(temporary);
     setenv("HOME",temporary,1);

@@ -162,7 +162,7 @@ void bootstrap_app(const CliOptions& cli, AppState& app) {
     // Long-running TUI and server processes keep model limits current.
     enable_model_registry_refresh(load_config().value("model_registry_fetch", true));
     if (cli.debug) {
-        const auto log_path = nebula::runtime::nebula_root() / "nebula-debug.log";
+        const auto log_path = nebula::runtime::nebula_root() / "nubols-debug.log";
         nebula::debug::initialize(log_path);
         std::cerr << "[debug] logging to " << log_path << "\n";
         nebula::debug::write("runtime.bootstrap.started", {{"mode", cli.server_mode ? "server" : "tui"},
@@ -211,8 +211,8 @@ void bootstrap_app(const CliOptions& cli, AppState& app) {
 
 RuntimeThreads start_runtime(AppState& app) {
     configure_webhook_source(app.hooks_cfg, app.server.get());
-    // Warm /models now so the picker opens instantly; NEBULA_MODELS_PREFETCH=0 skips it.
-    if (const char* prefetch = std::getenv("NEBULA_MODELS_PREFETCH"); !app.server && !(prefetch && std::string(prefetch) == "0"))
+    // Warm /models now so the picker opens instantly; NUBOLS_MODELS_PREFETCH=0 skips it.
+    if (const char* prefetch = std::getenv("NUBOLS_MODELS_PREFETCH"); !app.server && !(prefetch && std::string(prefetch) == "0"))
         prefetch_models();
 
     RuntimeThreads threads;
@@ -237,7 +237,7 @@ RuntimeThreads start_runtime(AppState& app) {
 }
 
 static char* edit_draft(const char* draft) {
-    char filename[] = "/tmp/nebula-draft-XXXXXX";
+    char filename[] = "/tmp/nubols-draft-XXXXXX";
     const int fd = mkstemp(filename);
     if (fd < 0)
         return nullptr;
@@ -269,7 +269,7 @@ static char* edit_draft(const char* draft) {
     } editor_screen_reset{restore_screen};
     const pid_t child = fork();
     if (child == 0) {
-        execl("/bin/sh", "sh", "-c", command.c_str(), "nebula-editor", filename, nullptr);
+        execl("/bin/sh", "sh", "-c", command.c_str(), "nubols-editor", filename, nullptr);
         _exit(127);
     }
     int status = 0;

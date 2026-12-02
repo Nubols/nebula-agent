@@ -31,7 +31,7 @@ static void wait_for(F condition, const char* message) {
     require(condition(), message);
 }
 int main() {
-    char path[] = "/tmp/nebula-hook-lifecycle-XXXXXX";
+    char path[] = "/tmp/nubols-hook-lifecycle-XXXXXX";
     char* home = mkdtemp(path);
     require(home, "temporary home");
     setenv("HOME", home, 1);
@@ -331,7 +331,7 @@ int main() {
     require(RunRegistry::instance().snapshot().empty() && hook_order_registry_size() == 0,
             "finished lifecycle leaves no run/ticket registry owners");
     // A definition can be removed while a dispatched hook waits on the chat.
-    const auto hook_path = std::filesystem::path(home) / ".nebula/hooks.json";
+    const auto hook_path = std::filesystem::path(home) / ".nubols/hooks.json";
     std::ofstream(hook_path) << R"({"hooks":[{"name":"stale","event":"webhook","path":"/stale","prompt":"STALE_PROMPT"}]})";
     AgentDef queued_agent;
     queued_agent.name = "queued";

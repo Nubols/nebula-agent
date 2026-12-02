@@ -22,10 +22,10 @@ def run_guest(name, spec, artifact, image, output, disable_landlock):
         assert hashlib.sha256(temporary.read_bytes()).hexdigest() == spec['sha256']
         temporary.rename(disk)
     assert hashlib.sha256(disk.read_bytes()).hexdigest() == spec['sha256']
-    with tempfile.TemporaryDirectory(prefix='nebula-kvm-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-kvm-') as directory:
         work = Path(directory)
         command('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-                '-subj', '/CN=nebula-kernel-fixture', '-addext', 'subjectAltName=IP:10.0.2.2',
+                '-subj', '/CN=nubols-kernel-fixture', '-addext', 'subjectAltName=IP:10.0.2.2',
                 '-keyout', str(work / 'tls-key.pem'), '-out', str(work / 'ca.pem'))
         (work / 'tls-key.pem').chmod(0o600)
         provider, _ = start_provider(str(work / 'ca.pem'), str(work / 'tls-key.pem'))
@@ -42,7 +42,7 @@ def run_guest(name, spec, artifact, image, output, disable_landlock):
             (work / 'user-data').write_text('#cloud-config\nusers:\n  - name: tester\n'
                 '    groups: [sudo]\n    sudo: ["ALL=(ALL) NOPASSWD:ALL"]\n    shell: /bin/bash\n'
                 '    ssh_authorized_keys:\n      - ' + public + '\nssh_pwauth: false\ndisable_root: true\n')
-            (work / 'meta-data').write_text('instance-id: nebula-compat\nlocal-hostname: nebula-compat\n')
+            (work / 'meta-data').write_text('instance-id: nubols-compat\nlocal-hostname: nubols-compat\n')
             tool('genisoimage', '-quiet', '-output', '/work/seed.iso', '-volid', 'cidata', '-joliet', '-rock',
                  '/work/user-data', '/work/meta-data')
             tool('qemu-img', 'create', '-f', 'qcow2', '-F', 'qcow2', '-b', '/images/' + disk.name, '/work/disk.qcow2', '10G')
@@ -68,9 +68,9 @@ def run_guest(name, spec, artifact, image, output, disable_landlock):
             (output / (name + '-packages.log')).write_text(setup)
             scp = ['scp', '-q', '-O', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
                    '-i', '/work/key', '-P', str(port)]
-            tool(*scp, '/artifact/nebula', '/fixtures/kernel.py', '/work/ca.pem', 'tester@127.0.0.1:/home/tester/')
-            ssh('sudo cp /home/tester/ca.pem /usr/local/share/ca-certificates/nebula-fixture.crt && sudo update-ca-certificates')
-            args = f'python3 /home/tester/kernel.py /home/tester/nebula https://10.0.2.2:{provider.server_port}/chat/completions '
+            tool(*scp, '/artifact/nubols', '/fixtures/kernel.py', '/work/ca.pem', 'tester@127.0.0.1:/home/tester/')
+            ssh('sudo cp /home/tester/ca.pem /usr/local/share/ca-certificates/nubols-fixture.crt && sudo update-ca-certificates')
+            args = f'python3 /home/tester/kernel.py /home/tester/nubols https://10.0.2.2:{provider.server_port}/chat/completions '
             normal = json.loads(ssh(args + 'no', timeout=180).strip().splitlines()[-1])
             normal.update(target=name, image_sha256=spec['sha256'], status='passed')
             (output / (name + '-normal.json')).write_text(json.dumps(normal, indent=2) + '\n')
@@ -102,7 +102,7 @@ def main():
     parser.add_argument('--artifact', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--targets', nargs='+', default=['ubuntu-22.04', 'ubuntu-24.04'])
-    parser.add_argument('--image', default='nebula-compat-vm:dev')
+    parser.add_argument('--image', default='nubols-compat-vm:dev')
     args = parser.parse_args()
     artifact, output = args.artifact.resolve(), args.output.resolve()
     if ROOT == output or ROOT in output.parents: parser.error('Reports must be outside the repository')

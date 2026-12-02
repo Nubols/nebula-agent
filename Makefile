@@ -173,8 +173,8 @@ HTTP_SHARED_SRCS = \
 
 SHARED_SRCS = $(HTTP_SHARED_SRCS) $(CORE_SRCS) $(AGENT_SRCS) $(TOOL_SRCS) $(TUI_RUNTIME_SRCS) $(HOOK_SRCS)
 
-# ── nebula CLI ────────────────────────────────────────────────────────────────
-NEBULA_SRCS = \
+# ── nubols CLI ────────────────────────────────────────────────────────────────
+NUBOLS_SRCS = \
     $(SRC_DIR)/main.cc \
     $(SRC_DIR)/cli/options.cc \
     $(SRC_DIR)/cli/batch.cc \
@@ -197,18 +197,18 @@ C_SRCS = $(SRC_DIR)/linenoise.c
 
 # ── Object lists ──────────────────────────────────────────────────────────────
 SHARED_OBJS  = $(SHARED_SRCS:$(SRC_DIR)/%.cc=$(OBJ_DIR)/%.o) $(C_OBJS)
-NEBULA_OBJS  = $(NEBULA_SRCS:$(SRC_DIR)/%.cc=$(OBJ_DIR)/%.o)
+NUBOLS_OBJS  = $(NUBOLS_SRCS:$(SRC_DIR)/%.cc=$(OBJ_DIR)/%.o)
 NEBULAD_OBJS = $(NEBULAD_SRCS:$(SRC_DIR)/%.cc=$(OBJ_DIR)/%.o)
 C_OBJS       = $(C_SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 
-ALL_OBJS = $(SHARED_OBJS) $(NEBULA_OBJS) $(NEBULAD_OBJS)
+ALL_OBJS = $(SHARED_OBJS) $(NUBOLS_OBJS) $(NEBULAD_OBJS)
 
-all: nebula nebulad
+all: nubols nubolsd
 
-nebula: $(NEBULA_OBJS) $(SHARED_OBJS)
+nubols: $(NUBOLS_OBJS) $(SHARED_OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LIBS)
 
-nebulad: $(NEBULAD_OBJS) $(SHARED_OBJS)
+nubolsd: $(NEBULAD_OBJS) $(SHARED_OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LIBS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cc
@@ -220,7 +220,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(OBJ_DIR) nebula nebulad
+	rm -rf $(OBJ_DIR) nubols nubolsd
 
 softclean:
 	rm -rf $(OBJ_DIR)
@@ -229,13 +229,13 @@ softclean:
 .PHONY: all clean softclean live-smoke eval
 
 # Real provider turns with your own credentials (costs cents); not part of `test`.
-live-smoke: nebula
-	python3 scripts/live-smoke.py ./nebula
+live-smoke: nubols
+	python3 scripts/live-smoke.py ./nubols
 
 # Graded coding tasks on a real model: make eval MODEL=provider/model EVAL_OUT=dir [BASELINE=summary.json]
-eval: nebula
+eval: nubols
 	@test -n "$(MODEL)" -a -n "$(EVAL_OUT)" || { echo "usage: make eval MODEL=provider/model EVAL_OUT=dir [BASELINE=summary.json]"; exit 2; }
-	python3 -B profiling/coding_tasks/eval.py --binary ./nebula --model "$(MODEL)" --output "$(EVAL_OUT)" $(if $(BASELINE),--baseline "$(BASELINE)")
+	python3 -B profiling/coding_tasks/eval.py --binary ./nubols --model "$(MODEL)" --output "$(EVAL_OUT)" $(if $(BASELINE),--baseline "$(BASELINE)")
 -include $(ALL_OBJS:.o=.d)
 
 # Embed the tracked Configurer profile; user agent files override this fallback.
@@ -250,7 +250,7 @@ $(OBJ_DIR)/config/builtin_agents.o: $(SRC_DIR)/config/builtin_agents.cc $(OBJ_DI
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -I$(OBJ_DIR)/generated -c $< -o $@
 
-# `nebula update` runs the installer it was released with.
+# `nubols update` runs the installer it was released with.
 $(OBJ_DIR)/generated/embedded_installer.hpp: scripts/install.sh
 	@mkdir -p $(@D)
 	@printf 'static constexpr const char kEmbeddedInstaller[] =\n' > $@.tmp
@@ -262,7 +262,7 @@ $(OBJ_DIR)/cli/update.o: $(SRC_DIR)/cli/update.cc $(OBJ_DIR)/generated/embedded_
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -I$(OBJ_DIR)/generated -c $< -o $@
 
-# Model limits snapshot (scripts/update-model-registry.py); refreshed copies live in <nebula-dir>/cache.
+# Model limits snapshot (scripts/update-model-registry.py); refreshed copies live in <nubols-dir>/cache.
 $(OBJ_DIR)/generated/model_registry_snapshot.hpp: resources/models/registry.json
 	@mkdir -p $(@D)
 	@printf 'static constexpr const char kModelRegistrySnapshot[] =\n' > $@.tmp

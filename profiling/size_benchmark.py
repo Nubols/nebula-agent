@@ -30,7 +30,7 @@ def measure(binary, output, settle):
     master = slave = None
     transcript = bytearray()
     try:
-        with tempfile.TemporaryDirectory(prefix='nebula-size-') as directory:
+        with tempfile.TemporaryDirectory(prefix='nubols-size-') as directory:
             root = Path(directory)
             state = root / 'state'
             (state / 'chats').mkdir(parents=True)
@@ -39,12 +39,12 @@ def measure(binary, output, settle):
             history = state / 'chats/profile.json'
             history.write_text(json.dumps([dict(role='user', content='seed'), dict(role='assistant', content='ack')]))
             (state / 'chats/profile.session').write_text(json.dumps(dict(cwd=directory, project_root=directory)))
-            env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+            env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
             env.update(HOME=directory, TERM='xterm-256color')
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
             process = subprocess.Popen([str(binary), '--continue', '--workspace', directory,
-                '--nebula-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+                '--nubols-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
             os.close(slave)
             slave = None
             sampler = Sampler(process.pid, output)
@@ -131,7 +131,7 @@ def measure(binary, output, settle):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary', action='append', required=True, help='NAME=/path/to/nebula')
+    parser.add_argument('--binary', action='append', required=True, help='NAME=/path/to/nubols')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--settle-seconds', type=float, default=5)
     parser.add_argument('--output', type=Path, default=Path('profiling/results') / ('size-' + time.strftime('%Y%m%d-%H%M%S')))

@@ -89,7 +89,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
 threading.Thread(target=provider.serve_forever, daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix='nebula-batch-test-', dir=Path.home()) as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-batch-test-', dir=Path.home()) as directory:
         root = Path(directory)
         workspace = root / 'workspace'; workspace.mkdir()
         state = root / 'state'; (state / 'agents').mkdir(parents=True)
@@ -102,14 +102,14 @@ try:
         (state / 'agents/ask.md').write_text('---\ntools:\n  bash: ask\n  edit_file: ask\n---\nFollow the request.\n')
         (state / 'agents/childask.md').write_text('---\ntools:\n  bash: ask\n---\nRun the request and summarize.\n')
         (state / 'agents/deny.md').write_text('---\ntools:\n  bash: deny\n  read_file: allow\n---\nRead only.\n')
-        env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+        env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
         env['HOME'] = str(root)
-        env['NEBULA_FIRECRAWL_API_URL'] = f'http://127.0.0.1:{provider.server_port}'
-        env['NEBULA_FIRECRAWL_API_KEY'] = 'test-only'
+        env['NUBOLS_FIRECRAWL_API_URL'] = f'http://127.0.0.1:{provider.server_port}'
+        env['NUBOLS_FIRECRAWL_API_KEY'] = 'test-only'
         mcp_script = workspace / 'hung_mcp.py'
         mcp_script.write_text('import os,time\nfrom pathlib import Path\nPath("mcp-pid").write_text(str(os.getpid()))\ntime.sleep(60)\n')
         (state / 'mcp.json').write_text(json.dumps({'excluded': ['hung'], 'servers': [{'name': 'hung', 'command': ['python3', str(mcp_script)]}]}))
-        common = [binary, '--workspace', str(workspace), '--nebula-dir', str(state)]
+        common = [binary, '--workspace', str(workspace), '--nubols-dir', str(state)]
         def batch(prompt, *flags, stdin=None):
             result = subprocess.run(common + ['--batch',prompt,*flags], input=stdin,
                 text=True, capture_output=True, env=env, timeout=20)

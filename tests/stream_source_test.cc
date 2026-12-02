@@ -40,7 +40,7 @@ bool has_type(const std::vector<Event>& events, EventType type) {
 } // namespace
 
 int main() {
-    const char* configured = std::getenv("NEBULA_TEST_URL");
+    const char* configured = std::getenv("NUBOLS_TEST_URL");
     const std::string url = configured ? configured : "http://127.0.0.1:8000/agent";
 
     auto normal = collect(url, "normal response");

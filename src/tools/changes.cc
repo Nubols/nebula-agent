@@ -138,7 +138,7 @@ bool atomic_replace(const fs::path& path, const std::string& content, bool prese
         error = "cannot create parent directories: " + ec.message();
         return false;
     }
-    const fs::path temporary = path.parent_path() / (path.filename().string() + ".nebula-restore-" + std::to_string(getpid()) + "-" +
+    const fs::path temporary = path.parent_path() / (path.filename().string() + ".nubols-restore-" + std::to_string(getpid()) + "-" +
                                                      std::to_string(++sequence));
     if (!write_text(temporary, content, error))
         return false;
@@ -189,8 +189,8 @@ bool initialize(const LedgerPaths& paths, const std::string& workspace_root, std
             return false;
         }
     }
-    if (git(paths.repository, "config user.name " + shell_quote("Nebula Change Ledger")).code != 0 ||
-        git(paths.repository, "config user.email " + shell_quote("nebula@localhost")).code != 0 ||
+    if (git(paths.repository, "config user.name " + shell_quote("Nubols Change Ledger")).code != 0 ||
+        git(paths.repository, "config user.email " + shell_quote("nubols@localhost")).code != 0 ||
         git(paths.repository, "config commit.gpgsign false").code != 0 ||
         git(paths.repository, "config core.autocrlf false").code != 0 ||
         git(paths.repository, "config core.safecrlf false").code != 0 ||
@@ -567,7 +567,7 @@ json mutate_workspace_change(const std::string& workspace_root, const std::strin
     if (!blob_content(paths, expected_blob, expected_exists, expected, error))
         return error_json(error);
     if (current_exists != expected_exists || current != expected)
-        return error_json("file changed outside Nebula; refusing to overwrite " + path);
+        return error_json("file changed outside Nubols; refusing to overwrite " + path);
 
     const bool target_exists = action == "revert" ? record.value("before_exists", false) : record.value("after_exists", true);
     const std::string target_blob = action == "revert" ? record.value("before_blob", "") : record.value("after_blob", "");

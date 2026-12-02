@@ -229,7 +229,7 @@ public:
 
             struct curl_slist* hdrs = nullptr;
             hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
-            hdrs = curl_slist_append(hdrs, "User-Agent: nebula/0.1");
+            hdrs = curl_slist_append(hdrs, "User-Agent: nubols/0.1");
             std::string auth = "Authorization: Bearer " + token;
             hdrs = curl_slist_append(hdrs, auth.c_str());
             for (const auto& header : provider_headers)

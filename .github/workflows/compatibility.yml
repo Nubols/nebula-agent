@@ -19,27 +19,27 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Build controlled artifact and inspect ABI/CPU requirements
-        run: python3 scripts/release-linux.py --with-upgrade-fixture --output "$RUNNER_TEMP/nebula-release"
+        run: python3 scripts/release-linux.py --with-upgrade-fixture --output "$RUNNER_TEMP/nubols-release"
       - name: Verify ABI guard rejection paths
-        run: python3 tests/compatibility/policy_test.py "$RUNNER_TEMP/nebula-release/artifact/nebula"
+        run: python3 tests/compatibility/policy_test.py "$RUNNER_TEMP/nubols-release/artifact/nubols"
       - name: Exact-artifact distro tests
         run: |
           python3 tests/compatibility/run.py --refresh \
-            --artifact "$RUNNER_TEMP/nebula-release/artifact" \
-            --release "$RUNNER_TEMP/nebula-release" \
-            --output "$RUNNER_TEMP/nebula-userlands"
+            --artifact "$RUNNER_TEMP/nubols-release/artifact" \
+            --release "$RUNNER_TEMP/nubols-release" \
+            --output "$RUNNER_TEMP/nubols-userlands"
       - name: Installer safety and interruption
         run: |
-          python3 tests/compatibility/install_test.py --release "$RUNNER_TEMP/nebula-release" \
-            --previous "$RUNNER_TEMP/nebula-release/upgrade-fixture" \
-            --output "$RUNNER_TEMP/nebula-userlands/installer.json"
+          python3 tests/compatibility/install_test.py --release "$RUNNER_TEMP/nubols-release" \
+            --previous "$RUNNER_TEMP/nubols-release/upgrade-fixture" \
+            --output "$RUNNER_TEMP/nubols-userlands/installer.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: linux-candidate
           path: |
-            ${{ runner.temp }}/nebula-release
-            ${{ runner.temp }}/nebula-userlands
+            ${{ runner.temp }}/nubols-release
+            ${{ runner.temp }}/nubols-userlands
           retention-days: 3
 
   kernels:
@@ -55,29 +55,29 @@ jobs:
       - name: Require real guest kernels
         run: test -c /dev/kvm
       - name: Build isolated VM tooling
-        run: docker build -f tests/compatibility/containers/vm.Dockerfile -t nebula-compat-vm:dev .
+        run: docker build -f tests/compatibility/containers/vm.Dockerfile -t nubols-compat-vm:dev .
       - name: Test unchanged Agent bytes on guest kernels
         run: |
-          chmod +x "$RUNNER_TEMP/candidate/nebula-release/artifact/nebula"
+          chmod +x "$RUNNER_TEMP/candidate/nubols-release/artifact/nubols"
           python3 tests/compatibility/vm.py \
-            --artifact "$RUNNER_TEMP/candidate/nebula-release/artifact" \
-            --output "$RUNNER_TEMP/nebula-kernels"
+            --artifact "$RUNNER_TEMP/candidate/nubols-release/artifact" \
+            --output "$RUNNER_TEMP/nubols-kernels"
       - name: Qualify complete release evidence and test rejection paths
         run: |
           python3 tests/compatibility/certify.py \
-            --release "$RUNNER_TEMP/candidate/nebula-release" \
-            --userlands "$RUNNER_TEMP/candidate/nebula-userlands/results.json" \
-            --kernels "$RUNNER_TEMP/nebula-kernels/results.json" \
-            --installer "$RUNNER_TEMP/candidate/nebula-userlands/installer.json" \
-            --output "$RUNNER_TEMP/nebula-kernels/qualification.json"
+            --release "$RUNNER_TEMP/candidate/nubols-release" \
+            --userlands "$RUNNER_TEMP/candidate/nubols-userlands/results.json" \
+            --kernels "$RUNNER_TEMP/nubols-kernels/results.json" \
+            --installer "$RUNNER_TEMP/candidate/nubols-userlands/installer.json" \
+            --output "$RUNNER_TEMP/nubols-kernels/qualification.json"
           python3 tests/compatibility/gate_test.py \
-            --release "$RUNNER_TEMP/candidate/nebula-release" \
-            --userlands "$RUNNER_TEMP/candidate/nebula-userlands/results.json" \
-            --kernels "$RUNNER_TEMP/nebula-kernels/results.json" \
-            --installer "$RUNNER_TEMP/candidate/nebula-userlands/installer.json"
+            --release "$RUNNER_TEMP/candidate/nubols-release" \
+            --userlands "$RUNNER_TEMP/candidate/nubols-userlands/results.json" \
+            --kernels "$RUNNER_TEMP/nubols-kernels/results.json" \
+            --installer "$RUNNER_TEMP/candidate/nubols-userlands/installer.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: linux-kernel-evidence
-          path: ${{ runner.temp }}/nebula-kernels
+          path: ${{ runner.temp }}/nubols-kernels
           retention-days: 3

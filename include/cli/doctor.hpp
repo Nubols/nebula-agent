@@ -3,7 +3,7 @@
 #include "cli/options.hpp"
 #include "json.hpp"
 
-// One diagnostic line of `nebula doctor`. Status is ok, warn, fail or off
+// One diagnostic line of `nubols doctor`. Status is ok, warn, fail or off
 // (not configured, which is not a problem). Details never contain secrets:
 // credentials are reported by where they come from, never by value.
 struct DoctorCheck {

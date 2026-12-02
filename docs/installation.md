@@ -1,9 +1,9 @@
-# Install Nebula
+# Install Nubols
 
 Prebuilt downloads and the website installer are not published yet. Use the
 source-build instructions below until the first release is available.
 
-Nebula is one program, `nebula`, that you run in a terminal inside a project. This page installs it, checks it and keeps it up to date. To use Nebula in a window instead, see [Nebula Desktop](https://nubols.com/docs/desktop).
+Nubols is one program, `nubols`, that you run in a terminal inside a project. This page installs it, checks it and keeps it up to date. To use Nubols in a window instead, see [Nubols Desktop](https://nubols.com/docs/desktop).
 
 ## Choose your system
 
@@ -22,39 +22,39 @@ On Linux, macOS, or in a WSL 2 Ubuntu terminal on Windows:
 curl -fsSL https://nubols.com/install.sh | bash
 ```
 
-This downloads a ready-built Nebula for your system; nothing is compiled. The script installs it for your user only, never with `sudo`: the program goes in `~/.local/lib/nebula` and the `nebula` command in `~/.local/bin`. It checks each download against its published SHA-256 checksum and keeps the previous version so you can go back.
+This downloads a ready-built Nubols for your system; nothing is compiled. The script installs it for your user only, never with `sudo`: the program goes in `~/.local/lib/nubols` and the `nubols` command in `~/.local/bin`. It checks each download against its published SHA-256 checksum and keeps the previous version so you can go back.
 
 ```sh
 curl -fsSL https://nubols.com/install.sh | bash -s -- --version 0.2.0   # a specific version
-curl -fsSL https://nubols.com/install.sh | bash -s -- --uninstall       # remove Nebula
+curl -fsSL https://nubols.com/install.sh | bash -s -- --uninstall       # remove Nubols
 ```
 
 For the default installation, the script adds `~/.local/bin` to your Bash, Zsh or POSIX shell startup files when it is missing from `PATH`. Open a new terminal, or run `export PATH="$HOME/.local/bin:$PATH"` in the current one, then [check the installation](#check-the-installation). Other shells and custom `--prefix` locations receive manual PATH instructions. Uninstall preserves shell configuration. To read the script before running it, download it with `curl -fsSL https://nubols.com/install.sh -o install.sh`, read it, then run `bash install.sh`.
 
 ### Compile it yourself
 
-Add `--from-source` to clone Nebula and compile it on your machine instead, for example on a system without a ready-built version, or to follow the latest development branch:
+Add `--from-source` to clone Nubols and compile it on your machine instead, for example on a system without a ready-built version, or to follow the latest development branch:
 
 ```sh
 curl -fsSL https://nubols.com/install.sh | bash -s -- --from-source                 # the main branch
 curl -fsSL https://nubols.com/install.sh | bash -s -- --from-source --ref v0.2.0    # a release tag
 ```
 
-It needs the [build tools](#build-from-source) below and takes a few minutes. The result is installed the same way, as version `0.2.0-src.<commit>`, and [`nebula update`](#update-and-uninstall) rebuilds it when the branch moves. `--repo URL` builds from another Git repository, such as your fork.
+It needs the [build tools](#build-from-source) below and takes a few minutes. The result is installed the same way, as version `0.2.0-src.<commit>`, and [`nubols update`](#update-and-uninstall) rebuilds it when the branch moves. `--repo URL` builds from another Git repository, such as your fork.
 
 ## Build from source
 
-To build a checkout yourself, without the script: on Ubuntu, Debian or WSL Ubuntu, install the build tools, then build from a checkout of the Nebula Agent repository:
+To build a checkout yourself, without the script: on Ubuntu, Debian or WSL Ubuntu, install the build tools, then build from a checkout of the Nubols Agent repository:
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y build-essential make libcurl4-openssl-dev libssl-dev git ca-certificates
-make -j2 nebula
+make -j2 nubols
 mkdir -p ~/.local/bin
-install -m 755 nebula ~/.local/bin/nebula
+install -m 755 nubols ~/.local/bin/nubols
 ```
 
-The build needs a C++17 compiler, GNU Make, libcurl and OpenSSL 3. GCC is the default; Clang also works (`make -j2 nebula CXX=clang++ CC=clang`). Run `make clean` before switching compilers. Node.js, Bun and Python are not needed to build or run Nebula.
+The build needs a C++17 compiler, GNU Make, libcurl and OpenSSL 3. GCC is the default; Clang also works (`make -j2 nubols CXX=clang++ CC=clang`). Run `make clean` before switching compilers. Node.js, Bun and Python are not needed to build or run Nubols.
 
 ### Build on macOS
 
@@ -62,26 +62,26 @@ Install Apple's command line tools (`xcode-select --install`) and [Homebrew](htt
 
 ```sh
 brew install openssl@3
-make -j4 nebula
+make -j4 nubols
 mkdir -p ~/.local/bin
-install -m 755 nebula ~/.local/bin/nebula
+install -m 755 nubols ~/.local/bin/nubols
 ```
 
 macOS uses the system libcurl and Homebrew's OpenSSL (the ready-built version includes OpenSSL, so it needs no Homebrew). Everything works as on Linux except:
 
-- **Sandbox mode is not available.** macOS has no supported equivalent of the Linux kernel feature (Landlock) that Nebula uses to confine writes, so `--security sandbox` and `/security sandbox` are refused instead of running unconfined. Default mode still asks before running commands. See [permissions](permissions.md).
+- **Sandbox mode is not available.** macOS has no supported equivalent of the Linux kernel feature (Landlock) that Nubols uses to confine writes, so `--security sandbox` and `/security sandbox` are refused instead of running unconfined. Default mode still asks before running commands. See [permissions](permissions.md).
 - **File-watch hooks check for changes once a second** instead of being notified instantly. See [hooks](hooks.md).
 
 ## Check the installation
 
 ```sh
-nebula --version
-nebula doctor
+nubols --version
+nubols doctor
 ```
 
-`--version` prints the version and build revision. `doctor` checks everything Nebula needs, one line per check:
+`--version` prints the version and build revision. `doctor` checks everything Nubols needs, one line per check:
 
-- your workspace and Nebula directories,
+- your workspace and Nubols directories,
 - the default model and its context window,
 - each provider's sign-in and where its key comes from (never the key itself),
 - whether Ollama, OpenRouter and OpenCode Go answer,
@@ -89,29 +89,29 @@ nebula doctor
 
 Each line is `ok`, `warn`, `fail` or `--` (not set up, which is fine). The command exits with 1 when something blocks normal use, such as the selected provider having no key. The report is safe to paste into a bug report; edit out local paths if you prefer. Add `--output json` for a machine-readable version.
 
-## What Nebula needs at run time
+## What Nubols needs at run time
 
 - **Bash** runs shell commands, and **Git** records the history of file edits so they can be reviewed and reverted. Git does not need your name or email.
 - **libcurl, OpenSSL 3** and the system's CA certificates for HTTPS.
-- On Linux, **Landlock** (kernel 5.13 or newer) for sandbox mode. Without it Nebula still runs; sandboxed commands are refused instead.
+- On Linux, **Landlock** (kernel 5.13 or newer) for sandbox mode. Without it Nubols still runs; sandboxed commands are refused instead.
 
 ## Start in a project
 
 ```sh
 cd /path/to/your/project
-nebula
+nubols
 ```
 
-Before your first task, [connect a model](models.md). The [quick start](quickstart.md) walks through a first task. To run Nebula without the terminal UI, see [batch mode](batch.md) and the [Runtime API](api.md).
+Before your first task, [connect a model](models.md). The [quick start](quickstart.md) walks through a first task. To run Nubols without the terminal UI, see [batch mode](batch.md) and the [Runtime API](api.md).
 
 ## Update and uninstall
 
 ```sh
-nebula update            # install the latest version
-nebula update --check    # only say whether there is a newer one
-nebula update --rollback # back to the previous version
+nubols update            # install the latest version
+nubols update --check    # only say whether there is a newer one
+nubols update --rollback # back to the previous version
 ```
 
-`nebula update` keeps the way you installed: a ready-built installation downloads the latest release, and a `--from-source` installation pulls and recompiles its branch or tag. It verifies the download like the first install and switches versions in one step, so a failed update leaves the old version working. Switch with `nebula update --from-source` or `nebula update --prebuilt`. A running Nebula keeps its old version until you restart it. If you built a checkout yourself, pull, rebuild and install again instead.
+`nubols update` keeps the way you installed: a ready-built installation downloads the latest release, and a `--from-source` installation pulls and recompiles its branch or tag. It verifies the download like the first install and switches versions in one step, so a failed update leaves the old version working. Switch with `nubols update --from-source` or `nubols update --prebuilt`. A running Nubols keeps its old version until you restart it. If you built a checkout yourself, pull, rebuild and install again instead.
 
-To uninstall, run the script with `--uninstall`, or delete `~/.local/bin/nebula`. Your settings, saved sign-ins and conversations stay in `~/.nebula`; delete that folder too if you want them gone. Projects keep their own `.nebula` folders.
+To uninstall, run the script with `--uninstall`, or delete `~/.local/bin/nubols`. Your settings, saved sign-ins and conversations stay in `~/.nubols`; delete that folder too if you want them gone. Projects keep their own `.nubols` folders.

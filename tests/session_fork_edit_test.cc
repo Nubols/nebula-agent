@@ -6,10 +6,10 @@
 #include <unistd.h>
 
 int main() {
-    char pattern[] = "/tmp/nebula-fork-edit-XXXXXX";
+    char pattern[] = "/tmp/nubols-fork-edit-XXXXXX";
     assert(mkdtemp(pattern));
     const std::filesystem::path root(pattern);
-    nebula::runtime::configure_paths({root.string(), (root / ".nebula").string()});
+    nebula::runtime::configure_paths({root.string(), (root / ".nubols").string()});
     std::filesystem::create_directories(root / "project");
     json messages = json::array({{{"role", "user"}, {"content", "one"}},
                                  {{"role", "assistant"}, {"content", "reply one"}},
@@ -22,7 +22,7 @@ int main() {
                           {"agent_md", "custom agent"},
                           {"security_mode", "sandbox"},
                           {"opencode_session_id", "original-provider-id"}});
-    const auto chats = root / ".nebula/chats";
+    const auto chats = root / ".nubols/chats";
     std::filesystem::create_directories(chats / "original/assets");
     std::ofstream(chats / "original/assets/file.txt") << "session asset";
     {

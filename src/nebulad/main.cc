@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     set_serve_mode(true);
     set_session_prompt_sink(push_session_event);
 
-    std::cout << "nebulad: " << cfg.hooks.size() << " hook" << (cfg.hooks.size() == 1 ? "" : "s") << " loaded\n";
+    std::cout << "nubolsd: " << cfg.hooks.size() << " hook" << (cfg.hooks.size() == 1 ? "" : "s") << " loaded\n";
 
     httplib::Server svr;
     // Bind once so subsequently created webhook definitions can be served.
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
             install_http_security(svr, http_security);
             nebula::http::install_admission(svr);
         } catch (const std::exception& error) {
-            std::cerr << "nebulad: " << error.what() << "\n";
+            std::cerr << "nubolsd: " << error.what() << "\n";
             return 1;
         }
         svr.Get("/", [](const httplib::Request&, httplib::Response& response) {
@@ -74,12 +74,12 @@ int main(int argc, char** argv) {
     std::thread http_thread;
     if (has_webhooks) {
         http_thread = std::thread([&svr, &cfg, http_security] {
-            std::cout << "nebulad: webhook address " << http_security.bind_address << ":" << cfg.port << "\n";
+            std::cout << "nubolsd: webhook address " << http_security.bind_address << ":" << cfg.port << "\n";
             svr.listen(http_security.bind_address, cfg.port);
         });
     }
 
-    std::cout << "nebulad: running - Ctrl+C to stop\n";
+    std::cout << "nubolsd: running - Ctrl+C to stop\n";
     while (!g_stop)
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
 

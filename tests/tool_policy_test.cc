@@ -36,7 +36,7 @@ public:
     TempHome() {
         const char* original_home = std::getenv("HOME");
         require(original_home != nullptr && *original_home != '\0', "original HOME is available");
-        std::string pattern = std::string(original_home) + "/.nebula-tool-policy-test-XXXXXX";
+        std::string pattern = std::string(original_home) + "/.nubols-tool-policy-test-XXXXXX";
         char* created = mkdtemp(pattern.data());
         require(created != nullptr, "create temporary HOME");
         path_ = created;
@@ -171,7 +171,7 @@ int main() {
         execute_tool_call(call_for("policy_probe"), declined_messages, declining, "policy", "", &stop, context_scope);
     require(declined_result.return_to_caller, "declined call stops the current turn");
     require(executions.load() == 0, "declined tool function is not invoked");
-    require(last_tool_result(declined_messages).value("error", "") == "What should Nebula do instead?",
+    require(last_tool_result(declined_messages).value("error", "") == "What should Nubols do instead?",
             "declined call records a distinct result");
 
     sessions.set_agent("policy", agent);
@@ -524,7 +524,7 @@ int main() {
     require(!ToolRegistry::instance().find("echo"), "obsolete echo tool is absent");
     require(!ToolRegistry::instance().find("write_file"), "blind write_file tool is replaced by edit_file");
 
-    require(setenv("NEBULA_SYSTEM_CONTEXT",
+    require(setenv("NUBOLS_SYSTEM_CONTEXT",
                    "Memory reservation: 512 MiB\nMemory hard limit: 2 GiB\n"
                    "micromamba install -y -n base PACKAGE\n"
                    "host expose NAME PORT",
@@ -550,7 +550,7 @@ int main() {
                 prompt.find("micromamba install -y -n base PACKAGE") != std::string::npos &&
                 prompt.find("host expose NAME PORT") != std::string::npos,
             "opaque host context is appended to every hard prompt");
-    unsetenv("NEBULA_SYSTEM_CONTEXT");
+    unsetenv("NUBOLS_SYSTEM_CONTEXT");
 
     auto edit_definition = std::find_if(definitions.begin(), definitions.end(), [](const json& definition) {
         return definition.value("name", "") == "edit_file";

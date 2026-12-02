@@ -22,7 +22,7 @@ def package(artifact, output, version):
     output.mkdir(parents=True, exist_ok=True)
     epoch = int(git('show', '-s', '--format=%ct', 'HEAD'))
     extra = {'manifest.json': artifact / 'manifest.json', 'build-packages.txt': artifact / 'build-packages.txt'}
-    return package_release.package(artifact / 'nebula', extra, output, version, 'nebula-linux-x86_64.tar.gz', epoch)
+    return package_release.package(artifact / 'nubols', extra, output, version, 'nubols-linux-x86_64.tar.gz', epoch)
 
 
 def main():
@@ -49,7 +49,7 @@ def main():
         with (output / 'build.log').open('w') as log:
             subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
     manifest = json.loads((artifact / 'manifest.json').read_text())
-    assert hashlib.sha256((artifact / 'nebula').read_bytes()).hexdigest() == manifest['sha256']
+    assert hashlib.sha256((artifact / 'nubols').read_bytes()).hexdigest() == manifest['sha256']
     if not args.allow_dirty:
         assert manifest['version']['build'] == {'revision': revision, 'dirty': False}, 'Artifact does not match clean source'
     version = manifest['version']['version']

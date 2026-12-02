@@ -9,7 +9,7 @@ struct SkillDef {
     std::string source;      // resolved file path after hierarchy overrides
 };
 
-// Refreshes discovery of .nebula/skills/*.md and skills/<name>/SKILL.md.
+// Refreshes discovery of .nubols/skills/*.md and skills/<name>/SKILL.md.
 // Skill files must use YAML frontmatter with mandatory "name" and "description".
 void load_skills();
 

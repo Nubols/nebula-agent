@@ -33,7 +33,7 @@ time limit rather than raising it just to wait. A notice is shown like any hook:
 `[hook]` header with its headline, what it told the agent in gray, then the
 agent's reply.
 
-Batch jobs (`nebula -p`) wait for the terminals they started before exiting.
+Batch jobs (`nubols -p`) wait for the terminals they started before exiting.
 
 ## Interactive programs
 
@@ -56,7 +56,7 @@ if unset, `bash`) is allowed for the session, or the session is in full mode.
 Typing into a plain shell asks too. Input to a program you approved at start
 does not ask again.
 
-At most 6 terminals run per chat. They stop when the chat is deleted or Nebula
+At most 6 terminals run per chat. They stop when the chat is deleted or Nubols
 exits; they are not saved. A finished terminal stays in `/terminal` for five
 minutes after it exits; its full output stays in its log.
 
@@ -87,8 +87,8 @@ key returns.
 ## Output and logs
 
 Long output keeps its first 4 KiB and last 12 KiB, and the full cleaned text
-is kept in `<nebula-dir>/logs/commands/` (owner-only). Logs are deleted with
-the chat that refers to them, and swept after 30 days. `NEBULA_COMMAND_LOGS=0`
+is kept in `<nubols-dir>/logs/commands/` (owner-only). Logs are deleted with
+the chat that refers to them, and swept after 30 days. `NUBOLS_COMMAND_LOGS=0`
 turns them off.
 
 The mouse wheel browses bounded recent output without sending shell-history keys.

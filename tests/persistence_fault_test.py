@@ -20,8 +20,8 @@ SHIM = r"""
 #include <string.h>
 #include <unistd.h>
 static int selected(const char *path, const char *operation) {
-    const char *scope = getenv("NEBULA_TEST_FAULT_SCOPE");
-    const char *marker = getenv("NEBULA_TEST_FAULT_MARKER");
+    const char *scope = getenv("NUBOLS_TEST_FAULT_SCOPE");
+    const char *marker = getenv("NUBOLS_TEST_FAULT_MARKER");
     if (!scope || !marker || !path || strncmp(path, scope, strlen(scope))) return 0;
     char mode[32] = {0};
     int fd = open(marker, O_RDONLY);
@@ -52,7 +52,7 @@ int rename(const char *from, const char *to) {
 """
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix="nebula-storage-fault-") as directory:
+with tempfile.TemporaryDirectory(prefix="nubols-storage-fault-") as directory:
     root = Path(directory)
     state = root / "state"; state.mkdir()
     source = root / "fault.c"; source.write_text(SHIM)
@@ -62,8 +62,8 @@ with tempfile.TemporaryDirectory(prefix="nebula-storage-fault-") as directory:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]
     (state / "config.json").write_text(json.dumps({"port":port,"http_token":"fault-test"}))
-    env = {key:value for key,value in os.environ.items() if not key.startswith("NEBULA_")}
-    env.update(HOME=directory, LD_PRELOAD=str(shim), NEBULA_TEST_FAULT_SCOPE=str(state), NEBULA_TEST_FAULT_MARKER=str(marker))
+    env = {key:value for key,value in os.environ.items() if not key.startswith("NUBOLS_")}
+    env.update(HOME=directory, LD_PRELOAD=str(shim), NUBOLS_TEST_FAULT_SCOPE=str(state), NUBOLS_TEST_FAULT_MARKER=str(marker))
     def request(path, body=None):
         connection = http.client.HTTPConnection("127.0.0.1",port,timeout=5)
         try:
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix="nebula-storage-fault-") as directory:
         finally:
             connection.close()
     with (root / "runtime.log").open("w") as log:
-        process = subprocess.Popen([binary,"--serve","--workspace",directory,"--nebula-dir",str(state)],env=env,stdout=log,stderr=log)
+        process = subprocess.Popen([binary,"--serve","--workspace",directory,"--nubols-dir",str(state)],env=env,stdout=log,stderr=log)
         try:
             for _ in range(100):
                 try:

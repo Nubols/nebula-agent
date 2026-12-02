@@ -35,7 +35,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-queue-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-queue-') as directory:
     root = Path(directory); state = root / 'state'; state.mkdir()
     provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
     threading.Thread(target=provider.serve_forever, daemon=True).start()
@@ -45,9 +45,9 @@ with tempfile.TemporaryDirectory(prefix='nebula-queue-') as directory:
         'url': f'http://127.0.0.1:{provider.server_port}/agent'}))
     (state / 'hooks.json').write_text(json.dumps({'hooks': [
         {'name': 'ping', 'event': 'webhook', 'path': '/webhook/ping', 'default': True, 'prompt': 'ping arrived'}]}))
-    env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
-    env.update(HOME=directory, NEBULA_MODELS_FETCH='0', NEBULA_HTTP_TOKEN='queue-test', NEBULA_HTTP_PORT=str(port))
-    process = subprocess.Popen([binary, '--serve', '--workspace', directory, '--nebula-dir', str(state)],
+    env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
+    env.update(HOME=directory, NUBOLS_MODELS_FETCH='0', NUBOLS_HTTP_TOKEN='queue-test', NUBOLS_HTTP_PORT=str(port))
+    process = subprocess.Popen([binary, '--serve', '--workspace', directory, '--nubols-dir', str(state)],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, cwd=directory)
 
     def request(path, data=None, method=None, timeout=10):

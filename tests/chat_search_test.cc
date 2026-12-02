@@ -12,12 +12,12 @@ void check(bool value, const char* message) {
 }
 int main() {
     namespace fs = std::filesystem;
-    char pattern[] = "/tmp/nebula-search-test-XXXXXX";
+    char pattern[] = "/tmp/nubols-search-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     check(dir != nullptr, "temporary home");
     setenv("HOME", dir, 1);
     fs::current_path(dir);
-    fs::create_directories(fs::path(dir) / ".nebula");
+    fs::create_directories(fs::path(dir) / ".nubols");
     fs::create_directories(fs::path(dir) / "redis-lab");
     save_chat("one", json::array({{{"role", "assistant"}, {"content", "Redis is ready on localhost:6379."}}}));
     save_chat("two", json::array({{{"role", "user"}, {"content", "Hello"}}, {{"role", "tool_result"}, {"content", "SECRET_TOKEN"}}}));

@@ -3,11 +3,11 @@
 #
 # By default the installer downloads a prebuilt, checksummed release archive.
 # --from-source clones the Agent and compiles it instead. Both end in the same
-# managed layout, so `nebula update`, --rollback and --uninstall work either way.
-# `nebula update` runs this script (embedded in the binary) with the prefix of
+# managed layout, so `nubols update`, --rollback and --uninstall work either way.
+# `nubols update` runs this script (embedded in the binary) with the prefix of
 # the running installation.
 set -eu
-fail() { printf 'nebula installer: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'nubols installer: %s\n' "$*" >&2; exit 1; }
 prefix=${HOME:?HOME must be set}/.local
 default_base=https://nubols.com/releases/agent
 default_repo=https://github.com/nubols/nebula-agent.git
@@ -79,13 +79,13 @@ fi
 if mv --version >/dev/null 2>&1; then replace_link() { mv -Tf "$1" "$2"; }; else replace_link() { mv -fh "$1" "$2"; }; fi
 mkdir -p "$prefix"
 prefix=$(cd "$prefix" && pwd -P)
-for path in "$prefix/bin" "$prefix/lib" "$prefix/lib/nebula" "$prefix/lib/.nebula-install.lock"; do
+for path in "$prefix/bin" "$prefix/lib" "$prefix/lib/nubols" "$prefix/lib/.nubols-install.lock"; do
     test ! -L "$path" || fail "Refusing symlink destination: $path"
 done
 mkdir -p "$prefix/bin" "$prefix/lib"
-store=$prefix/lib/nebula
-launcher=$prefix/bin/nebula
-link=../lib/nebula/current/nebula
+store=$prefix/lib/nubols
+launcher=$prefix/bin/nubols
+link=../lib/nubols/current/nubols
 stage=
 child=
 lock_directory=
@@ -98,29 +98,29 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 if command -v flock >/dev/null 2>&1; then
-    exec 9>>"$prefix/lib/.nebula-install.lock"
+    exec 9>>"$prefix/lib/.nubols-install.lock"
     flock -x 9
 else
     # macOS has no flock(1); an atomic mkdir serves as the lock.
-    mkdir "$prefix/lib/.nebula-install.lock.d" 2>/dev/null ||
-        fail "Another installation is running; if not, remove $prefix/lib/.nebula-install.lock.d"
-    lock_directory=$prefix/lib/.nebula-install.lock.d
+    mkdir "$prefix/lib/.nubols-install.lock.d" 2>/dev/null ||
+        fail "Another installation is running; if not, remove $prefix/lib/.nubols-install.lock.d"
+    lock_directory=$prefix/lib/.nubols-install.lock.d
 fi
 if test -e "$launcher" || test -L "$launcher"; then
     test -L "$launcher" && test "$(readlink "$launcher")" = "$link" || fail "Unmanaged executable exists: $launcher; back it up first"
 fi
 if test -e "$store"; then
     test -f "$store/INSTALLATION" && test ! -L "$store/INSTALLATION" && \
-        test "$(cat "$store/INSTALLATION")" = nebula-managed-v1 || fail "Unmanaged installation directory: $store"
+        test "$(cat "$store/INSTALLATION")" = nubols-managed-v1 || fail "Unmanaged installation directory: $store"
 else
     test "$action" = install || fail 'No managed installation exists'
     mkdir "$store"
-    printf 'nebula-managed-v1\n' > "$store/INSTALLATION"
+    printf 'nubols-managed-v1\n' > "$store/INSTALLATION"
 fi
 if test "$action" = uninstall; then
     rm -f -- "$launcher"
     rm -rf -- "$store"
-    printf '%s\n' 'Nebula removed. Configuration, credentials and conversations were preserved.'
+    printf '%s\n' 'Nubols removed. Configuration, credentials and conversations were preserved.'
     exit 0
 fi
 valid_version() {
@@ -142,7 +142,7 @@ activate() {
 if test "$action" = rollback; then
     previous=$(current_target previous) || fail 'No previous version is available'
     old=$(current_target current) || fail 'No current version is available'
-    "$store/$previous/nebula" --version >/dev/null || fail 'Previous version cannot run'
+    "$store/$previous/nubols" --version >/dev/null || fail 'Previous version cannot run'
     activate "$previous"
     ln -s "$old" "$store/.previous.$$"
     replace_link "$store/.previous.$$" "$store/previous"
@@ -184,7 +184,7 @@ configure_path() {
     path_line='case ":$PATH:" in *:"$HOME/.local/bin":*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
     append_path() {
         if test -f "$1" && grep -Fqx "$path_line" "$1"; then return; fi
-        if ! printf '\n# Nebula user commands\n%s\n' "$path_line" >> "$1"; then
+        if ! printf '\n# Nubols user commands\n%s\n' "$path_line" >> "$1"; then
             printf 'Could not update %s; add ~/.local/bin to PATH manually.\n' "$1" >&2
         fi
     }
@@ -219,9 +219,9 @@ finish() {
     if test ! -L "$launcher"; then ln -s "$link" "$launcher"; fi
     printf '%s\n' "$method" > "$store/install-method"
     if test -n "$installed" && test "$installed" != "$1"; then
-        printf 'Updated Nebula %s -> %s at %s\n' "$installed" "$1" "$launcher"
+        printf 'Updated Nubols %s -> %s at %s\n' "$installed" "$1" "$launcher"
     else
-        printf 'Installed Nebula %s at %s\n' "$1" "$launcher"
+        printf 'Installed Nubols %s at %s\n' "$1" "$launcher"
     fi
     configure_path
 }
@@ -234,7 +234,7 @@ store_payload() {
         test -f "$store/versions/$1/$3" && \
             cmp "$2/$3" "$store/versions/$1/$3" >/dev/null || fail 'Version already exists with a different archive'
         if test "$3" = .archive-sha256; then
-            cmp "$2/nebula" "$store/versions/$1/nebula" >/dev/null || fail 'Version already exists with different bytes'
+            cmp "$2/nubols" "$store/versions/$1/nubols" >/dev/null || fail 'Version already exists with different bytes'
         fi
     else
         mv "$2" "$store/versions/$1"
@@ -258,20 +258,20 @@ if test "$method" = source; then
     if test -n "$old" && test -f "$store/$old/.source-revision"; then current_revision=$(cat "$store/$old/.source-revision"); fi
     if test "$action" = check; then
         if test "$current_revision" = "$revision"; then
-            printf 'Nebula %s is up to date (%s at %s).\n' "$installed" "$ref" "$short"
+            printf 'Nubols %s is up to date (%s at %s).\n' "$installed" "$ref" "$short"
         else
-            printf 'Update available: %s -> %s at %s. Run: nebula update\n' "${installed:-none}" "$ref" "$short"
+            printf 'Update available: %s -> %s at %s. Run: nubols update\n' "${installed:-none}" "$ref" "$short"
         fi
         exit 0
     fi
     if test "$current_revision" = "$revision"; then
-        printf 'Nebula %s is already up to date (%s at %s).\n' "$installed" "$ref" "$short"
+        printf 'Nubols %s is already up to date (%s at %s).\n' "$installed" "$ref" "$short"
         exit 0
     fi
     command -v make >/dev/null 2>&1 || fail 'Building from source needs make'
     command -v c++ >/dev/null 2>&1 || command -v g++ >/dev/null 2>&1 || command -v clang++ >/dev/null 2>&1 || \
         fail 'Building from source needs a C++17 compiler (Debian/Ubuntu: sudo apt-get install build-essential libcurl4-openssl-dev libssl-dev; macOS: xcode-select --install and brew install openssl@3)'
-    printf 'Downloading Nebula source (%s at %s)...\n' "$ref" "$short"
+    printf 'Downloading Nubols source (%s at %s)...\n' "$ref" "$short"
     run git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$ref" -- "$repo" "$stage/source" ||
         fail "Cannot clone $repo"
     revision=$(git -C "$stage/source" rev-parse HEAD)
@@ -279,14 +279,14 @@ if test "$method" = source; then
     jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
     case "$jobs" in ''|*[!0-9]*) jobs=2 ;; esac
     printf 'Compiling with %s jobs; this takes a few minutes...\n' "$jobs"
-    if ! run make -C "$stage/source" -j"$jobs" nebula > "$stage/build.log" 2>&1; then
+    if ! run make -C "$stage/source" -j"$jobs" nubols > "$stage/build.log" 2>&1; then
         tail -n 25 "$stage/build.log" >&2
         fail 'Build failed. Missing libcurl or OpenSSL development files? See docs/installation.md, or install the prebuilt release without --from-source.'
     fi
     mkdir "$stage/payload"
-    cp "$stage/source/nebula" "$stage/source/LICENSE" "$stage/source/THIRD_PARTY_NOTICES.md" "$stage/payload/"
+    cp "$stage/source/nubols" "$stage/source/LICENSE" "$stage/source/THIRD_PARTY_NOTICES.md" "$stage/payload/"
     if test -d "$stage/source/licenses"; then cp -R "$stage/source/licenses" "$stage/payload/licenses"; fi
-    "$stage/payload/nebula" --version > "$stage/version.json" || fail 'The compiled binary cannot run'
+    "$stage/payload/nubols" --version > "$stage/version.json" || fail 'The compiled binary cannot run'
     reported=$(sed -n 's/^  "version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$stage/version.json")
     version=$reported-src.$short
     valid_version "$version" || fail 'The compiled binary reports an invalid version'
@@ -312,7 +312,7 @@ case "$platform-$arch" in
     linux-x86_64|darwin-arm64|darwin-x86_64) ;;
     *) fail "No prebuilt release for $platform $arch; install with --from-source" ;;
 esac
-archive=nebula-$platform-$arch.tar.gz
+archive=nubols-$platform-$arch.tar.gz
 if test -z "$version"; then
     download "${base%/}/latest.txt" "$stage/latest" || fail "Cannot reach the release hosting at $base"
     version=$(cat "$stage/latest")
@@ -320,9 +320,9 @@ fi
 valid_version "$version" || fail 'Invalid release version'
 if test "$action" = check; then
     if test "$installed" = "$version"; then
-        printf 'Nebula %s is up to date.\n' "$installed"
+        printf 'Nubols %s is up to date.\n' "$installed"
     else
-        printf 'Update available: %s -> %s. Run: nebula update\n' "$installed" "$version"
+        printf 'Update available: %s -> %s. Run: nubols update\n' "$installed" "$version"
     fi
     exit 0
 fi
@@ -335,7 +335,7 @@ if test "$old" = "versions/$version" && test -f "$store/$old/.archive-sha256" &&
         test "$(cat "$store/$old/.archive-sha256")" = "$expected"; then
     printf '%s\n' "$method" > "$store/install-method"
     printf '%s\n' "$base" > "$store/release-base"
-    printf 'Nebula %s is already up to date.\n' "$version"
+    printf 'Nubols %s is already up to date.\n' "$version"
     exit 0
 fi
 download "$url/$archive" "$stage/$archive" || fail "Cannot download $archive"
@@ -346,8 +346,8 @@ tar -tvzf "$stage/$archive" > "$stage/types"
 if grep -Ev '^[-d]' "$stage/types" >/dev/null; then fail 'Archive contains links or special files'; fi
 mkdir "$stage/payload"
 tar -xzf "$stage/$archive" --no-same-owner -C "$stage/payload"
-test -f "$stage/payload/nebula" && test ! -L "$stage/payload/nebula" || fail 'Archive has no regular Agent binary'
-if ! "$stage/payload/nebula" --version > "$stage/version.json" 2> "$stage/startup-error"; then
+test -f "$stage/payload/nubols" && test ! -L "$stage/payload/nubols" || fail 'Archive has no regular Agent binary'
+if ! "$stage/payload/nubols" --version > "$stage/version.json" 2> "$stage/startup-error"; then
     cat "$stage/startup-error" >&2
     fail 'Binary cannot run; check the supported platform and libcurl/OpenSSL/C++ runtime packages'
 fi

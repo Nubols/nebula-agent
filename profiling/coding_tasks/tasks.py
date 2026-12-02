@@ -112,7 +112,7 @@ def grade(name, workspace, log):
                 "error": f"unexpected changes: {', '.join(sorted(set(unexpected)))}"}
     result = {"passed": False, "changed": changed, "edit_locks": locks}
     try:
-        with tempfile.TemporaryDirectory(prefix="nebula-grade-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="nubols-grade-") as temporary:
             work = Path(temporary) / "work"
             shutil.copytree(workspace, work)
             run_checks(name, work, log)

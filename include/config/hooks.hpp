@@ -37,7 +37,7 @@ struct HooksConfig {
     std::vector<Hook> hooks;
 };
 
-// Loads and merges .nebula/hooks.json from the full hierarchy.
+// Loads and merges .nubols/hooks.json from the full hierarchy.
 HooksConfig load_hooks(const std::string& cwd = "");
 // Validates one definition. Secrets remain literal until adapter loading.
 Hook parse_hook_definition(const json& definition);

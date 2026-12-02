@@ -39,7 +39,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
 threading.Thread(target=provider.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(prefix='nebula-http-approval-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-http-approval-') as directory:
     root = Path(directory)
     state = root / 'state'
     (state / 'agents').mkdir(parents=True)
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-http-approval-') as directory:
               'api_key': 'test-only', 'auto_summarize': False}
     (state / 'config.json').write_text(json.dumps(config))
     (state / 'agents/ask.md').write_text('---\ntools:\n  bash: ask\n  edit_file: ask\n---\nUse the requested tools.\n')
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
     base = f'http://127.0.0.1:{port}'
     headers = {'Authorization': 'Bearer approval-test', 'Content-Type': 'application/json'}
     def turn(prompt, choice):
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-http-approval-') as directory:
         return events
     with (root / 'runtime.log').open('w') as log:
         process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve',
-            '--workspace', directory, '--nebula-dir', str(state)], env=env, stdout=log, stderr=log)
+            '--workspace', directory, '--nubols-dir', str(state)], env=env, stdout=log, stderr=log)
         try:
             for _ in range(100):
                 try:
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-http-approval-') as directory:
             assert sum(e['type'] == 'user_input' for e in refused) == 1, refused
             assert not (root / 'denied.txt').exists()
             result = next(e['result'] for e in refused if e['type'] == 'tool_result')
-            assert result['declined'] and result['error'] == 'What should Nebula do instead?', result
+            assert result['declined'] and result['error'] == 'What should Nubols do instead?', result
             assert json.loads((state / 'config.json').read_text()) == config, 'approval must not persist policy'
             print('PASS: HTTP auto-accept crosses tools, expires at turn end, and No asks for direction')
         finally:

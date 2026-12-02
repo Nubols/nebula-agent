@@ -3,13 +3,13 @@
 #include <string>
 
 // Firecrawl API key storage for the web tools. /auth firecrawl and the
-// /auth/firecrawl HTTP endpoints persist the key beneath NEBULA_DIR/oauth
+// /auth/firecrawl HTTP endpoints persist the key beneath NUBOLS_DIR/oauth
 // (0600), the same boundary as the OpenCode Go key.
 
 // Returns the stored key, or "" when none is stored.
 std::string firecrawl_stored_api_key();
 
-// The key the web tools send: the stored key, else NEBULA_FIRECRAWL_API_KEY.
+// The key the web tools send: the stored key, else NUBOLS_FIRECRAWL_API_KEY.
 // Returns "" when neither is set, which selects Firecrawl's keyless tier.
 std::string firecrawl_api_key();
 

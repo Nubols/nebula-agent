@@ -1,4 +1,4 @@
-// Optional local TLS/HTTP compatibility probe. Not linked into Nebula.
+// Optional local TLS/HTTP compatibility probe. Not linked into Nubols.
 #include <curl/curl.h>
 #include <iostream>
 #include <string>

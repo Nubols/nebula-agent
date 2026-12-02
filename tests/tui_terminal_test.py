@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real PTY: the agent opens a REPL terminal, the user takes it over with
-/terminal, types into it, and Ctrl-Q returns to Nebula. Hooks and notices
+/terminal, types into it, and Ctrl-Q returns to Nubols. Hooks and notices
 for the open chat run as its turns: [hook] header, streaming, approvals."""
 import fcntl, http.server, json, os, pty, select, struct, subprocess, sys, tempfile, termios, threading, time
 from pathlib import Path
@@ -50,7 +50,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n'); self.wfile.flush()
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-terminal-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-terminal-') as directory:
     root = Path(directory); state = root / 'state'; state.mkdir()
     provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
     threading.Thread(target=provider.serve_forever, daemon=True).start()
@@ -62,11 +62,11 @@ with tempfile.TemporaryDirectory(prefix='nebula-terminal-') as directory:
     trigger = root / 'trigger.txt'; trigger.write_text('0')
     (state / 'hooks.json').write_text(json.dumps({'hooks': [{'name': 'watch-trigger', 'event': 'file', 'path': str(trigger),
         'default': True, 'prompt': 'The file {{path}} changed. Look at it.'}]}))
-    env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
-    env.update(HOME=directory, TERM='xterm-256color', NEBULA_MODELS_FETCH='0')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
+    env.update(HOME=directory, TERM='xterm-256color', NUBOLS_MODELS_FETCH='0')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
-    process = subprocess.Popen([binary, '--agent', 'test', '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--agent', 'test', '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True, cwd=directory)
     os.close(slave)
     raw = bytearray()
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-terminal-') as directory:
         send('6*7\r')
         wait(lambda: b'= 42' in raw[begin:], 'typing reaches the program')
         send(b'\x1b'); time.sleep(.04); send(b'\x1b')
-        wait(lambda: idle() and raw.rfind(b'= 42') < len(raw), 'double Escape returns to Nebula')
+        wait(lambda: idle() and raw.rfind(b'= 42') < len(raw), 'double Escape returns to Nubols')
         takeover = bytes(raw[begin:])
         assert takeover.find(b'\x1b[?1049h') < takeover.find(b'= 42') < takeover.rfind(b'\x1b[?1049l'), \
             'the takeover has its own screen, and returning restores the conversation'

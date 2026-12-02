@@ -16,7 +16,7 @@ make profile-test              # sampler, mock provider, and report checks
 
 ## Optional smaller native builds
 
-These targets leave the normal `-O2` build, `./nebula`, and `obj/` unchanged:
+These targets leave the normal `-O2` build, `./nubols`, and `obj/` unchanged:
 
 ```bash
 make -j2 build-size       # -Os and unused-section removal; system curl
@@ -26,12 +26,12 @@ make profile-size-benchmark # interleaved single-TUI measurements, 3 repetitions
 make profile-curl-checks    # localhost HTTPS transport compatibility checks
 ```
 
-Run the resulting TUI directly, for example `profiling/build/slim/nebula`.
+Run the resulting TUI directly, for example `profiling/build/slim/nubols`.
 Add `--serve` for the Runtime API. Ordinary profiling accepts these binaries:
 
 ```bash
-make profile-smoke PROFILE_BINARY=profiling/build/slim/nebula
-make profile PROFILE_BINARY=profiling/build/slim/nebula PROFILE_ARGS='--suite custom --mode hook --concurrency 100 --rounds 3 --hold-seconds 3 --reply-bytes 1048576 --chunk-bytes 4096'
+make profile-smoke PROFILE_BINARY=profiling/build/slim/nubols
+make profile PROFILE_BINARY=profiling/build/slim/nubols PROFILE_ARGS='--suite custom --mode hook --concurrency 100 --rounds 3 --hold-seconds 3 --reply-bytes 1048576 --chunk-bytes 4096'
 ```
 
 The size/LTO builds require the existing GCC toolchain with LTO support. The
@@ -54,7 +54,7 @@ features are missing. Non-HTTP protocols are deliberately unavailable in this
 optional build. See the [curl build guide](https://curl.se/docs/install.html).
 
 The private curl library is shared, located through `$ORIGIN/curl/lib`. Keep the
-`slim/nebula` binary with its `slim/curl/lib/` directory when moving it. Existing
+`slim/nubols` binary with its `slim/curl/lib/` directory when moving it. Existing
 system TLS/encoding/authentication libraries are still required. This is not a
 fully static or dependency-free distribution. A custom curl build also needs
 its own security updates: review curl releases and update both VERSION and
@@ -76,7 +76,7 @@ The separate curl probe verifies rejection of untrusted certificates and wrong
 hostnames, trusted local HTTPS chunked SSE, redirects, gzip decoding and Basic
 authentication. It checks HTTP/2 build support, but the Python server speaks
 HTTP/1.1; it does not test HTTP/2 negotiation or live Kerberos/proxy servers.
-These probes test libcurl directly, not Nebula's full provider protocol over TLS.
+These probes test libcurl directly, not Nubols' full provider protocol over TLS.
 The slim comparison also updates curl from the installed distro version; its
 measured difference cannot be attributed solely to disabling protocols.
 
@@ -121,10 +121,10 @@ native RSS can stay above startup because the allocator retains freed pages.
 Compare two native runs on the same machine with identical workloads/settings:
 
 ```bash
-make profile-smoke PROFILE_ARGS='--output /tmp/nebula-before'
+make profile-smoke PROFILE_ARGS='--output /tmp/nubols-before'
 # Build your change, then run the identical command with a fresh output directory.
-make profile-smoke PROFILE_ARGS='--output /tmp/nebula-after'
-make profile-compare PROFILE_BASELINE=/tmp/nebula-before PROFILE_RESULT=/tmp/nebula-after
+make profile-smoke PROFILE_ARGS='--output /tmp/nubols-after'
+make profile-compare PROFILE_BASELINE=/tmp/nubols-before PROFILE_RESULT=/tmp/nubols-after
 ```
 
 Comparison refuses failed/partial/instrumented runs, changed workloads or machine
@@ -147,7 +147,7 @@ check of usage accounting, run `make profile-tui-history` with the same binary.
 Its token counts come from the fixture provider. Real-model task success, token
 consumption, and billing need a separate model-backed run.
 
-Each scenario starts a fresh real `nebula --serve`, its own localhost Python
+Each scenario starts a fresh real `nubols --serve`, its own localhost Python
 SSE provider, temporary HOME/config/workspace, ephemeral ports, and a local
 authentication token. It drives the real agent loop, persistence, tools, hooks,
 and streaming transport. It never reads your chats or changes your services.
@@ -191,7 +191,7 @@ There is also an opt-in transport capacity experiment:
 make -j2 profile-scaled
 ```
 
-It builds a separate `profiling/build/scaled/nebula` with 128 HTTP workers. This
+It builds a separate `profiling/build/scaled/nubols` with 128 HTTP workers. This
 is **a different transport configuration**, not a performance claim about the
 default binary. Its baseline includes that pool's overhead. It does not change
 production flags, objects, binaries or worker-pool settings.
@@ -204,9 +204,9 @@ make profile PROFILE_ARGS='--suite custom --concurrency 100 --mode hook --hold-s
 make profile PROFILE_ARGS='--suite custom --concurrency 25 --tools --rounds 10'
 make profile PROFILE_ARGS='--suite custom --concurrency 100 --mode hook --churn --rounds 20'
 make profile PROFILE_ARGS='--suite custom --concurrency 10 --context-bytes 262144 --reply-bytes 1048576'
-make profile PROFILE_ARGS='--suite custom --concurrency 10 --rounds 20 --output /tmp/my-nebula-profile'
+make profile PROFILE_ARGS='--suite custom --concurrency 10 --rounds 20 --output /tmp/my-nubols-profile'
 make profile-smoke PROFILE_ARGS='--sample-seconds 0.1 --settle-seconds 3.5'
-make profile PROFILE_BINARY=/absolute/path/to/nebula
+make profile PROFILE_BINARY=/absolute/path/to/nubols
 ```
 
 `PROFILE_ARGS` is passed to the Python runner; inspect all options with
@@ -525,12 +525,12 @@ such as qwen3:8b and get its full digest from the local list endpoint.
 
 ~~~sh
 curl http://127.0.0.1:11434/api/tags
-python3 -B profiling/coding_tasks/run.py --binary ./nebula --model qwen3:8b --model-digest FULL_DIGEST --prompt-suffix /no_think --output profiling/results/coding-local-001
+python3 -B profiling/coding_tasks/run.py --binary ./nubols --model qwen3:8b --model-digest FULL_DIGEST --prompt-suffix /no_think --output profiling/results/coding-local-001
 ~~~
 
 Each task gets a fresh workspace, one prompt and an independent grader. The
 grader checks behavior and catches changes outside the allowed paths. Empty
-lock files created by Nebula when editing those paths are recorded separately. Raw
+lock files created by Nubols when editing those paths are recorded separately. Raw
 batch events, grader logs, final files, binary hashes and model identity are
 saved under a new output directory. The command exits nonzero on a failed
 task. Pass `--task` to run one case.

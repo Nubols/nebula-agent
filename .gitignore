@@ -1,6 +1,6 @@
 # Local state and credentials
 AGENTS.md
-/.nebula/
+/.nubols/
 /.codex/
 /.env
 /.env.*
@@ -8,8 +8,8 @@ AGENTS.md
 
 # Generated builds, binaries and contributor metadata
 /obj/
-/nebula
-/nebulad
+/nubols
+/nubolsd
 /compile_commands.json
 /profiling/build/
 /profiling/results/

@@ -213,7 +213,7 @@ json inspect_configuration(const std::string& chat) {
         diagnostics.push_back({{"path", diagnostic.path}, {"line", diagnostic.line}, {"message", diagnostic.message}});
     auto locations = json::object();
     for (const auto& [scope, root] : std::vector<std::pair<std::string, std::string>>{
-             {"global", nebula_dir()}, {"project", capability_cwd(session.cwd) + "/.nebula"}}) {
+             {"global", nebula_dir()}, {"project", capability_cwd(session.cwd) + "/.nubols"}}) {
         locations[scope] = {{"root", root},
                             {"config", root + "/config.json"},
                             {"agents", root + "/agents"},
@@ -237,9 +237,9 @@ json inspect_configuration(const std::string& chat) {
                         : session.agent && session.agent->model ? agent_source(session)
                                                                 : file_source("model");
     if (session.model.empty() && (!session.agent || !session.agent->model))
-        if (const auto env = std::getenv("NEBULA_MODEL"); env && *env)
-            model_source = {{"kind", "environment"}, {"path", "NEBULA_MODEL"}};
-    return {{"nebula", version_json()},
+        if (const auto env = std::getenv("NUBOLS_MODEL"); env && *env)
+            model_source = {{"kind", "environment"}, {"path", "NUBOLS_MODEL"}};
+    return {{"nubols", version_json()},
             {"documentation", documentation_index()},
             {"state_directory", nebula_dir()},
             {"configuration_locations", locations},

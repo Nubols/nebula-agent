@@ -211,7 +211,7 @@ std::shared_ptr<const CapabilitySnapshot> capabilities(const std::string& cwd) {
         files.push_back({kind, name, path.string(), scope, modified, size, fingerprint, std::move(content)});
     };
     for (const auto& dir : capability_directories(resolved)) {
-        const auto scope = fs::path(dir) == fs::path(resolved) / ".nebula" ? "workspace" : "inherited";
+        const auto scope = fs::path(dir) == fs::path(resolved) / ".nubols" ? "workspace" : "inherited";
         for (const auto& folder_name : {"skills", "agents", "rules", "commands"}) {
             const std::string kind = folder_name;
             fs::path folder = fs::path(dir) / folder_name;

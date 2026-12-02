@@ -1,6 +1,6 @@
-# Use Nebula in the terminal
+# Use Nubols in the terminal
 
-Launch `nebula` in your project. The `>` prompt accepts natural-language requests and slash commands. [Connect a model](models.md) first.
+Launch `nubols` in your project. The `>` prompt accepts natural-language requests and slash commands. [Connect a model](models.md) first.
 
 ## Your first task
 
@@ -57,7 +57,7 @@ A session or subagent waiting for permission appears as Needs input in the sessi
 
 ## Conversation display
 
-During turns, Nebula uses a scrollable alternate-screen view. Between turns it normally returns to native terminal history.
+During turns, Nubols uses a scrollable alternate-screen view. Between turns it normally returns to native terminal history.
 
 Enable **Full conversation screen** in `/config`, or run `/config conversation-screen on`, to keep that view between turns. Like every `/config` setting, it applies to all chats. Disable with `/config conversation-screen off`.
 

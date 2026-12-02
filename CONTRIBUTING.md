@@ -3,7 +3,7 @@
 Build on Linux with the dependencies in the README. Run `make -j2 test` before
 submitting a behavioral change. Keep commits focused, explain the problem and
 validation, and include meaningful regressions for bugs. Do not submit secrets,
-private logs, generated binaries or build directories. Contributions to Nebula's
+private logs, generated binaries or build directories. Contributions to Nubols'
 own code are submitted under the project MIT license; preserve third-party
 licenses and attribution. Report vulnerabilities privately as described in
 [SECURITY.md](SECURITY.md).
@@ -76,12 +76,12 @@ PTY memory benchmarks with identical workloads before releasing the runtime.
 
 `make test` only talks to fake servers. Before a release, and after changing a
 provider adapter, run `make live-smoke`: it sends one text turn and one
-`read_file` tool turn to every provider `nebula doctor` reports as ready,
+`read_file` tool turn to every provider `nubols doctor` reports as ready,
 using your own sign-ins, and prints each model, time, tokens and cost.
 Unconfigured providers are skipped, an account at its usage limit is reported
 as skipped, and the batch chats it creates are deleted. Narrow it with
-`NEBULA_SMOKE_PROVIDERS=ollama,openrouter` and pick models with
-`NEBULA_SMOKE_<PROVIDER>_MODEL` (required for Azure, Vertex AI and Bedrock,
+`NUBOLS_SMOKE_PROVIDERS=ollama,openrouter` and pick models with
+`NUBOLS_SMOKE_<PROVIDER>_MODEL` (required for Azure, Vertex AI and Bedrock,
 which do not list models). It costs a few cents with API keys.
 
 Before a release, run the [reliability gate](docs/reliability.md) for transport faults,
@@ -123,7 +123,7 @@ Run from the repository root with the documented native and contributor tools:
 ~~~sh
 make format-check
 make -j2 test
-make -j2 nebula
+make -j2 nubols
 make lint
 make profile-test
 make profile-smoke PROFILE_ARGS='--settle-seconds 0.2'

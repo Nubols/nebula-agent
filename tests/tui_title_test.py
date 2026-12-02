@@ -31,14 +31,14 @@ for fail in (False, True):
             self.wfile.write(b'data: [DONE]\n\n'); self.wfile.flush()
     server = http.server.ThreadingHTTPServer(('127.0.0.1',0),Provider)
     thread = threading.Thread(target=server.serve_forever,daemon=True); thread.start()
-    with tempfile.TemporaryDirectory(prefix='nebula-title-') as temp:
+    with tempfile.TemporaryDirectory(prefix='nubols-title-') as temp:
         root=Path(temp); state=root/'state'; (state/'chats').mkdir(parents=True)
         (state/'config.json').write_text(json.dumps({'provider':'mock','model':'mock-model','url':f'http://127.0.0.1:{server.server_port}/agent'}))
-        env={k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
-        env.update(HOME=temp,TERM='xterm-256color',NEBULA_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
+        env={k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
+        env.update(HOME=temp,TERM='xterm-256color',NUBOLS_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
         master,slave=pty.openpty()
         fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',30,120,0,0))
-        proc=subprocess.Popen([binary,'--workspace',temp,'--nebula-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env)
+        proc=subprocess.Popen([binary,'--workspace',temp,'--nubols-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env)
         os.close(slave); output=bytearray()
         def wait(predicate):
             deadline=time.monotonic()+15

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-nebula_bin="${1:-./nebula}"
+nebula_bin="${1:-./nubols}"
 nebula_bin="$(realpath "$nebula_bin")"
-test_root="$(mktemp -d /tmp/nebula-restart-recovery-XXXXXX)"
+test_root="$(mktemp -d /tmp/nubols-restart-recovery-XXXXXX)"
 workspace="$test_root/workspace"
 state="$test_root/state"
-port="${NEBULA_RESTART_TEST_PORT:-18777}"
+port="${NUBOLS_RESTART_TEST_PORT:-18777}"
 token="restart-recovery-test-token"
 log="$test_root/runtime.log"
 pid=""
@@ -29,7 +29,7 @@ printf '{"cwd":"project","cwd_updated_at_ms":123}\n' \
 
 start_runtime() {
   : > "$log"
-  "$nebula_bin" --serve --workspace "$workspace" --nebula-dir "$state" \
+  "$nebula_bin" --serve --workspace "$workspace" --nubols-dir "$state" \
     > "$log" 2>&1 &
   pid=$!
   for _ in $(seq 1 80); do

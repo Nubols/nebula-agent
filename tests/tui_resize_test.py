@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PTY resize regression with xterm's real reflow implementation.
 
-Usage: python3 tests/tui_resize_test.py ./nebula --runtime node --xterm /path/to/@xterm/headless/lib-headless/xterm-headless.js
+Usage: python3 tests/tui_resize_test.py ./nubols --runtime node --xterm /path/to/@xterm/headless/lib-headless/xterm-headless.js
 The optional JS dependencies are needed only for this regression test.
 """
 import argparse
@@ -64,8 +64,8 @@ with tempfile.TemporaryDirectory() as directory:
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', args.rows, 100, 0, 0))
     env = dict(os.environ, HOME=directory, TERM='xterm-256color')
-    env = {k: v for k, v in env.items() if not k.startswith('NEBULA_')}
-    proc = subprocess.Popen([str(Path(args.binary).resolve()), '--workspace', directory, '--nebula-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+    env = {k: v for k, v in env.items() if not k.startswith('NUBOLS_')}
+    proc = subprocess.Popen([str(Path(args.binary).resolve()), '--workspace', directory, '--nubols-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     snapshot = update(cols=100, rows=args.rows)
 

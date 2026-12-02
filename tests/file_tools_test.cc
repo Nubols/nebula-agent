@@ -25,7 +25,7 @@ public:
     TempDir() {
         const char* home = std::getenv("HOME");
         require(home != nullptr && *home != '\0', "HOME is available");
-        std::string pattern = std::string(home) + "/.nebula-file-tools-test-XXXXXX";
+        std::string pattern = std::string(home) + "/.nubols-file-tools-test-XXXXXX";
         char* created = mkdtemp(pattern.data());
         require(created != nullptr, "create temporary directory");
         path = created;
@@ -105,7 +105,7 @@ int main() {
     // written but not recorded, instead of failing the edit.
     ToolContext tracked = default_mode;
     tracked.session_name = "scratch-edit";
-    const fs::path scratch = fs::path("/tmp") / ("nebula-file-tools-" + std::to_string(getpid()) + ".sh");
+    const fs::path scratch = fs::path("/tmp") / ("nubols-file-tools-" + std::to_string(getpid()) + ".sh");
     json scratch_edit = handle_edit_file({{"path", scratch.string()}, {"new_text", "echo hi\n"}}, tracked);
     require(scratch_edit.value("ok", false) && fs::exists(scratch) && !scratch_edit.contains("error"),
             "edits in /tmp succeed without change tracking: " + scratch_edit.dump());

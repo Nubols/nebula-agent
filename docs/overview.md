@@ -1,6 +1,6 @@
-# Nebula Agent
+# Nubols Agent
 
-Nebula is a native C++17 agent runtime. Give it a task in plain language and it can read and edit files, execute commands, use connected tools, and check results. You choose the model provider and permissions.
+Nubols is a native C++17 agent runtime. Give it a task in plain language and it can read and edit files, execute commands, use connected tools, and check results. You choose the model provider and permissions.
 
 Begin with [installation](installation.md), [connect a model](models.md), and [your first task](tui.md). Local use needs no Nubols account. Model services may charge separately.
 
@@ -8,18 +8,18 @@ Begin with [installation](installation.md), [connect a model](models.md), and [y
 
 | Mode | Start it | Use it for |
 | --- | --- | --- |
-| Terminal | `nebula` | Interactive tasks, approvals and history |
-| Batch | `nebula --batch "your task"` | One task from a script or job |
-| HTTP server | `nebula --serve` | Desktop/browser clients, integrations and webhooks |
+| Terminal | `nubols` | Interactive tasks, approvals and history |
+| Batch | `nubols --batch "your task"` | One task from a script or job |
+| HTTP server | `nubols --serve` | Desktop/browser clients, integrations and webhooks |
 
 Normal terminal launches do not open an HTTP listener. Redirecting stdin does not enable HTTP or batch: select the mode explicitly. Desktop supervises a local runtime; Cloud hosts one in a remote Linux workspace.
 
 ## How a task runs
 
-```nebula-flow
+```nubols-flow
 A task arrives | You send a message, a batch request or an enabled hook event.
 The session resolves its setup | Model, agent profile, rules, tools and permissions are selected.
-The model works with tools | Nebula executes available calls, requests approval when required, and returns results to the model.
+The model works with tools | Nubols executes available calls, requests approval when required, and returns results to the model.
 The result is saved | Messages and completed tool results are checkpointed in the conversation.
 ```
 
@@ -32,11 +32,11 @@ The tool step may repeat several times before the model answers. Different sessi
 - **Agent profile:** a named Markdown definition selecting tools, capabilities and rules. It is not a separate machine.
 - **Capabilities:** rules, skills, commands, hooks and MCP connections that extend the runtime.
 
-Persistent data defaults to `~/.nebula`. Project configuration belongs in that project's own `.nebula` directory. These locations can differ; see [runtime paths](config.md#runtime-paths).
+Persistent data defaults to `~/.nubols`. Project configuration belongs in that project's own `.nubols` directory. These locations can differ; see [runtime paths](config.md#runtime-paths).
 
 ## Start small
 
-Launch `nebula` in a project and ask:
+Launch `nubols` in a project and ask:
 
 > Inspect this project and explain how to run its tests. Do not edit files.
 

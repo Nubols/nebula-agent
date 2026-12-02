@@ -26,7 +26,7 @@ def candidate_at(path):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
         raise ValueError("Invalid candidate version")
     release = path / ("v" + version)
-    archive = release / "nebula-linux-x86_64.tar.gz"
+    archive = release / "nubols-linux-x86_64.tar.gz"
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     if checksum != metadata["archive_sha256"]:
         raise ValueError("Candidate archive changed after preparation")
@@ -104,7 +104,7 @@ def main():
             parser.error("Remote release tag does not point at the qualified source revision")
         # No tag creation, public publication, latest promotion or Actions dispatch.
         run("gh", "release", "create", tag, "--repo", args.repository, "--verify-tag",
-            "--draft", "--title", "Nebula Agent " + tag + " (Linux x86_64)",
+            "--draft", "--title", "Nubols Agent " + tag + " (Linux x86_64)",
             "--notes-file", notes, archive, archive.parent / "SHA256SUMS",
             path / "latest.txt", path / "install.sh")
     return 0

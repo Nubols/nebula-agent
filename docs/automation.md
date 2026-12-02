@@ -1,6 +1,6 @@
 # Automate work
 
-Choose the trigger first. Batch handles one invocation; hooks start turns in an already-running Nebula process.
+Choose the trigger first. Batch handles one invocation; hooks start turns in an already-running Nubols process.
 
 ## Pick a mechanism
 
@@ -9,7 +9,7 @@ Choose the trigger first. Batch handles one invocation; hooks start turns in an 
 | One task from a script or CI | [Batch](batch.md) |
 | Repeating interval or time | Cron hook |
 | File changes | File hook |
-| HTTP events | Webhook hook with `nebula --serve` |
+| HTTP events | Webhook hook with `nubols --serve` |
 | Telegram messages | Telegram hook |
 | Part of a current task | [Subagent](subagents.md) |
 
@@ -17,7 +17,7 @@ Hooks do not install a daemon, wake a stopped machine or keep a laptop on. Keep 
 
 ## Try an interval hook
 
-Start in a project with a working provider. Add this entry to `.nebula/hooks.json`, preserving existing entries:
+Start in a project with a working provider. Add this entry to `.nubols/hooks.json`, preserving existing entries:
 
 ```json
 {

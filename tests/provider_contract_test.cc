@@ -64,8 +64,8 @@ void request_contracts() {
     require(responses["model"] == "gpt-5.6-luna" && responses["input"][2]["type"] == "function_call",
             "Responses emits native function call items");
     require(!responses.contains("prompt_cache_key"), "Generic Responses requests do not leak Codex cache metadata");
-    const json codex_responses = build_openai_responses_request(request, {{"model", "gpt-5.6-luna"}}, nullptr, "nebula:test");
-    require(codex_responses["prompt_cache_key"] == "nebula:test", "Codex can add cache metadata without changing the wire adapter");
+    const json codex_responses = build_openai_responses_request(request, {{"model", "gpt-5.6-luna"}}, nullptr, "nubols:test");
+    require(codex_responses["prompt_cache_key"] == "nubols:test", "Codex can add cache metadata without changing the wire adapter");
 
     const json anthropic = build_anthropic_messages_request(request, {{"model", "minimax-m3"}, {"max_tokens", 2048}}, &names);
     require(anthropic["model"] == "minimax-m3" && anthropic["system"] == "You are concise.",
@@ -270,7 +270,7 @@ void opencode_session_header_contract() {
 } // namespace
 
 int main() {
-    char temporary[] = "/tmp/nebula-provider-cache-XXXXXX";
+    char temporary[] = "/tmp/nubols-provider-cache-XXXXXX";
     const char* home = mkdtemp(temporary);
     require(home != nullptr, "isolated provider contract home");
     setenv("HOME", home, 1);

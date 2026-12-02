@@ -30,8 +30,8 @@ TEST_OBJS = $(patsubst tests/%.cc,$(OBJ_DIR)/tests/%.o,$(wildcard tests/*.cc))
 test: conversation_parity_test tui_title_test continue_test stream_source_test run_status_bus_test session_manager_test tool_policy_test mcp_manager_test agent_loop_test task_supervisor_test http_security_test runtime_info_test runtime_paths_test selector_viewport_test web_fetch_test web_search_test file_tools_test codex_stream_parser_test codex_auth_test opencode_auth_test model_catalog_test provider_contract_test debug_log_test transcript_test change_ledger_test security_mode_test message_view_test restart_recovery_test inherited_model_route_test
 
 .PHONY: inherited_model_route_test
-inherited_model_route_test: nebula
-	python3 tests/inherited_model_route_test.py ./nebula
+inherited_model_route_test: nubols
+	python3 tests/inherited_model_route_test.py ./nubols
 
 debug_log_test: $(DEBUG_LOG_TEST_OBJ) $(OBJ_DIR)/util/debug_log.o $(OBJ_DIR)/cli/options.o $(PLATFORM_OBJS)
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/debug_log_test $^ -lpthread
@@ -62,8 +62,8 @@ message_view_test: $(MESSAGE_VIEW_TEST_OBJ) $(OBJ_DIR)/http/message_view.o $(OBJ
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/message_view_test $^
 	./$(OBJ_DIR)/message_view_test
 
-restart_recovery_test: nebula
-	bash tests/restart_recovery_test.sh ./nebula
+restart_recovery_test: nubols
+	bash tests/restart_recovery_test.sh ./nubols
 
 security_mode_test: $(SECURITY_MODE_TEST_OBJ) $(OBJ_DIR)/security/security_mode.o $(PLATFORM_OBJS)
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/security_mode_test $^
@@ -84,9 +84,9 @@ codex_stream_parser_test: $(CODEX_STREAM_PARSER_TEST_OBJ) $(OBJ_DIR)/remote/code
 stream_source_test: $(TEST_OBJ) $(OBJ_DIR)/remote/curl_source.o $(OBJ_DIR)/remote/stream_parser.o $(PLATFORM_OBJS)
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/stream_source_test $^ -lcurl -lpthread
 	@set -eu; \
-	port=$${NEBULA_TEST_PORT:-18080}; \
-	log=$${TMPDIR:-/tmp}/nebula-stream-source-test.log; \
-	NEBULA_TEST_PORT=$$port python3 tests/fixtures/provider_server.py >$$log 2>&1 & pid=$$!; \
+	port=$${NUBOLS_TEST_PORT:-18080}; \
+	log=$${TMPDIR:-/tmp}/nubols-stream-source-test.log; \
+	NUBOLS_TEST_PORT=$$port python3 tests/fixtures/provider_server.py >$$log 2>&1 & pid=$$!; \
 	trap 'kill $$pid 2>/dev/null || true; wait $$pid 2>/dev/null || true' EXIT INT TERM; \
 	ready=0; \
 	for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do \
@@ -95,7 +95,7 @@ stream_source_test: $(TEST_OBJ) $(OBJ_DIR)/remote/curl_source.o $(OBJ_DIR)/remot
 		sleep 0.05; \
 	done; \
 	if [ $$ready -ne 1 ]; then cat $$log; echo "mock server did not start" >&2; exit 1; fi; \
-	NEBULA_TEST_URL=http://127.0.0.1:$$port/agent ./$(OBJ_DIR)/stream_source_test
+	NUBOLS_TEST_URL=http://127.0.0.1:$$port/agent ./$(OBJ_DIR)/stream_source_test
 
 run_status_bus_test: $(RUN_STATUS_TEST_OBJ) $(OBJ_DIR)/runtime/execution/run_status_bus.o $(PLATFORM_OBJS)
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/run_status_bus_test $^ -lpthread
@@ -104,8 +104,8 @@ run_status_bus_test: $(RUN_STATUS_TEST_OBJ) $(OBJ_DIR)/runtime/execution/run_sta
 test: chat_search_test chat_search_route_test
 
 .PHONY: chat_search_test chat_search_route_test
-chat_search_route_test: nebula
-	python3 tests/chat_search_route_test.py ./nebula
+chat_search_route_test: nubols
+	python3 tests/chat_search_route_test.py ./nubols
 
 chat_search_test: $(OBJ_DIR)/tests/chat_search_test.o $(SHARED_OBJS)
 	$(CXX) $(CXXFLAGS) -o $(OBJ_DIR)/chat_search_test $^ $(LIBS)
@@ -174,13 +174,13 @@ session_fork_edit_test: $(OBJ_DIR)/tests/session_fork_edit_test.o $(SHARED_OBJS)
 
 .PHONY: fork_edit_route_test
 test: fork_edit_route_test
-fork_edit_route_test: nebula
-	python3 tests/fork_edit_route_test.py ./nebula
+fork_edit_route_test: nubols
+	python3 tests/fork_edit_route_test.py ./nubols
 
 .PHONY: fork_tui_test
 test: fork_tui_test
-fork_tui_test: nebula
-	python3 tests/fork_tui_test.py ./nebula
+fork_tui_test: nubols
+	python3 tests/fork_tui_test.py ./nubols
 -include $(TEST_OBJS:.o=.d)
 
 .PHONY: context_compaction_test
@@ -191,17 +191,17 @@ context_compaction_test: $(OBJ_DIR)/tests/context_compaction_test.o $(SHARED_OBJ
 
 .PHONY: startup_prompt_test
 test: startup_prompt_test
-startup_prompt_test: nebula
-	python3 tests/startup_prompt_test.py ./nebula
+startup_prompt_test: nubols
+	python3 tests/startup_prompt_test.py ./nubols
 
 .PHONY: tui_integration_test
 test: tui_integration_test tui_http_mode_test
-tui_integration_test: nebula
-	python3 tests/tui_integration_test.py ./nebula
+tui_integration_test: nubols
+	python3 tests/tui_integration_test.py ./nubols
 
 .PHONY: tui_http_mode_test
-tui_http_mode_test: nebula
-	python3 tests/tui_http_mode_test.py ./nebula
+tui_http_mode_test: nubols
+	python3 tests/tui_http_mode_test.py ./nubols
 
 .PHONY: stream_pacer_test
 test: stream_pacer_test
@@ -224,16 +224,16 @@ turn_renderer_test: $(OBJ_DIR)/tests/turn_renderer_test.o $(OBJ_DIR)/tui/turn_re
 
 .PHONY: rapid_resize_test
 test: rapid_resize_test
-rapid_resize_test: nebula
-	python3 tests/rapid_resize_test.py ./nebula
+rapid_resize_test: nubols
+	python3 tests/rapid_resize_test.py ./nubols
 
 # Optional native terminal emulator validation; normal tests need no JS packages.
 TUI_JS ?= node
 TUI_HEADLESS_PACKAGE ?= profiling/build/terminal/node_modules/@xterm/headless
 .PHONY: tui_terminal_reflow_test
-tui_terminal_reflow_test: nebula
+tui_terminal_reflow_test: nubols
 	@test -d "$(TUI_HEADLESS_PACKAGE)" || { echo 'Optional xterm dependency missing; see tests/docs/terminal.md'; exit 1; }
-	python3 tests/rapid_resize_test.py ./nebula profiling/build/terminal/rapid-resize.json
+	python3 tests/rapid_resize_test.py ./nubols profiling/build/terminal/rapid-resize.json
 	$(TUI_JS) tests/replay_terminal.cjs profiling/build/terminal/rapid-resize.json "$(abspath $(TUI_HEADLESS_PACKAGE))"
 
 .PHONY: sse_encoder_test http_admission_test
@@ -261,33 +261,33 @@ live_screen_test: $(OBJ_DIR)/tests/live_screen_test.o $(OBJ_DIR)/linenoise.o $(O
 
 .PHONY: history_scroll_test
 test: history_scroll_test
-history_scroll_test: nebula
-	python3 tests/history_scroll_test.py ./nebula
-	python3 tests/history_scroll_test.py ./nebula scroll
+history_scroll_test: nubols
+	python3 tests/history_scroll_test.py ./nubols
+	python3 tests/history_scroll_test.py ./nubols scroll
 
 .PHONY: terminal_position_test
 test: terminal_position_test
-terminal_position_test: nebula
-	python3 tests/terminal_position_test.py ./nebula
+terminal_position_test: nubols
+	python3 tests/terminal_position_test.py ./nubols
 
 .PHONY: tui_commands_test
 test: tui_commands_test
-tui_commands_test: nebula
-	python3 tests/tui_commands_test.py ./nebula
+tui_commands_test: nubols
+	python3 tests/tui_commands_test.py ./nubols
 
 .PHONY: catalog_providers_test
 test: catalog_providers_test
-catalog_providers_test: nebula
-	python3 tests/catalog_providers_test.py ./nebula
+catalog_providers_test: nubols
+	python3 tests/catalog_providers_test.py ./nubols
 
 .PHONY: hangup_save_test
 test: hangup_save_test
-hangup_save_test: nebula
-	python3 tests/hangup_save_test.py ./nebula
+hangup_save_test: nubols
+	python3 tests/hangup_save_test.py ./nubols
 
 .PHONY: continue_test
-continue_test: nebula
-	python3 tests/continue_test.py ./nebula
+continue_test: nubols
+	python3 tests/continue_test.py ./nubols
 
 .PHONY: architecture-test
 test: architecture-test
@@ -332,12 +332,12 @@ usage_test: $(OBJ_DIR)/tests/usage_test.o $(SHARED_OBJS)
 
 .PHONY: tui_shell_test
 test: tui_shell_test
-tui_shell_test: nebula
-	python3 tests/tui_shell_test.py ./nebula
+tui_shell_test: nubols
+	python3 tests/tui_shell_test.py ./nubols
 
 .PHONY: tui_title_test
-tui_title_test: nebula
-	python3 tests/tui_title_test.py ./nebula
+tui_title_test: nubols
+	python3 tests/tui_title_test.py ./nubols
 
 .PHONY: capabilities_test
 capabilities_test: $(OBJ_DIR)/tests/capabilities_test.o $(SHARED_OBJS)
@@ -358,23 +358,23 @@ mcp_auth_test: $(OBJ_DIR)/tests/mcp_auth_test.o $(SHARED_OBJS)
 test: mcp_auth_test
 
 .PHONY: mcp_auth_adapters_test
-mcp_auth_adapters_test: nebula
-	python3 tests/mcp_auth_adapters_test.py ./nebula
+mcp_auth_adapters_test: nubols
+	python3 tests/mcp_auth_adapters_test.py ./nubols
 test: mcp_auth_adapters_test
 
 .PHONY: hook_reload_test
-hook_reload_test: nebula
-	python3 tests/hook_reload_test.py ./nebula
+hook_reload_test: nubols
+	python3 tests/hook_reload_test.py ./nubols
 test: hook_reload_test
 
 .PHONY: conversation_screen_test
 test: conversation_screen_test
-conversation_screen_test: nebula
-	python3 tests/conversation_screen_test.py ./nebula
+conversation_screen_test: nubols
+	python3 tests/conversation_screen_test.py ./nubols
 
 .PHONY: conversation_parity_test
-conversation_parity_test: nebula
-	python3 tests/conversation_parity_test.py ./nebula
+conversation_parity_test: nubols
+	python3 tests/conversation_parity_test.py ./nubols
 
 .PHONY: configuration_service_test
 configuration_service_test: $(OBJ_DIR)/tests/configuration_service_test.o $(SHARED_OBJS)
@@ -383,19 +383,19 @@ configuration_service_test: $(OBJ_DIR)/tests/configuration_service_test.o $(SHAR
 
 test: configuration_service_test
 .PHONY: version_test
-version_test: nebula
-	python3 tests/version_test.py ./nebula
+version_test: nubols
+	python3 tests/version_test.py ./nubols
 test: version_test
 
 .PHONY: http_approval_test
 test: http_approval_test
-http_approval_test: nebula
-	python3 tests/http_approval_test.py ./nebula
+http_approval_test: nubols
+	python3 tests/http_approval_test.py ./nubols
 
 .PHONY: batch_test
 test: batch_test
-batch_test: nebula
-	python3 tests/batch_test.py ./nebula
+batch_test: nubols
+	python3 tests/batch_test.py ./nubols
 
 .PHONY: job_budget_test
 test: job_budget_test
@@ -411,8 +411,8 @@ environment_test: $(OBJ_DIR)/tests/environment_test.o $(SHARED_OBJS)
 
 .PHONY: shutdown_test
 test: shutdown_test
-shutdown_test: nebula
-	python3 tests/shutdown_test.py ./nebula
+shutdown_test: nubols
+	python3 tests/shutdown_test.py ./nubols
 
 .PHONY: command_owner_test
 test: command_owner_test
@@ -434,37 +434,37 @@ configuration_documents_test: $(OBJ_DIR)/tests/configuration_documents_test.o $(
 test: configuration_documents_test
 
 .PHONY: configuration_documents_route_test
-configuration_documents_route_test: nebula
-	python3 tests/configuration_documents_route_test.py ./nebula
+configuration_documents_route_test: nubols
+	python3 tests/configuration_documents_route_test.py ./nubols
 test: configuration_documents_route_test
 
 .PHONY: cross_process_turn_test
 test: cross_process_turn_test
-cross_process_turn_test: nebula
-	python3 tests/cross_process_turn_test.py ./nebula
+cross_process_turn_test: nubols
+	python3 tests/cross_process_turn_test.py ./nubols
 
 .PHONY: persistence_fault_test
 test: persistence_fault_test
-persistence_fault_test: nebula
-	python3 tests/persistence_fault_test.py ./nebula
+persistence_fault_test: nubols
+	python3 tests/persistence_fault_test.py ./nubols
 
 .PHONY: provider_disconnect_test
 test: provider_disconnect_test
-provider_disconnect_test: nebula
-	python3 tests/provider_disconnect_test.py ./nebula
+provider_disconnect_test: nubols
+	python3 tests/provider_disconnect_test.py ./nubols
 
 .PHONY: reliability_workload_test
 test: reliability_workload_test
-reliability_workload_test: nebula
-	python3 tests/reliability_workload_test.py ./nebula
+reliability_workload_test: nubols
+	python3 tests/reliability_workload_test.py ./nubols
 
 .PHONY: reliability-test
 reliability-test: provider_disconnect_test persistence_fault_test reliability_workload_test mcp_manager_test shutdown_test batch_test cross_process_turn_test persistence_lock_test restart_recovery_test
 
 .PHONY: batch_contract_test
 test: batch_contract_test
-batch_contract_test: nebula
-	python3 tests/batch_contract_test.py ./nebula
+batch_contract_test: nubols
+	python3 tests/batch_contract_test.py ./nubols
 
 .PHONY: contributor-tools-test
 test: contributor-tools-test
@@ -473,28 +473,28 @@ contributor-tools-test:
 
 .PHONY: cloud_providers_test
 test: cloud_providers_test
-cloud_providers_test: nebula
-	python3 tests/cloud_providers_test.py ./nebula
+cloud_providers_test: nubols
+	python3 tests/cloud_providers_test.py ./nubols
 
 .PHONY: doctor_test
 test: doctor_test
-doctor_test: nebula
-	python3 tests/doctor_test.py ./nebula
+doctor_test: nubols
+	python3 tests/doctor_test.py ./nubols
 
 .PHONY: spend_limit_test
 test: spend_limit_test
-spend_limit_test: nebula
-	python3 tests/spend_limit_test.py ./nebula
+spend_limit_test: nubols
+	python3 tests/spend_limit_test.py ./nubols
 
 .PHONY: credential_helper_test
 test: credential_helper_test
-credential_helper_test: nebula
-	python3 tests/credential_helper_test.py ./nebula
+credential_helper_test: nubols
+	python3 tests/credential_helper_test.py ./nubols
 
 .PHONY: prompt_marker_test
 test: prompt_marker_test
-prompt_marker_test: nebula
-	python3 tests/prompt_marker_test.py ./nebula
+prompt_marker_test: nubols
+	python3 tests/prompt_marker_test.py ./nubols
 
 .PHONY: platform_test
 test: platform_test
@@ -504,8 +504,8 @@ platform_test: $(OBJ_DIR)/tests/platform_test.o $(PLATFORM_OBJS)
 
 .PHONY: update_command_test
 test: update_command_test
-update_command_test: nebula
-	python3 tests/update_command_test.py ./nebula
+update_command_test: nubols
+	python3 tests/update_command_test.py ./nubols
 
 .PHONY: plan_limits_test
 test: plan_limits_test
@@ -527,13 +527,13 @@ terminals_test: $(OBJ_DIR)/tests/terminals_test.o $(SHARED_OBJS)
 
 .PHONY: tui_terminal_test
 test: tui_terminal_test
-tui_terminal_test: nebula
-	python3 tests/tui_terminal_test.py ./nebula
+tui_terminal_test: nubols
+	python3 tests/tui_terminal_test.py ./nubols
 
 .PHONY: chat_queue_test
 test: chat_queue_test
-chat_queue_test: nebula
-	python3 tests/chat_queue_test.py ./nebula
+chat_queue_test: nubols
+	python3 tests/chat_queue_test.py ./nubols
 
 .PHONY: release_coordinator_test
 test: release_coordinator_test
@@ -543,5 +543,5 @@ release_coordinator_test:
 # Real PTY, isolated state and fixture provider only; no account/model calls.
 test: tui_live_navigation_test
 .PHONY: tui_live_navigation_test
-tui_live_navigation_test: nebula
-	python3 tests/tui_live_navigation_test.py ./nebula
+tui_live_navigation_test: nubols
+	python3 tests/tui_live_navigation_test.py ./nubols

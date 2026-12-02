@@ -16,7 +16,7 @@ static void require(bool value, const char* message) {
     }
 }
 int main() {
-    char path[] = "/tmp/nebula-background-view-XXXXXX";
+    char path[] = "/tmp/nubols-background-view-XXXXXX";
     char* home = mkdtemp(path);
     require(home, "temporary home");
     setenv("HOME", home, 1);
@@ -86,7 +86,7 @@ int main() {
     });
     emit_diagnostic({{"source", "cron"}, {"message", "invalid interval"}});
     require(observed.at("type") == "diagnostic" && observed.at("source") == "cron", "diagnostics remain structured before rendering");
-    const auto skills = std::filesystem::path(home) / ".nebula" / "skills";
+    const auto skills = std::filesystem::path(home) / ".nubols" / "skills";
     std::filesystem::create_directories(skills);
     std::ofstream(skills / "bad.md") << "no frontmatter";
     std::ofstream(skills / "incomplete.md") << "---\nname: incomplete\n---\nbody";

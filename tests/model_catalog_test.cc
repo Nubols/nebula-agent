@@ -24,7 +24,7 @@ void require(bool condition, const std::string& message) {
 } // namespace
 
 int main() {
-    char scratch[] = "/tmp/nebula-model-registry-test-XXXXXX";
+    char scratch[] = "/tmp/nubols-model-registry-test-XXXXXX";
     require(mkdtemp(scratch) != nullptr, "temporary cache directory");
     const std::string cache = std::string(scratch) + "/cache";
     configure_model_registry(cache);

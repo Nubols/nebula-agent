@@ -38,11 +38,11 @@ static json run(const json& args, const ToolContext& context) {
 void register_set_agent_tool() {
     Tool tool{"set_agent",
               "Set or change the agent configuration for the current session. "
-              "Provide either 'agent' (name of a .nebula/agents/<name>.md file) "
+              "Provide either 'agent' (name of a .nubols/agents/<name>.md file) "
               "or 'agent_md' (raw markdown string with YAML frontmatter).",
               {{"type", "object"},
                {"properties",
-                {{"agent", {{"type", "string"}, {"description", "Name of an agent from .nebula/agents/"}}},
+                {{"agent", {{"type", "string"}, {"description", "Name of an agent from .nubols/agents/"}}},
                  {"agent_md", {{"type", "string"}, {"description", "Raw agent.md markdown content"}}}}}},
               run};
     tool.default_enabled = false;

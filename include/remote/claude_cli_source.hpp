@@ -11,7 +11,7 @@ std::unique_ptr<EventSource> make_claude_cli_source(const nlohmann::json& reques
                                                     std::atomic<bool>* stop_flag);
 
 nlohmann::json claude_cli_status();
-// The Claude Code CLI path (NEBULA_CLAUDE_CODE, PATH, ~/.local/bin), or "" when absent.
+// The Claude Code CLI path (NUBOLS_CLAUDE_CODE, PATH, ~/.local/bin), or "" when absent.
 std::string claude_cli_executable();
 // Drops the cached sign-in check, e.g. after running claude auth login.
 void claude_cli_forget_status();

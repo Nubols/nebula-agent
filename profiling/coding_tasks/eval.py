@@ -2,7 +2,7 @@
 """Regression eval: the graded coding tasks on any provider and model.
 
 run.py pins one local Ollama model for reproducible benchmarks. This runner
-uses any model you can already use in Nebula (`provider/model`, as in /models)
+uses any model you can already use in Nubols (`provider/model`, as in /models)
 with your saved sign-ins, repeats each task, and scores success rate, time,
 tokens and cost. Compare against a saved run to catch regressions before a
 release:
@@ -12,7 +12,7 @@ release:
       --baseline eval-old/summary.json
 
 Each attempt runs in a fresh temporary copy of the task's fixture with the
-sandbox security mode and an explicit tool profile; your Nebula directory is
+sandbox security mode and an explicit tool profile; your Nubols directory is
 used only for sign-ins, and the batch chats the eval creates are deleted. A
 task regresses when its success rate drops by more than --tolerance from the
 baseline; the exit status is then 1. Using API keys costs money: --max-cost
@@ -47,11 +47,11 @@ result and summarize the change.
 
 
 def attempt(args, name):
-    with tempfile.TemporaryDirectory(prefix="nebula-eval-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="nubols-eval-") as temporary:
         workspace = Path(temporary) / "workspace"
         shutil.copytree(FIXTURES / name, workspace)
         # The profile is a project agent file; it is removed before grading.
-        agents = workspace / ".nebula" / "agents"
+        agents = workspace / ".nubols" / "agents"
         agents.mkdir(parents=True)
         (agents / "coding-eval.md").write_text(PROFILE.format(model=args.model))
         command = [str(args.binary), "--workspace", str(workspace), "--agent", "coding-eval",
@@ -73,7 +73,7 @@ def attempt(args, name):
             result = {"status": "invalid_output"}
         if result.get("session_path"):
             Path(result["session_path"]).unlink(missing_ok=True)
-        shutil.rmtree(workspace / ".nebula", ignore_errors=True)
+        shutil.rmtree(workspace / ".nubols", ignore_errors=True)
         with tempfile.NamedTemporaryFile("w+", suffix=".log") as log:
             graded = grade(name, workspace, Path(log.name))
         usage = result.get("usage", {})
@@ -118,7 +118,7 @@ def compare(summary, baseline, tolerance):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", required=True, help="provider/model, as listed by /models")
-    parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[2] / "nebula")
+    parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[2] / "nubols")
     parser.add_argument("--output", type=Path, required=True, help="new directory for summary.json")
     parser.add_argument("--repeat", type=int, default=3, help="attempts per task (default 3)")
     parser.add_argument("--task", choices=TASKS, action="append", help="defaults to all tasks")

@@ -74,9 +74,9 @@ def wait_for(predicate, label):
     assert predicate(), label
 
 try:
-    with tempfile.TemporaryDirectory(prefix='nebula-shutdown-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-shutdown-') as directory:
         root = Path(directory); state = root/'state'; (state/'agents').mkdir(parents=True)
-        env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}; env['HOME'] = directory
+        env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}; env['HOME'] = directory
         config = {'provider': 'openai', 'model': 'fixture', 'api_key': 'test-only',
                   'url': f'http://127.0.0.1:{provider.server_port}/v1/chat/completions', 'auto_summarize': False}
         (state/'config.json').write_text(json.dumps(config))
@@ -84,7 +84,7 @@ try:
         mcp_script = root/'hung_mcp.py'
         mcp_script.write_text('import os,signal,subprocess,time\nfrom pathlib import Path\nsignal.signal(signal.SIGTERM,signal.SIG_IGN)\nPath("mcp.pid").write_text(str(os.getpid()))\nchild=subprocess.Popen(["sleep","60"])\nPath("mcp-child.pid").write_text(str(child.pid))\ntime.sleep(60)\n')
         (state/'mcp.json').write_text(json.dumps({'excluded':['hung'],'servers':[{'name':'hung','command':['python3',str(mcp_script)]}]}))
-        common = [binary, '--workspace', directory, '--nebula-dir', str(state)]
+        common = [binary, '--workspace', directory, '--nubols-dir', str(state)]
         for prompt in ['HANG', 'BASH', 'DELEGATE', 'MCP']:
             for sig in [signal.SIGINT, signal.SIGTERM]:
                 print('shutdown case', prompt, sig.name, flush=True)
@@ -128,7 +128,7 @@ try:
                     if sig:
                         assert started.wait(8), 'Bash returned and next request started'
                         assert alive(pid), 'service should remain alive between tool calls'
-                        if os.environ.get('NEBULA_PROFILE_SHUTDOWN') and kind == 'DAEMON' and sig == signal.SIGTERM:
+                        if os.environ.get('NUBOLS_PROFILE_SHUTDOWN') and kind == 'DAEMON' and sig == signal.SIGTERM:
                             stat = Path(f'/proc/{pid}/stat').read_text()
                             owner = int(stat[stat.rfind(')')+2:].split()[1])
                             for label, measured in [('runtime', proc.pid), ('command-owner', owner)]:

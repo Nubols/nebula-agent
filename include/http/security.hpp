@@ -13,7 +13,7 @@ struct HttpSecurityConfig {
 };
 
 // Loads HTTP security settings. When no token is configured, a random token is
-// created once in the configured .nebula directory with owner-only permissions.
+// created once in the configured .nubols directory with owner-only permissions.
 HttpSecurityConfig load_http_security_config();
 
 // Per-process bind port override for runtime hosts; does not alter persisted settings.

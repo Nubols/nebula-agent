@@ -38,19 +38,19 @@ struct RuntimeModelInfo {
 const std::vector<ProviderDefinition>& built_in_providers();
 std::optional<ProviderDefinition> find_provider(const std::string& id);
 
-// OpenCode Go gateway base URL (NEBULA_OPENCODE_GO_BASE_URL override, otherwise the
+// OpenCode Go gateway base URL (NUBOLS_OPENCODE_GO_BASE_URL override, otherwise the
 // public zen/go endpoint).
 std::string opencode_go_base_url();
 
-// OpenRouter API base URL (NEBULA_OPENROUTER_BASE_URL override, otherwise
+// OpenRouter API base URL (NUBOLS_OPENROUTER_BASE_URL override, otherwise
 // https://openrouter.ai/api/v1).
 std::string openrouter_base_url();
 
-// Ollama's OpenAI-compatible base URL (NEBULA_OLLAMA_BASE_URL override,
+// Ollama's OpenAI-compatible base URL (NUBOLS_OLLAMA_BASE_URL override,
 // otherwise http://localhost:11434/v1).
 std::string ollama_base_url();
 
-// Models that Nebula can expose without querying a provider-specific catalog.
+// Models that Nubols can expose without querying a provider-specific catalog.
 const std::vector<RuntimeModelInfo>& built_in_runtime_models();
 
 std::optional<RuntimeModelInfo> find_built_in_runtime_model(const std::string& slug);

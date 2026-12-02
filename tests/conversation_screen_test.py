@@ -14,7 +14,7 @@ binary=str(Path(sys.argv[1]).resolve())
 profile='--profile' in sys.argv
 samples=[]
 for enabled in ([False,True]*3 if profile else [True]):
-    with tempfile.TemporaryDirectory(prefix='nebula-conversation-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-conversation-') as directory:
         root=Path(directory); state=root/'state'; (state/'chats').mkdir(parents=True)
         server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Provider)
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -23,9 +23,9 @@ for enabled in ([False,True]*3 if profile else [True]):
         for i in range(60): seed += [{'role':'user','content':f'SEED_{i}'},{'role':'assistant','content':f'SEED_REPLY_{i}\n' + 'some representative saved conversation text\n'*12}]
         (state/'chats/profile.json').write_text(json.dumps(seed))
         (state/'chats/profile.session').write_text(json.dumps({'cwd':directory,'project_root':directory,'workspace_root':directory}))
-        env={k:v for k,v in os.environ.items() if not k.startswith(('NEBULA_','LINENOISE_'))};env.update(HOME=directory,TERM='xterm-256color')
+        env={k:v for k,v in os.environ.items() if not k.startswith(('NUBOLS_','LINENOISE_'))};env.update(HOME=directory,TERM='xterm-256color')
         master,slave=pty.openpty();fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',24,100,0,0))
-        proc=subprocess.Popen([binary,'--continue','--workspace',directory,'--nebula-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
+        proc=subprocess.Popen([binary,'--continue','--workspace',directory,'--nubols-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
         output=bytearray();screen=Screen(100,24)
         decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
         def pump():

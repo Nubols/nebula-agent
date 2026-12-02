@@ -112,7 +112,7 @@ void ensure_windows_loaded(Registry& state) {
                 state.windows[key] = value;
 }
 
-// models.dev providers to search, in order, for a Nebula provider.
+// models.dev providers to search, in order, for a Nubols provider.
 std::vector<std::string> provider_registry_ids(const std::string& provider) {
     if (provider == "anthropic" || provider == "claude-agent")
         return {"anthropic"};
@@ -292,7 +292,7 @@ bool refresh_now(const std::string& url, bool force, const std::atomic<bool>* st
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "nebula-model-registry");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "nubols-model-registry");
     if (stop) {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
         curl_easy_setopt(curl, CURLOPT_XFERINFODATA, stop);
@@ -350,7 +350,7 @@ void configure_model_registry(const std::string& cache_directory) {
 }
 
 namespace {
-// The catalog entry for a Nebula provider and model, and the models.dev
+// The catalog entry for a Nubols provider and model, and the models.dev
 // provider it came from. Caller holds the registry mutex.
 std::pair<json, std::string> find_entry(Registry& state, const std::string& provider, const std::string& model) {
     ensure_loaded(state);
@@ -367,7 +367,7 @@ std::pair<json, std::string> find_entry(Registry& state, const std::string& prov
     return {json(), ""};
 }
 
-// Maps one models.dev price set onto Nebula's per-million rate fields.
+// Maps one models.dev price set onto Nubols' per-million rate fields.
 // Anthropic models also price one-hour cache writes, at twice the input rate
 // (https://platform.claude.com/docs/en/about-claude/pricing); the catalog's
 // single cache_write price is the five-minute rate.
@@ -501,7 +501,7 @@ std::string model_registry_source() {
 }
 
 void enable_model_registry_refresh(bool enabled) {
-    const char* setting = std::getenv("NEBULA_MODELS_FETCH");
+    const char* setting = std::getenv("NUBOLS_MODELS_FETCH");
     auto& worker = refresher();
     const std::lock_guard lock(worker.mutex);
     worker.enabled = enabled && !(setting && std::string(setting) == "0");
@@ -520,7 +520,7 @@ void model_registry_activity() {
     worker.attempted_at = now;
     if (worker.worker.joinable())
         worker.worker.join(); // The previous refresh has finished (running is false).
-    const char* configured = std::getenv("NEBULA_MODELS_URL");
+    const char* configured = std::getenv("NUBOLS_MODELS_URL");
     const std::string url = configured && *configured ? configured : kDefaultSource;
     worker.running = true;
     worker.worker = std::thread([url, &worker] {

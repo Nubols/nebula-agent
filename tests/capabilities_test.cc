@@ -21,7 +21,7 @@ static void write(const fs::path& p, const std::string& text) {
     std::ofstream(p) << text;
 }
 int main() {
-    char temp[] = "/tmp/nebula-capabilities-XXXXXX";
+    char temp[] = "/tmp/nubols-capabilities-XXXXXX";
     const auto path = mkdtemp(temp);
     check(path, "mkdtemp");
     fs::path root(path);
@@ -29,9 +29,9 @@ int main() {
     fs::create_directories(root / "one");
     fs::create_directories(root / "two");
     fs::current_path(root / "one");
-    write(root / ".nebula/agents/example.md", "global");
-    write(root / "one/.nebula/agents/example.md", "workspace");
-    write(root / "one/.nebula/rules/style.md", "first rules");
+    write(root / ".nubols/agents/example.md", "global");
+    write(root / "one/.nubols/agents/example.md", "workspace");
+    write(root / "one/.nubols/rules/style.md", "first rules");
     auto first = nebula::runtime::capabilities();
     check(first->agents.at("example").prompt == "workspace", "workspace overrides global agent");
     check(nebula::runtime::capabilities() == first, "unchanged snapshot reused");
@@ -40,37 +40,37 @@ int main() {
         if (s.kind == "agents" && s.name == "example")
             overridden = s.overridden.size() == 1;
     check(overridden, "overridden source retained");
-    write(root / "one/.nebula/skills/review/SKILL.md",
+    write(root / "one/.nubols/skills/review/SKILL.md",
           "---\r\nname: review\r\ndescription: Review files\r\n---\r\nRead references/detail.md\n");
-    write(root / "one/.nebula/skills/review/references/detail.md", "not prompt content");
+    write(root / "one/.nubols/skills/review/references/detail.md", "not prompt content");
     auto second = nebula::runtime::capabilities();
     check(second != first && second->skills.count("review"), "new directory detected and CRLF skill parsed");
     check(first->skills.empty(), "previous snapshot remains immutable");
     check(second->skills.at("review").body.find("not prompt content") == std::string::npos, "references remain on disk");
-    write(root / "one/.nebula/skills/bad.md", "---\nname: bad\nname: duplicate\ndescription: bad\n---\nbody");
+    write(root / "one/.nubols/skills/bad.md", "---\nname: bad\nname: duplicate\ndescription: bad\n---\nbody");
     auto invalid = nebula::runtime::capabilities();
     check(invalid->diagnostics.size() == 1 && invalid->diagnostics[0].line == 3 && !invalid->skills.count("bad"),
           "malformed skill diagnostic has location");
-    write(root / "one/.nebula/skills/bad.md", "---\nname: bad\ndescription: \"unclosed\n---\nbody");
+    write(root / "one/.nubols/skills/bad.md", "---\nname: bad\ndescription: \"unclosed\n---\nbody");
     invalid = nebula::runtime::capabilities();
     check(invalid->diagnostics.size() == 1 && invalid->diagnostics[0].line == 3 &&
               invalid->diagnostics[0].message.find("unterminated") != std::string::npos,
           "unclosed quote rejected at exact field line");
-    write(root / "one/.nebula/skills/bad.md", "---\nname: bad\ndescription: [not, a, string]\n---\nbody");
+    write(root / "one/.nubols/skills/bad.md", "---\nname: bad\ndescription: [not, a, string]\n---\nbody");
     invalid = nebula::runtime::capabilities();
     check(!invalid->skills.count("bad") && invalid->diagnostics[0].line == 3, "collection cannot masquerade as skill description");
-    write(root / "one/.nebula/skills/bad.md", "---\nname: bad\ndescription: 'Review ''quoted'' text' # comment\n---\nbody");
+    write(root / "one/.nubols/skills/bad.md", "---\nname: bad\ndescription: 'Review ''quoted'' text' # comment\n---\nbody");
     invalid = nebula::runtime::capabilities();
     check(invalid->diagnostics.empty() && invalid->skills.at("bad").description == "Review 'quoted' text",
           "quoted scalars and trailing comments parsed");
-    write(root / "one/.nebula/rules/style.md", "changed rules");
+    write(root / "one/.nubols/rules/style.md", "changed rules");
     check(load_rules() == "changed rules", "rules reload on edit");
-    write(root / "one/.nebula/instructions/old.md", "old folder");
+    write(root / "one/.nubols/instructions/old.md", "old folder");
     check(load_rules() == "changed rules", "the former instructions/ folder is not read");
-    write(root / "one/.nebula/rules/style.md", "renamed rules");
-    fs::remove(root / "one/.nebula/agents/example.md");
+    write(root / "one/.nubols/rules/style.md", "renamed rules");
+    fs::remove(root / "one/.nubols/agents/example.md");
     check(load_agent_file("example")->prompt == "global", "deletion falls back to inherited agent");
-    write(root / "two/.nebula/agents/example.md", "other workspace");
+    write(root / "two/.nubols/agents/example.md", "other workspace");
     std::thread reader([&] {
         RunContext run;
         run.working_directory = (root / "two").string();
@@ -111,23 +111,23 @@ int main() {
           "rules command exposes ordered sources and scopes");
     (void)live;
     auto& manager = SessionManager::instance();
-    write(root / "one/.nebula/agents/live.md", "---\nmodel: old-model\nhooks:\n  - old-hook\n---\nold body");
+    write(root / "one/.nubols/agents/live.md", "---\nmodel: old-model\nhooks:\n  - old-hook\n---\nold body");
     manager.get_or_create("profile-reload", load_agent_file("live", (root / "one").string()));
     manager.set_cwd("profile-reload", (root / "one").string());
     const auto before = manager.get("profile-reload");
-    const auto previous_stamp = fs::last_write_time(root / "one/.nebula/agents/live.md");
-    write(root / "one/.nebula/agents/live.md", "---\nmodel: new-model\nhooks:\n  - new-hook\n---\nnew body");
-    fs::last_write_time(root / "one/.nebula/agents/live.md", previous_stamp);
+    const auto previous_stamp = fs::last_write_time(root / "one/.nubols/agents/live.md");
+    write(root / "one/.nubols/agents/live.md", "---\nmodel: new-model\nhooks:\n  - new-hook\n---\nnew body");
+    fs::last_write_time(root / "one/.nubols/agents/live.md", previous_stamp);
     const auto after = manager.get("profile-reload");
     check(before->agent->prompt == "old body" && after->agent->prompt == "new body" && after->agent->model == "new-model",
           "file profile updates without changing prior snapshot");
     check(manager.sessions_for_hook("old-hook").empty() &&
               manager.sessions_for_hook("new-hook") == std::vector<std::string>{"profile-reload"},
           "hook routing uses refreshed profile");
-    fs::remove(root / "one/.nebula/agents/live.md");
+    fs::remove(root / "one/.nubols/agents/live.md");
     check(manager.get("profile-reload")->agent->prompt == "new body", "removed named profile retains latest validated settings");
     manager.set_cwd("profile-reload", (root / "two").string());
-    write(root / "two/.nebula/agents/live.md", "second cwd body");
+    write(root / "two/.nubols/agents/live.md", "second cwd body");
     check(manager.get("profile-reload")->agent->prompt == "second cwd body", "profile follows session cwd");
     AgentDef inline_profile;
     inline_profile.name = "live";
@@ -136,20 +136,20 @@ int main() {
     check(manager.get("profile-reload")->agent->prompt == "explicit inline body", "inline name collision stays inline");
     manager.get_or_create("default-reload");
     manager.set_cwd("default-reload", (root / "one").string());
-    write(root / "one/.nebula/default-agent.md", "---\nsecurity_mode: full\n---\ndefault live body");
+    write(root / "one/.nubols/default-agent.md", "---\nsecurity_mode: full\n---\ndefault live body");
     check(manager.get("default-reload")->agent->prompt == "default live body", "new default profile detected after session creation");
     manager.set_security_mode("default-reload", SecurityMode::Sandbox);
-    write(root / "one/.nebula/default-agent.md", "changed default body");
+    write(root / "one/.nubols/default-agent.md", "changed default body");
     check(manager.get("default-reload")->security_mode == SecurityMode::Sandbox, "explicit security mode survives profile refresh");
-    fs::remove(root / "one/.nebula/default-agent.md");
+    fs::remove(root / "one/.nubols/default-agent.md");
     check(!manager.get("default-reload")->agent, "removed default profile restores defaults");
 
-    write(root / ".nebula/hooks.json", R"({"hooks":[{"name":"tick","event":"cron","every":"1m","prompt":"outer"}]})");
-    write(root / "one/.nebula/hooks.json", R"({"telegram_token":"${NEBULA_TEST_HOOK_TOKEN}","hooks":[
+    write(root / ".nubols/hooks.json", R"({"hooks":[{"name":"tick","event":"cron","every":"1m","prompt":"outer"}]})");
+    write(root / "one/.nubols/hooks.json", R"({"telegram_token":"${NUBOLS_TEST_HOOK_TOKEN}","hooks":[
         {"name":"tick","event":"cron","every":"2m","prompt":"inner"},
         {"name":"bad","event":"cron","every":"999999999d","prompt":"bad"},
         {"name":"bad-type","event":4,"prompt":"bad"}]})");
-    setenv("NEBULA_TEST_HOOK_TOKEN", "private-value", 1);
+    setenv("NUBOLS_TEST_HOOK_TOKEN", "private-value", 1);
     const auto hook_snapshot = nebula::runtime::capabilities((root / "one").string());
     check(hook_snapshot->hooks.hooks.size() == 1 && hook_snapshot->hooks.hooks[0].prompt == "inner",
           "closer named hook overrides inherited definition and malformed entries are excluded");
@@ -157,15 +157,15 @@ int main() {
     bool hook_override = false;
     for (const auto& source : hook_snapshot->sources)
         if (source.kind == "hooks" && source.name == "tick")
-            hook_override = source.path == (root / "one/.nebula/hooks.json").string() && source.overridden.size() == 1;
+            hook_override = source.path == (root / "one/.nubols/hooks.json").string() && source.overridden.size() == 1;
     check(hook_override, "hook provenance retains overridden definition");
-    check(hook_snapshot->hooks.telegram_token == "${NEBULA_TEST_HOOK_TOKEN}" &&
+    check(hook_snapshot->hooks.telegram_token == "${NUBOLS_TEST_HOOK_TOKEN}" &&
               load_hooks((root / "one").string()).telegram_token == "private-value",
           "catalog retains token reference, loader resolves environment");
-    write(root / "one/.nebula/hooks.json", R"({"hooks":[{"name":"tick","event":"cron","every":"3m","prompt":"edited"}]})");
+    write(root / "one/.nubols/hooks.json", R"({"hooks":[{"name":"tick","event":"cron","every":"3m","prompt":"edited"}]})");
     check(load_hooks((root / "one").string()).hooks[0].prompt == "edited" && hook_snapshot->hooks.hooks[0].prompt == "inner",
           "hook edits refresh without mutating prior snapshot");
-    fs::remove(root / "one/.nebula/hooks.json");
+    fs::remove(root / "one/.nubols/hooks.json");
     check(load_hooks((root / "one").string()).hooks[0].prompt == "outer", "hook deletion restores ancestor definition");
     check(load_hooks((root / "two").string()).hooks[0].prompt == "outer", "hook discovery is cwd scoped");
     fs::current_path(root.parent_path());
