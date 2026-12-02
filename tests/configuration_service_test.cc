@@ -94,18 +94,16 @@ int main(int argc, char**) {
         require(nebula::runtime::configure_defaults({{"token_budget_tokens", amount}}).contains("error"),
                 "budget cap applies to signed and unsigned amounts");
     }
-    require(nebula::runtime::configure_defaults(
-                {{"auto_compact_tokens", std::numeric_limits<unsigned long long>::max()}}).contains("error"),
+    require(nebula::runtime::configure_defaults({{"auto_compact_tokens", std::numeric_limits<unsigned long long>::max()}})
+                .contains("error"),
             "unsigned overflow is rejected");
     nebula::runtime::configure_defaults({{"reasoning_effort", "high"}, {"security_mode", "full"}, {"hooks", false}});
     auto defaults_before = nebula::runtime::configuration_defaults();
-    const auto prompt_only = nebula::runtime::save_configuration_document("agents", "default", "Prompt-only edit.\n",
-                                                                          "missing", (root / "project").string());
-    require(nebula::runtime::configuration_defaults() == defaults_before,
-            "prompt-only default agent edit preserves global defaults");
+    const auto prompt_only = nebula::runtime::save_configuration_document("agents", "default", "Prompt-only edit.\n", "missing",
+                                                                          (root / "project").string());
+    require(nebula::runtime::configuration_defaults() == defaults_before, "prompt-only default agent edit preserves global defaults");
     // Later checks expect no Default agent file.
-    require(nebula::runtime::delete_configuration_document("agents", "default", prompt_only.revision,
-                                                           (root / "project").string()),
+    require(nebula::runtime::delete_configuration_document("agents", "default", prompt_only.revision, (root / "project").string()),
             "prompt-only default agent document is removed");
     auto provenance = nebula::runtime::inspect_configuration("test");
     for (const auto* key : {"auto_compact_tokens", "security_mode", "hooks"})
