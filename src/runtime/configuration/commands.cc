@@ -339,7 +339,7 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
         while (settings >> setting) {
             bool valid = bool(settings >> value);
             if (valid && (setting == "auto-compact" || setting == "hooks" || setting == "token-budget" ||
-                          setting == "scroll-chat-on-turn-end" || setting == "conversation-screen")) {
+                          setting == "scroll-chat-on-turn-end" || setting == "conversation-screen" || setting == "hide-thinking")) {
                 valid = value == "on" || value == "off";
                 if (valid && setting == "auto-compact")
                     compact = value == "on";
@@ -347,8 +347,13 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
                     hooks = value == "on";
                 else if (valid)
                     numeric[setting == "token-budget"          ? "token_budget_enabled"
+                            : setting == "hide-thinking"       ? "hide_thinking"
                             : setting == "conversation-screen" ? "conversation_screen"
                                                                : "scroll_chat_on_turn_end"] = value == "on";
+            } else if (valid && setting == "security") {
+                valid = parse_security_mode(value).has_value();
+                if (valid)
+                    numeric["security_mode"] = value;
             } else if (valid && (setting == "budget-tokens" || setting == "compact-tokens")) {
                 try {
                     size_t end = 0;
@@ -364,7 +369,7 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
                 valid = false;
             if (!valid) {
                 text("Usage: /config [auto-compact on|off] [hooks on|off] [token-budget on|off] [scroll-chat-on-turn-end on|off] "
-                     "[conversation-screen on|off] [budget-tokens 50000..5000000] [compact-tokens >=100000]\n");
+                     "[conversation-screen on|off] [hide-thinking on|off] [security default|sandbox|full] [budget-tokens 50000..5000000] [compact-tokens >=100000]\n");
                 return result;
             }
         }
@@ -373,13 +378,13 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
         if (hooks)
             numeric["hooks"] = *hooks;
         if (!numeric.empty()) {
-            const auto applied = configure_session(chat, numeric);
+            const auto applied = configure_defaults(numeric);
             if (applied.contains("error")) {
                 text(applied["error"].get<std::string>() + "\n");
                 return result;
             }
         }
-        result.data = configuration_values(chat, messages);
+        result.data = configuration_defaults();
         return result;
     }
     if (name == "usage") {

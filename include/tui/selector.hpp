@@ -85,6 +85,7 @@ struct SettingRow {
     std::optional<long long> maximum;
     long long step = 1;
     std::string unit = "tokens";
+    std::vector<std::string> choices = {};
 };
 
 // Space toggles; Left/Right adjusts enabled numeric rows. Esc/Enter applies,

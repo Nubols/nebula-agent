@@ -43,6 +43,7 @@ Session persisted_session_snapshot(const std::string& chat_name) {
     }
     snapshot.reasoning_effort = runtime.value("reasoning_effort", "");
     snapshot.security_mode = load_session_security_mode(chat_name);
+    snapshot.inherited_security = snapshot.security_mode == SecurityMode::Default;
     snapshot.workspace_root = nebula_workspace_root();
     snapshot.cwd = load_session_cwd(chat_name);
     snapshot.cwd_updated_at_ms = load_session_cwd_updated_at_ms(chat_name);
@@ -63,8 +64,8 @@ Session persisted_session_snapshot(const std::string& chat_name) {
         snapshot.default_profile = snapshot.agent.has_value();
     }
 
-    if (snapshot.security_mode == SecurityMode::Default && snapshot.agent && snapshot.agent->security_mode)
-        snapshot.security_mode = *snapshot.agent->security_mode;
+    if (snapshot.inherited_security)
+        snapshot.security_mode = snapshot.agent ? snapshot.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
 
     snapshot.meta = load_session_meta(chat_name);
     return snapshot;
@@ -136,7 +137,7 @@ SessionExplanation explain_session(const std::string& chat_name) {
     out.purpose = sess->meta.purpose;
     out.status = sess->meta.status;
     out.terminal = sess->meta.terminal;
-    out.hooks_paused = !chat_name.empty() && load_session_hooks_paused(chat_name);
+    out.hooks_paused = !load_config().value("hooks_enabled", true) || (!chat_name.empty() && load_session_hooks_paused(chat_name));
     out.tools_count = sess->effective_tools_json().size();
     return out;
 }

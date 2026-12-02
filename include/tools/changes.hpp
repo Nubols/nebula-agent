@@ -14,6 +14,9 @@ json record_workspace_edit(const std::string& path, bool before_exists, const st
 json list_workspace_changes(const std::string& workspace_root, const std::string& session_name = "");
 json show_workspace_change(const std::string& workspace_root, const std::string& change_id);
 json mutate_workspace_change(const std::string& workspace_root, const std::string& change_id, const std::string& action);
+// One file's net diff across several of its changes: from the state before
+// `from_id` to the state after `to_id`, with three lines of context.
+json combined_workspace_patch(const std::string& workspace_root, const std::string& from_id, const std::string& to_id);
 
 // Creates a history-only notification for a user-initiated workspace change.
 // Persisting this record does not enqueue or run an agent turn.

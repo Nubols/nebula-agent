@@ -277,7 +277,7 @@ static LiveRenderFrame render_live_rows(const std::string& prompt, const std::ve
 // ---- Input reading ----
 
 enum class Key { Up, Down, Left, Right, Toggle, Enter, Escape, Cancel, Other };
-enum class LiveKey { Up, Down, Enter, Cancel, Stop, Hooks, Scope, Default, Refresh, Other };
+enum class LiveKey { Up, Down, Left, Right, Enter, Cancel, Stop, Hooks, Scope, Default, Refresh, Other };
 
 static int timed_byte(int fd, unsigned char& byte, int timeout_ms) {
     fd_set set;
@@ -384,7 +384,9 @@ static LiveKey read_live_key(int fd, int timeout_ms, int* shortcut = nullptr) {
     case Key::Cancel:
         return LiveKey::Cancel;
     case Key::Left:
+        return LiveKey::Left;
     case Key::Right:
+        return LiveKey::Right;
     case Key::Toggle:
     case Key::Other:
         return LiveKey::Other;
@@ -586,6 +588,10 @@ static LiveKey read_search_key(int fd, int timeout_ms, std::string& query, bool&
             return LiveKey::Up;
         case Key::Down:
             return LiveKey::Down;
+        case Key::Left:
+            return LiveKey::Left;
+        case Key::Right:
+            return LiveKey::Right;
         case Key::Escape:
         case Key::Cancel:
             // Esc clears an active query before it closes the picker.
@@ -681,8 +687,8 @@ LiveSelectResult live_select_rows(const std::string& prompt, const std::function
         const bool changed_scope = k == LiveKey::Scope && toggle_scope && on_scope;
         if (changed_scope)
             current_prompt = on_scope();
-        if (on_action && selectable(selected) && (k == LiveKey::Hooks || k == LiveKey::Stop || k == LiveKey::Default))
-            on_action(selected, k == LiveKey::Hooks ? 's' : k == LiveKey::Stop ? 'x' : 'd');
+        if (on_action && selectable(selected) && (k == LiveKey::Hooks || k == LiveKey::Stop || k == LiveKey::Default || k == LiveKey::Left || k == LiveKey::Right))
+            on_action(selected, k == LiveKey::Hooks ? 's' : k == LiveKey::Stop ? 'x' : k == LiveKey::Left ? '<' : k == LiveKey::Right ? '>' : 'd');
         auto next_rows = rows_fn();
         if (next_rows.empty()) {
             selected = -1;
@@ -715,6 +721,8 @@ LiveSelectResult live_select_rows(const std::string& prompt, const std::function
             break;
         case LiveKey::Up:
         case LiveKey::Down:
+        case LiveKey::Left:
+        case LiveKey::Right:
         case LiveKey::Default:
         case LiveKey::Refresh:
         case LiveKey::Other:
@@ -799,12 +807,14 @@ std::vector<SettingRow> settings_select(const std::string& prompt, const std::ve
         std::vector<LiveSelectRow> result;
         for (size_t i = 0; i < checked.size(); ++i) {
             LiveSelectRow row;
-            row.prefix = checked[i].enabled ? "[×] " : "[ ] ";
+            row.prefix = checked[i].choices.empty() ? (checked[i].enabled ? "[×] " : "[ ] ") : "    ";
             const auto& setting = checked[i];
             row.title = setting.label;
             row.bold = !setting.show_value && setting.enabled;
             row.status_color = c(static_cast<int>(i) == current ? kWhite : kGray);
-            if (setting.enabled && setting.show_value && setting.numeric) {
+            if (!setting.choices.empty())
+                row.status = "< " + setting.choices.at(static_cast<size_t>(setting.value)) + " >";
+            else if (setting.enabled && setting.show_value && setting.numeric) {
                 auto value = std::to_string(setting.value);
                 if (setting.value >= 1000000) {
                     value = std::to_string(setting.value / 1000000);
@@ -847,7 +857,10 @@ std::vector<SettingRow> settings_select(const std::string& prompt, const std::ve
             }
         }
         const int previous = current;
-        if (key == Key::Toggle)
+        if (!setting.choices.empty() && (key == Key::Left || key == Key::Right || key == Key::Toggle)) {
+            const auto count = static_cast<long long>(setting.choices.size());
+            setting.value = (setting.value + (key == Key::Left ? count - 1 : 1)) % count;
+        } else if (key == Key::Toggle)
             checked[current].enabled = !checked[current].enabled;
         if (key == Key::Up)
             current = current ? current - 1 : static_cast<int>(checked.size()) - 1;

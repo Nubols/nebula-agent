@@ -75,7 +75,8 @@ for enabled in (False,True):
             views.append(view)
             send('/config conversation-screen '+('off' if enabled else 'on')+'\r')
             wait(lambda:json.loads((state/'config.json').read_text())['conversation_screen'] is (not enabled))
-            wait(lambda:json.loads((state/'chats/parity.session').read_text()).get('conversation_screen') is (not enabled))
+            # A global setting: the chat keeps no value of its own.
+            assert json.loads((state/'chats/parity.session').read_text()).get('conversation_screen') is None
             send('/exit\r');wait(lambda:b'Exiting...' in output);assert proc.wait(timeout=5)==0
             # A fresh process and unnamed chat inherit the saved app default.
             os.close(master)

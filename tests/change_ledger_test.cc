@@ -98,6 +98,15 @@ int main() {
     require(reverted.value("ok", false) && read_file(file) == "before\r\nsecond\r\n", "revert restores the exact preimage");
     json unreverted = mutate_workspace_change(workspace.string(), id, "unrevert");
     require(unreverted.value("ok", false) && read_file(file) == "after\r\nsecond\r\n", "unrevert restores the exact postimage");
+    // Several edits of one file read as one net diff.
+    const json second_edit = handle_edit_file({{"path", file.string()}, {"old_text", "second"}, {"new_text", "middle"}}, context);
+    const json third_edit = handle_edit_file({{"path", file.string()}, {"old_text", "middle"}, {"new_text", "final"}}, context);
+    const json combined = combined_workspace_patch("", second_edit["change"].value("id", ""), third_edit["change"].value("id", ""));
+    const std::string net = combined.value("patch", "");
+    require(combined.value("ok", false) && net.find("-second") != std::string::npos && net.find("+final") != std::string::npos &&
+                net.find("middle") == std::string::npos,
+            "a run of edits combines into the file's net diff: " + combined.dump());
+    require(combined_workspace_patch("", id, "missing").contains("error"), "an unknown change is refused");
 
     json passive = passive_workspace_change_event(id, "revert", reverted.value("change", json::object()));
     require(passive.value("role", "") == "event" && passive.value("passive", false) && passive.value("silent", false) &&

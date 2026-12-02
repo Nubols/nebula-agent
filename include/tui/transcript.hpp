@@ -29,6 +29,8 @@ void render_event_output(const std::string& text);
 void render_user_message(const std::string& text);
 void render_assistant_message(const std::string& text);
 void render_thinking_message(const std::string& text);
+// /config "Hide thinking": saved thinking is not shown either.
+void set_thinking_hidden(bool hidden);
 void render_event_message(const std::string& hook, const std::string& source, const std::string& text);
 // A notice (a background terminal or subagent finished), shown like a hook.
 void render_notice_message(const json& message);

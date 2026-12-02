@@ -18,6 +18,10 @@
 #include <filesystem>
 #include <unordered_set>
 
+SecurityMode default_security_mode() {
+    return parse_security_mode(load_config().value("security_mode", "default")).value_or(SecurityMode::Default);
+}
+
 // ── Session ───────────────────────────────────────────────────────────────────
 
 static std::vector<std::string> json_string_vector(const json& value) {
@@ -66,6 +70,14 @@ std::string Session::check_permission(const std::string& tool_name) const {
 std::string Session::effective_provider() const {
     if (provider.empty() && model.empty() && agent && agent->model)
         return resolve_runtime_model(*agent->model).provider;
+    if (provider.empty() && model.empty()) {
+        // A configured default model with no provider, as in a hand-edited
+        // config.json, takes the provider its id names ("opencode-go/...").
+        const auto cfg = load_config();
+        if (cfg.value("provider", "").empty() && !cfg.value("model", "").empty())
+            if (const auto route = resolve_runtime_model(cfg.value("model", "")); !route.provider.empty())
+                return route.provider;
+    }
     const auto configured = provider.empty() ? load_config().value("provider", "") : provider;
     return configured == "codex" ? "openai-chatgpt" : configured;
 }
@@ -75,6 +87,12 @@ std::string Session::effective_url() const {
         return "https://api.openai.com/v1/responses";
     if (url.empty() && model.empty() && agent && agent->model)
         return resolve_runtime_model(*agent->model).url;
+    if (url.empty() && model.empty()) {
+        const auto cfg = load_config();
+        if (cfg.value("provider", "").empty() && cfg.value("url", "").empty() && !cfg.value("model", "").empty())
+            if (const auto route = resolve_runtime_model(cfg.value("model", "")); !route.url.empty())
+                return route.url;
+    }
     return url.empty() ? config_get_url() : url;
 }
 
@@ -356,8 +374,8 @@ Session SessionManager::get_or_create(const std::string& chat_name, std::optiona
             session.default_profile = true;
         }
     }
-    if (session.inherited_security && session.agent && session.agent->security_mode)
-        session.security_mode = *session.agent->security_mode;
+    if (session.inherited_security)
+        session.security_mode = session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
     json filters = load_session_filters(chat_name);
     if (filters.contains("skills"))
         session.selected_skills = json_string_vector(filters["skills"]);
@@ -487,7 +505,7 @@ void SessionManager::refresh_persisted_settings(const std::string& chat_name) co
     }
     if ((changed("security_mode") || agent_changed) && candidate.inherited_security)
         candidate.security_mode =
-            candidate.agent ? candidate.agent->security_mode.value_or(SecurityMode::Default) : SecurityMode::Default;
+            candidate.agent ? candidate.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
     {
         std::lock_guard<std::mutex> lock(mtx_);
         auto live = sessions_.find(chat_name);
@@ -566,7 +584,7 @@ std::optional<Session> SessionManager::get(const std::string& chat_name) const {
         }
         if (session.inherited_security)
             session.security_mode =
-                session.agent ? session.agent->security_mode.value_or(SecurityMode::Default) : SecurityMode::Default;
+                session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
         // Cache the last resolved profile for deletion/error fallback. Update only
         // if no concurrent switch, cwd change, or newer resolution intervened.
         auto same_profile = [](const std::optional<AgentDef>& a, const std::optional<AgentDef>& b) {
@@ -584,6 +602,8 @@ std::optional<Session> SessionManager::get(const std::string& chat_name) const {
             }
         }
     }
+    if (session.inherited_security)
+        session.security_mode = session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
     return session;
 }
 
@@ -599,16 +619,18 @@ bool SessionManager::update(const std::string& chat_name, const std::function<vo
 void SessionManager::set_agent(const std::string& chat_name, AgentDef def) {
     refresh_persisted_settings(chat_name);
     const bool inherits_security = load_session_security_mode(chat_name) == SecurityMode::Default;
+    const auto inherited_mode = def.security_mode.value_or(default_security_mode());
     std::lock_guard<std::mutex> lock(mtx_);
     sessions_[chat_name].chat_name = chat_name;
     sessions_[chat_name].default_profile = false;
     sessions_[chat_name].inherited_security = inherits_security;
     if (inherits_security)
-        sessions_[chat_name].security_mode = def.security_mode.value_or(SecurityMode::Default);
+        sessions_[chat_name].security_mode = inherited_mode;
     sessions_[chat_name].agent = std::move(def);
 }
 
 void SessionManager::refresh_agent_profile(const std::string& name, const AgentDef& def, bool default_profile) {
+    const auto inherited_mode = def.security_mode.value_or(default_security_mode());
     std::unordered_set<std::string> inherited_security;
     for (const auto& chat_name : list()) {
         if (load_session_security_mode(chat_name) == SecurityMode::Default)
@@ -626,7 +648,7 @@ void SessionManager::refresh_agent_profile(const std::string& name, const AgentD
         session.default_profile = default_profile;
         session.inherited_security = inherited_security.count(chat_name) != 0;
         if (inherited_security.find(chat_name) != inherited_security.end())
-            session.security_mode = def.security_mode.value_or(SecurityMode::Default);
+            session.security_mode = inherited_mode;
     }
 }
 
@@ -643,12 +665,13 @@ void SessionManager::set_runtime(const std::string& chat_name, const std::string
 
 void SessionManager::set_security_mode(const std::string& chat_name, SecurityMode mode) {
     refresh_persisted_settings(chat_name);
+    const auto inherited_mode = default_security_mode();
     std::lock_guard<std::mutex> lock(mtx_);
     Session& session = sessions_[chat_name];
     session.chat_name = chat_name;
     session.inherited_security = mode == SecurityMode::Default;
     session.security_mode =
-        mode == SecurityMode::Default && session.agent && session.agent->security_mode ? *session.agent->security_mode : mode;
+        mode == SecurityMode::Default ? (session.agent ? session.agent->security_mode.value_or(inherited_mode) : inherited_mode) : mode;
     if (session.workspace_root.empty())
         session.workspace_root = nebula_workspace_root();
 }

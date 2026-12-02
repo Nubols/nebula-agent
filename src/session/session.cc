@@ -877,6 +877,20 @@ void save_session_numeric_settings(const std::string& chat_name, const json& set
         });
 }
 
+void clear_session_numeric_settings(const std::string& chat_name, const std::vector<std::string>& keys) {
+    auto drop = [&](json& doc) {
+        for (const auto& key : keys)
+            doc.erase(key);
+    };
+    if (is_transient_chat(chat_name)) {
+        std::lock_guard<std::mutex> lock(transient_state_mutex());
+        auto found = transient_usage_states().find(chat_name);
+        if (found != transient_usage_states().end())
+            drop(found->second);
+    } else
+        update_session_doc(chat_name, drop);
+}
+
 void save_session_auto_compact(const std::string& chat_name, bool enabled) {
     if (is_transient_chat(chat_name)) {
         std::lock_guard<std::mutex> lock(transient_state_mutex());

@@ -88,6 +88,7 @@ void print_session_info(const std::string& chat_name, std::size_t msg_count, int
     const char* rs = tui::c(tui::kReset);
 
     // ── Info line ─────────────────────────────────────────────────────────────
+    tui::set_thinking_hidden(load_config().value("hide_thinking", false));
     SessionExplanation explanation = explain_session(chat_name);
     std::string model = explanation.model.value.empty() ? config_get_model() : explanation.model.value;
     std::string effort = explanation.reasoning_effort.value.empty() ? load_config().value("reasoning_effort", "medium")
@@ -174,7 +175,7 @@ void print_session_info(const std::string& chat_name, std::size_t msg_count, int
     // TUI mode: show hooks the session's agent has claimed via hooks: [...]
     //           For the default session (no agent), show default:true hooks.
     if (!serve_mode) {
-        bool hooks_paused = !chat_name.empty() && load_session_hooks_paused(chat_name);
+        bool hooks_paused = !load_config().value("hooks_enabled", true) || (!chat_name.empty() && load_session_hooks_paused(chat_name));
         bool printed_header = false;
         for (auto& h : hooks_cfg.hooks) {
             bool show;

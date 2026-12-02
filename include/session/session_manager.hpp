@@ -22,6 +22,8 @@ using json = nlohmann::json;
 namespace nebula::runtime {
 struct CapabilityRule;
 }
+SecurityMode default_security_mode();
+
 struct Session {
     std::string chat_name;
     std::optional<AgentDef> agent;

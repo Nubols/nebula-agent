@@ -12,7 +12,9 @@ namespace {
 json default_agent_definition_json() {
     json out = {{"description", "Default session configuration"},
                 {"model", config_get_model()},
-                {"reasoning_effort", load_config().value("reasoning_effort", "medium")}};
+                {"reasoning_effort", load_config().value("reasoning_effort", "medium")},
+                {"security_mode", load_config().value("security_mode", "default")},
+                {"hide_thinking", load_config().value("hide_thinking", false)}};
 
     json tools = json::object();
     for (const auto& tool : nebula::runtime::available_tools_json()) {
@@ -131,6 +133,7 @@ json session_state_json(const std::string& chat_name) {
     // Also expose whether the value is an explicit session override so clients
     // can display inheritance without confusing it with the effective mode.
     out["security_mode"] = explanation.security_mode;
+    out["hide_thinking"] = load_config().value("hide_thinking", false);
     const SecurityMode persisted_security = load_session_security_mode(chat_name);
     out["security_mode_override"] =
         persisted_security == SecurityMode::Default ? json(nullptr) : json(security_mode_name(persisted_security));

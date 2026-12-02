@@ -82,7 +82,7 @@ for enabled in ([False,True]*3 if profile else [True]):
                 assert b'SHELL_MODE_OK' in output, 'shell terminal handoff restores the conversation view'
                 send('/config\r');wait(lambda:b'Full conversation screen' in output[begin:])
                 send(b'\x1b[B'*4+b' '+b'\x1b')
-                wait(lambda:json.loads((state/'chats/profile.session').read_text()).get('conversation_screen') is False)
+                wait(lambda:json.loads((state/'config.json').read_text()).get('conversation_screen') is False)
                 wait(lambda:b'\x1b[?1049l' in output)
             send('/exit\r');wait(lambda:b'Exiting...' in output);assert proc.wait(timeout=5)==0
             samples.append({'mode':'persistent' if enabled else 'normal','idle_kib':start_rss,'after_workload_kib':after_rss})

@@ -413,9 +413,11 @@ int main() {
         profile << "---\nmodel: persisted-profile-model\nsecurity_mode: sandbox\n---\n";
     }
     const SessionExplanation persisted_default = explain_session("persisted-default-profile");
-    require(persisted_default.model.value == "persisted-profile-model" && persisted_default.model.source == "agent" &&
-                persisted_default.security_mode == "sandbox" && !persisted_default.has_agent,
-            "an inactive default session resolves the default profile model and security");
+    // Default's model and security are the global /config ones; the file
+    // cannot override them.
+    require(persisted_default.model.value != "persisted-profile-model" && persisted_default.model.source != "agent" &&
+                persisted_default.security_mode != "sandbox" && !persisted_default.has_agent,
+            "an inactive default session follows the global model and security");
     std::filesystem::remove(default_profile_path);
 
     save_session_runtime("legacy-default-model", "codex", "https://example.invalid", "default", "medium");

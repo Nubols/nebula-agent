@@ -30,7 +30,8 @@ Scrolling up holds your review position while output arrives. Returning to the b
 | `/new`, `/chats` | Start or resume a conversation |
 | `/agent`, `/agents` | Show current profile or list profiles |
 | `/agent name`, `/agent default` | Switch profile or restore Default |
-| `/config`, `/security` | Session behavior and security |
+| `/config` | Global defaults for every chat: auto-compact, hooks, token budget, screen, security, hide thinking |
+| `/security` | This chat's security mode |
 | `/context`, `/compact` | Inspect context or summarize older history |
 | `/usage`, `/usage 30d`, `/usage costs` | Measured usage, subscription totals and estimated API costs |
 | `/skills`, `/mcps`, `/rules` | Capabilities and the active rules |
@@ -58,7 +59,7 @@ A session or subagent waiting for permission appears as Needs input in the sessi
 
 During turns, Nebula uses a scrollable alternate-screen view. Between turns it normally returns to native terminal history.
 
-Enable **Full conversation screen** in `/config`, or run `/config conversation-screen on`, to keep that view between turns. The preference saves for the session and as the default for new chats. Disable with `/config conversation-screen off`.
+Enable **Full conversation screen** in `/config`, or run `/config conversation-screen on`, to keep that view between turns. Like every `/config` setting, it applies to all chats. Disable with `/config conversation-screen off`.
 
 Finishing a turn normally preserves a scrolled-back review position. **Scroll chat on turn end** restores automatic scrolling at completion. Interactive shell commands and external draft editors temporarily use the normal terminal.
 

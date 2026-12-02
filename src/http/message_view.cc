@@ -32,7 +32,7 @@ static std::string clean_terminal_text(const std::string& input) {
     return output;
 }
 
-json collapse_messages_for_api(const json& raw) {
+json collapse_messages_for_api(const json& raw, bool hide_thinking) {
     json out = json::array();
     size_t i = 0;
 
@@ -78,9 +78,10 @@ json collapse_messages_for_api(const json& raw) {
         const size_t start_index = i;
         const size_t output_size = out.size();
         const std::string role = raw[i].value("role", "");
-        if (role == "event" &&
+        if ((role == "thinking" && hide_thinking) ||
+            (role == "event" &&
             (raw[i].value("silent", false) ||
-             (raw[i].value("hook", "") == "workspace" && raw[i].value("passive", false) && !raw[i].value("change_id", "").empty()))) {
+             (raw[i].value("hook", "") == "workspace" && raw[i].value("passive", false) && !raw[i].value("change_id", "").empty())))) {
             ++i;
             continue;
         }

@@ -10,16 +10,116 @@
 #include "session/session_manager.hpp"
 #include <cstdlib>
 #include <limits>
+#include <map>
 #include <stdexcept>
 
 namespace nebula::runtime {
 using json = nlohmann::json;
+json configuration_defaults() {
+    const auto cfg = load_config();
+    return {{"model", config_get_model()},
+            {"reasoning_effort", cfg.value("reasoning_effort", "medium")},
+            {"security_mode", cfg.value("security_mode", "default")},
+            {"hide_thinking", cfg.value("hide_thinking", false)},
+            {"auto_compact", cfg.value("auto_summarize", true)},
+            {"hooks", cfg.value("hooks_enabled", true)},
+            {"conversation_screen", cfg.value("conversation_screen", false)},
+            {"scroll_chat_on_turn_end", cfg.value("scroll_chat_on_turn_end", false)},
+            {"token_budget_enabled", cfg.value("run_token_budget_enabled", false)},
+            {"token_budget_tokens", cfg.value("run_max_total_tokens", 1000000LL)},
+            {"auto_compact_tokens", cfg.value("auto_compact_tokens", 250000LL)}};
+}
+
+json configure_defaults(const json& changes) {
+    if (!changes.is_object())
+        return {{"error", "changes must be an object"}};
+    const std::map<std::string, std::string> flags = {
+        {"auto_compact", "auto_summarize"}, {"hooks", "hooks_enabled"},
+        {"token_budget_enabled", "run_token_budget_enabled"}, {"conversation_screen", "conversation_screen"},
+        {"scroll_chat_on_turn_end", "scroll_chat_on_turn_end"}, {"hide_thinking", "hide_thinking"}};
+    json patch = json::object();
+    for (const auto& [key, value] : changes.items()) {
+        if (const auto flag = flags.find(key); flag != flags.end()) {
+            if (!value.is_boolean())
+                return {{"error", key + " must be a boolean"}};
+            patch[flag->second] = value;
+        } else if (key == "token_budget_tokens" || key == "auto_compact_tokens") {
+            if (!value.is_number_integer() ||
+                (value.is_number_unsigned() && value.get<unsigned long long>() > 5000000ULL))
+                return {{"error", key + " must be an integer in range"}};
+            const auto amount = value.get<long long>();
+            if (amount < (key == "token_budget_tokens" ? 50000 : 100000) || (key == "token_budget_tokens" && amount > 5000000))
+                return {{"error", key + " is out of range"}};
+            patch[key == "token_budget_tokens" ? "run_max_total_tokens" : key] = amount;
+        } else if (key == "reasoning_effort") {
+            if (!value.is_string() || (value != "default" && !valid_reasoning_effort(value.get<std::string>())))
+                return {{"error", "Invalid reasoning_effort"}};
+            patch[key] = value;
+        } else if (key == "security_mode") {
+            if (!value.is_string() || !parse_security_mode(value.get<std::string>()))
+                return {{"error", "Invalid security_mode"}};
+            if (value == "sandbox" && !nebula::platform::sandbox_supported())
+                return {{"error", "Sandbox mode is not available on this operating system"}};
+            patch[key] = value;
+        } else if (key == "model") {
+            if (!value.is_string() || value.get<std::string>().empty() || value == "default")
+                return {{"error", "Select a concrete default model"}};
+            const auto route = resolve_runtime_model(value.get<std::string>());
+            patch["provider"] = route.provider;
+            patch["url"] = route.url;
+            patch["model"] = route.slug;
+        } else
+            return {{"error", "Unsupported global setting: " + key}};
+    }
+    update_config([&](json& cfg) {
+        for (const auto& [key, value] : patch.items()) {
+            if (key == "reasoning_effort" && value == "default")
+                cfg.erase(key);
+            else
+                cfg[key] = value;
+        }
+        if (changes.contains("model"))
+            cfg.erase("protocol");
+    });
+    // A global setting applies to every chat: values chats kept for
+    // themselves (older /config versions saved them per chat) are dropped.
+    std::vector<std::string> per_chat;
+    for (const auto* key : {"auto_compact", "conversation_screen", "scroll_chat_on_turn_end", "token_budget_enabled",
+                            "token_budget_tokens", "auto_compact_tokens"})
+        if (changes.contains(key))
+            per_chat.emplace_back(key);
+    if (changes.contains("hooks"))
+        per_chat.emplace_back("hooks_paused");
+    if (!per_chat.empty())
+        for (const auto& chat : list_chats()) {
+            clear_session_numeric_settings(chat, per_chat);
+            SessionManager::instance().update(chat, [&](Session& session) {
+                for (const auto& key : per_chat) {
+                    if (key == "auto_compact")
+                        session.auto_compact.reset();
+                    else if (key == "conversation_screen")
+                        session.conversation_screen.reset();
+                    else if (key == "scroll_chat_on_turn_end")
+                        session.scroll_chat_on_turn_end.reset();
+                    else if (key == "token_budget_enabled")
+                        session.token_budget_enabled.reset();
+                    else if (key == "token_budget_tokens")
+                        session.token_budget_tokens.reset();
+                    else if (key == "auto_compact_tokens")
+                        session.auto_compact_tokens.reset();
+                }
+            });
+        }
+    return configuration_defaults();
+}
+
 json configuration_values(const std::string& chat, const json& messages) {
     const auto session = SessionManager::instance().get_or_create(chat);
     const auto cfg = load_config();
     const auto context = context_snapshot(chat, messages);
-    return {{"auto_compact", context.value("auto_summarize", true)},
-            {"hooks", !load_session_hooks_paused(chat)},
+    return {{"hide_thinking", cfg.value("hide_thinking", false)},
+            {"auto_compact", context.value("auto_summarize", true)},
+            {"hooks", cfg.value("hooks_enabled", true) && !load_session_hooks_paused(chat)},
             {"conversation_screen", session.conversation_screen.value_or(cfg.value("conversation_screen", false))},
             {"scroll_chat_on_turn_end", session.scroll_chat_on_turn_end.value_or(cfg.value("scroll_chat_on_turn_end", false))},
             {"token_budget_enabled", session.token_budget_enabled.value_or(cfg.value("run_token_budget_enabled", false))},
