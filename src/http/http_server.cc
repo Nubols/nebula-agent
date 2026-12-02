@@ -1155,16 +1155,13 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             res.set_content("bad json", "text/plain");
             return;
         }
-        auto mode = parse_security_mode(body.value("mode", ""));
-        if (!mode) {
+        const std::string chat_name = req.matches[1];
+        const auto configured = nebula::runtime::configure_session(chat_name, {{"security_mode", body.value("mode", json())}});
+        if (configured.contains("error")) {
             res.status = 400;
-            res.set_content("mode must be default, sandbox, or full", "text/plain");
+            res.set_content(configured.dump(), "application/json");
             return;
         }
-        const std::string chat_name = req.matches[1];
-        SessionManager::instance().get_or_create(chat_name);
-        SessionManager::instance().set_security_mode(chat_name, *mode);
-        save_session_security_mode(chat_name, *mode);
         json state = session_state_json(chat_name);
         state["ok"] = true;
         res.set_content(state.dump(), "application/json");
@@ -1183,17 +1180,8 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             return;
         }
 
-        const std::string effort = body.value("effort", "");
-        if (effort != "default" && !valid_reasoning_effort(effort)) {
-            res.status = 400;
-            res.set_content("effort must be default, none, minimal, low, medium, high, "
-                            "xhigh, or max",
-                            "text/plain");
-            return;
-        }
-
         const std::string chat_name = req.matches[1];
-        const auto configured = nebula::runtime::configure_session(chat_name, {{"reasoning_effort", effort}});
+        const auto configured = nebula::runtime::configure_session(chat_name, {{"reasoning_effort", body.value("effort", json())}});
         if (configured.contains("error")) {
             res.status = 400;
             res.set_content(configured.dump(), "application/json");
@@ -1689,46 +1677,37 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         // endpoints (for example PUT /cwd) intentionally create it. The message
         // history, rather than the in-memory SessionManager entry, is therefore
         // the source of truth for whether this is the first user turn.
-        auto maybe_agent = resolve_agent_from_request(body, load_session_cwd(chat_name));
+        // Validate the complete settings batch before creating or updating a session.
         const bool is_first_turn = load_chat(chat_name).empty();
+        json settings = json::object();
+        if (is_first_turn)
+            for (const auto* key : {"security_mode", "reasoning_effort", "model"})
+                if (body.contains(key)) {
+                    if (const auto error = nebula::runtime::validate_configuration_setting(key, body[key]); !error.empty()) {
+                        res.status = 400;
+                        res.set_content(json{{"error", error}}.dump(), "application/json");
+                        return;
+                    }
+                    settings[key] = body[key];
+                }
+        const auto selected = settings.contains("model") && settings["model"] != "default"
+                                  ? resolve_runtime_model(settings["model"].get<std::string>())
+                                  : RuntimeModelInfo{};
+        auto maybe_agent = resolve_agent_from_request(body, load_session_cwd(chat_name));
         SessionManager::instance().get_or_create(chat_name, maybe_agent);
         if (is_first_turn && maybe_agent)
             save_session_agent(chat_name, maybe_agent->name, "");
-        if (is_first_turn && body.contains("security_mode")) {
-            auto mode = parse_security_mode(body.value("security_mode", ""));
-            if (!mode) {
-                res.status = 400;
-                res.set_content("security_mode must be default, sandbox, or full", "text/plain");
-                return;
-            }
-            SessionManager::instance().set_security_mode(chat_name, *mode);
-            save_session_security_mode(chat_name, *mode);
+        if (settings.contains("model")) {
+            nebula::runtime::configure_model_selection(chat_name, selected.provider, selected.url, selected.slug);
+            settings.erase("model");
         }
-        if (is_first_turn && body.contains("reasoning_effort")) {
-            const std::string effort = body.value("reasoning_effort", "");
-            if (!valid_reasoning_effort(effort)) {
-                res.status = 400;
-                res.set_content("reasoning_effort must be none, minimal, low, medium, "
-                                "high, xhigh, or max",
-                                "text/plain");
-                return;
-            }
-            const auto configured = nebula::runtime::configure_session(chat_name, {{"reasoning_effort", effort}});
+        if (!settings.empty()) {
+            const auto configured = nebula::runtime::configure_session(chat_name, settings);
             if (configured.contains("error")) {
                 res.status = 400;
                 res.set_content(configured.dump(), "application/json");
                 return;
             }
-        }
-        if (is_first_turn && body.contains("model")) {
-            if (!body["model"].is_string() || body["model"].get<std::string>().empty()) {
-                res.status = 400;
-                res.set_content("model must be a non-empty string", "text/plain");
-                return;
-            }
-            const std::string model = body["model"].get<std::string>();
-            const RuntimeModelInfo selected = model == "default" ? RuntimeModelInfo{} : resolve_runtime_model(model);
-            nebula::runtime::configure_model_selection(chat_name, selected.provider, selected.url, selected.slug);
         }
 
         auto pipe = std::make_shared<EventChannel>();

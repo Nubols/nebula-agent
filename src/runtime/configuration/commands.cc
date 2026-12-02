@@ -30,7 +30,7 @@ bool frontmatter_trimmed_empty(const std::string& text) {
 namespace nebula::runtime {
 static const std::vector<std::pair<std::string, std::string>>& builtins() {
     static const std::vector<std::pair<std::string, std::string>> entries = {
-        {"config", "Configure session limits and hooks"},
+        {"config", "Configure global defaults"},
         {"context", "Show context window usage and settings"},
         {"usage", "Show daily usage: /usage [1d..3650d] [costs]"},
         {"compact", "Summarize part of the chat into session memory: /compact [guidance]"},
@@ -351,15 +351,12 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
                             : setting == "conversation-screen" ? "conversation_screen"
                                                                : "scroll_chat_on_turn_end"] = value == "on";
             } else if (valid && setting == "security") {
-                valid = parse_security_mode(value).has_value();
-                if (valid)
-                    numeric["security_mode"] = value;
+                numeric["security_mode"] = value;
             } else if (valid && (setting == "budget-tokens" || setting == "compact-tokens")) {
                 try {
                     size_t end = 0;
                     const auto amount = std::stoll(value, &end);
-                    valid = end == value.size() && amount >= (setting == "budget-tokens" ? 50000 : 100000) &&
-                            (setting != "budget-tokens" || amount <= 5000000);
+                    valid = end == value.size();
                     if (valid)
                         numeric[setting == "budget-tokens" ? "token_budget_tokens" : "auto_compact_tokens"] = amount;
                 } catch (...) {
@@ -459,21 +456,17 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
             field("Directory", {resolved});
         }
     } else if (name == "security") {
-        auto mode = parse_security_mode(args);
-        if (!mode)
-            text("Usage: /security default|sandbox|full\n");
-        else {
-            configure_session(chat, {{"security_mode", security_mode_name(*mode)}});
-            field("Security", {security_mode_name(*mode)});
-        }
+        const auto applied = configure_session(chat, {{"security_mode", args}});
+        if (applied.contains("error"))
+            text(applied["error"].get<std::string>() + "\nUsage: /security default|sandbox|full\n");
+        else
+            field("Security", {security_mode_name(*parse_security_mode(args))});
     } else if (name == "effort") {
-        if (args != "default" && !valid_reasoning_effort(args))
-            text("Usage: /effort none|minimal|low|medium|high|xhigh|max|default\n");
-        else {
-            configure_session(chat, {{"reasoning_effort", args}});
-            if (args != "default")
-                field("Effort", {args});
-        }
+        const auto applied = configure_session(chat, {{"reasoning_effort", args}});
+        if (applied.contains("error"))
+            text(applied["error"].get<std::string>() + "\nUsage: /effort none|minimal|low|medium|high|xhigh|max|default\n");
+        else if (args != "default")
+            field("Effort", {args});
     } else if (name == "agent" || name == "agents") {
         if (name == "agents" && !args.empty()) {
             text("Usage: /agents (no args shows list)\n");

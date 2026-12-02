@@ -30,6 +30,36 @@ json configuration_defaults() {
             {"auto_compact_tokens", cfg.value("auto_compact_tokens", 250000LL)}};
 }
 
+std::string validate_configuration_setting(const std::string& key, const json& value) {
+    if (key == "auto_compact" || key == "hooks" || key == "token_budget_enabled" || key == "scroll_chat_on_turn_end" ||
+        key == "conversation_screen" || key == "hide_thinking") {
+        if (!value.is_boolean())
+            return key + " must be a boolean";
+    } else if (key == "token_budget_tokens" || key == "auto_compact_tokens") {
+        if (!value.is_number_integer() ||
+            (value.is_number_unsigned() &&
+             value.get<unsigned long long>() > static_cast<unsigned long long>(std::numeric_limits<long long>::max())))
+            return key + " must be an integer in range";
+        const auto amount = value.get<long long>();
+        if (amount < (key == "token_budget_tokens" ? 50000 : 100000) || (key == "token_budget_tokens" && amount > 5000000))
+            return key + " is out of range";
+    } else if (key == "security_mode") {
+        const auto mode = value.is_string() ? parse_security_mode(value.get<std::string>()) : std::nullopt;
+        if (!mode)
+            return "Invalid security_mode";
+        if (*mode == SecurityMode::Sandbox && !nebula::platform::sandbox_supported())
+            return "Sandbox mode is not available on this operating system; use default or full";
+    } else if (key == "reasoning_effort") {
+        if (!value.is_string() || (value != "default" && !valid_reasoning_effort(value.get<std::string>())))
+            return "Invalid reasoning_effort";
+    } else if (key == "model") {
+        if (!value.is_string() || value.get<std::string>().empty())
+            return "model must be a non-empty string";
+    } else
+        return "Unsupported setting: " + key;
+    return "";
+}
+
 json configure_defaults(const json& changes) {
     if (!changes.is_object())
         return {{"error", "changes must be an object"}};
@@ -41,29 +71,16 @@ json configure_defaults(const json& changes) {
                                                       {"hide_thinking", "hide_thinking"}};
     json patch = json::object();
     for (const auto& [key, value] : changes.items()) {
+        if (const auto error = validate_configuration_setting(key, value); !error.empty())
+            return {{"error", error}};
         if (const auto flag = flags.find(key); flag != flags.end()) {
-            if (!value.is_boolean())
-                return {{"error", key + " must be a boolean"}};
             patch[flag->second] = value;
         } else if (key == "token_budget_tokens" || key == "auto_compact_tokens") {
-            if (!value.is_number_integer() || (value.is_number_unsigned() && value.get<unsigned long long>() > 5000000ULL))
-                return {{"error", key + " must be an integer in range"}};
-            const auto amount = value.get<long long>();
-            if (amount < (key == "token_budget_tokens" ? 50000 : 100000) || (key == "token_budget_tokens" && amount > 5000000))
-                return {{"error", key + " is out of range"}};
-            patch[key == "token_budget_tokens" ? "run_max_total_tokens" : key] = amount;
-        } else if (key == "reasoning_effort") {
-            if (!value.is_string() || (value != "default" && !valid_reasoning_effort(value.get<std::string>())))
-                return {{"error", "Invalid reasoning_effort"}};
-            patch[key] = value;
-        } else if (key == "security_mode") {
-            if (!value.is_string() || !parse_security_mode(value.get<std::string>()))
-                return {{"error", "Invalid security_mode"}};
-            if (value == "sandbox" && !nebula::platform::sandbox_supported())
-                return {{"error", "Sandbox mode is not available on this operating system"}};
+            patch[key == "token_budget_tokens" ? "run_max_total_tokens" : key] = value;
+        } else if (key == "reasoning_effort" || key == "security_mode") {
             patch[key] = value;
         } else if (key == "model") {
-            if (!value.is_string() || value.get<std::string>().empty() || value == "default")
+            if (value == "default")
                 return {{"error", "Select a concrete default model"}};
             const auto route = resolve_runtime_model(value.get<std::string>());
             patch["provider"] = route.provider;
@@ -165,12 +182,12 @@ json inspect_configuration(const std::string& chat) {
                                                                               {"scroll_chat_on_turn_end", "scroll_chat_on_turn_end"},
                                                                               {"token_budget_enabled", "run_token_budget_enabled"},
                                                                               {"token_budget_tokens", "run_max_total_tokens"},
-                                                                              {"auto_compact_tokens", "context_limit"},
+                                                                              {"auto_compact_tokens", "auto_compact_tokens"},
                                                                               {"reasoning_effort", "reasoning_effort"}})
         sources[entry.first] = file_source(entry.second);
     if (session.agent && session.agent->auto_summarize)
         sources["auto_compact"] = agent_source(session);
-    if (session.agent && session.agent->context_limit)
+    if (session.agent && session.agent->context_limit && config_value_source("auto_compact_tokens").empty())
         sources["auto_compact_tokens"] = agent_source(session);
     if (session.agent && session.agent->reasoning_effort)
         sources["reasoning_effort"] = agent_source(session);
@@ -191,8 +208,10 @@ json inspect_configuration(const std::string& chat) {
     sources["agent"] = session.agent ? agent_source(session) : json{{"kind", "default"}, {"path", ""}};
     sources["security_mode"] = !session.inherited_security                     ? session_source(session)
                                : session.agent && session.agent->security_mode ? agent_source(session)
-                                                                               : json{{"kind", "default"}, {"path", ""}};
-    sources["hooks"] = load_session_hooks_paused(chat) ? session_source(session) : json{{"kind", "default"}, {"path", ""}};
+                                                                               : file_source("security_mode");
+    sources["hooks"] = load_config().value("hooks_enabled", true) && load_session_hooks_paused(chat)
+                           ? session_source(session)
+                           : file_source("hooks_enabled");
     json available = {{"agents", json::array()},
                       {"skills", json::array()},
                       {"mcps", json::array()},
@@ -271,27 +290,7 @@ json configure_session(const std::string& chat, const json& changes) {
     std::optional<AgentDef> agent;
     // Validate the entire request before saving or applying any field.
     for (const auto& [key, value] : changes.items()) {
-        if (key == "auto_compact" || key == "hooks" || key == "token_budget_enabled" || key == "scroll_chat_on_turn_end" ||
-            key == "conversation_screen") {
-            if (!value.is_boolean())
-                return {{"error", key + " must be a boolean"}};
-        } else if (key == "token_budget_tokens" || key == "auto_compact_tokens") {
-            if (!value.is_number_integer() ||
-                (value.is_number_unsigned() &&
-                 value.get<unsigned long long>() > static_cast<unsigned long long>(std::numeric_limits<long long>::max())))
-                return {{"error", key + " must be an integer"}};
-            const auto amount = value.get<long long>();
-            if (amount < (key == "token_budget_tokens" ? 50000 : 100000) || (key == "token_budget_tokens" && amount > 5000000))
-                return {{"error", key + " is out of range"}};
-        } else if (key == "security_mode") {
-            if (!value.is_string() || !parse_security_mode(value.get<std::string>()))
-                return {{"error", "Invalid security_mode"}};
-            if (!nebula::platform::sandbox_supported() && *parse_security_mode(value.get<std::string>()) == SecurityMode::Sandbox)
-                return {{"error", "Sandbox mode is not available on this operating system; use default or full"}};
-        } else if (key == "reasoning_effort") {
-            if (!value.is_string() || (value != "default" && !valid_reasoning_effort(value.get<std::string>())))
-                return {{"error", "Invalid reasoning_effort"}};
-        } else if (key == "agent") {
+        if (key == "agent") {
             if (!value.is_string() || value.get<std::string>().empty())
                 return {{"error", "agent must be a nonempty name"}};
             const auto name = value.get<std::string>();
@@ -303,8 +302,12 @@ json configure_session(const std::string& chat, const json& changes) {
                     return {{"error", "Agent not found: " + name}};
                 agent = found->second;
             }
-        } else
-            return {{"error", "Unsupported setting: " + key}};
+        } else {
+            if (key == "model" || key == "hide_thinking")
+                return {{"error", "Unsupported setting: " + key}};
+            if (const auto error = validate_configuration_setting(key, value); !error.empty())
+                return {{"error", error}};
+        }
     }
     json numeric = changes;
     for (const auto* key : {"hooks", "agent", "security_mode", "reasoning_effort"})

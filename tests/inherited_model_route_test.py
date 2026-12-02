@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 requests = []
@@ -90,6 +91,18 @@ with tempfile.TemporaryDirectory(prefix='nubols-inherited-route-') as directory:
                     break
                 except OSError:
                     time.sleep(.05)
+            for fields in ({'reasoning_effort': 'invalid'}, {'model': ''}):
+                request = urllib.request.Request(f'http://127.0.0.1:{port}/chat/rejected',
+                    data=json.dumps({'message': 'Must not run', 'security_mode': 'full', **fields}).encode(),
+                    headers={'Authorization': 'Bearer route-test', 'Content-Type': 'application/json'})
+                try:
+                    urllib.request.urlopen(request, timeout=10)
+                    raise AssertionError('Invalid first-turn settings accepted')
+                except urllib.error.HTTPError as error:
+                    assert error.code == 400, error.code
+                path = state / 'chats/rejected.session'
+                assert not path.exists() or 'security_mode' not in json.loads(path.read_text())
+            print('PASS: rejected first-turn settings do not persist security changes')
             catalog = urllib.request.Request(f'http://127.0.0.1:{port}/models',
                 headers={'Authorization': 'Bearer route-test'})
             with urllib.request.urlopen(catalog, timeout=10) as response:
