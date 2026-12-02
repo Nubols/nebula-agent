@@ -250,8 +250,8 @@ int main() {
                 "disjoint concurrent file-tool updates retained");
     // The Default agent shares model, effort and security with /config.
     const auto default_doc = read_configuration_document("agents", "Default");
-    save_configuration_document("agents", "Default",
-                                "---\nreasoning_effort: high\nsecurity_mode: full\n---\nBe brief.\n", default_doc.revision);
+    save_configuration_document("agents", "Default", "---\nreasoning_effort: high\nsecurity_mode: full\n---\nBe brief.\n",
+                                default_doc.revision);
     const auto global = load_config();
     require(global.value("reasoning_effort", "") == "high" && global.value("security_mode", "") == "full",
             "saving the Default agent's effort and security changes the global defaults");

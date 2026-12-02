@@ -15,7 +15,7 @@ json build_openai_responses_request(const json& agent_request, const json& setti
                                     const std::string& prompt_cache_key = "");
 
 json build_chatgpt_responses_request(const json& agent_request, const json& settings, remote::ToolNameMap* names = nullptr,
-                                    const std::string& affinity = "");
+                                     const std::string& affinity = "");
 
 // Generic OpenAI Responses-compatible source using provider API-key auth.
 // Codex uses the same wire adapter through its separate OAuth source.

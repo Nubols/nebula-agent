@@ -369,7 +369,8 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
                 valid = false;
             if (!valid) {
                 text("Usage: /config [auto-compact on|off] [hooks on|off] [token-budget on|off] [scroll-chat-on-turn-end on|off] "
-                     "[conversation-screen on|off] [hide-thinking on|off] [security default|sandbox|full] [budget-tokens 50000..5000000] [compact-tokens >=100000]\n");
+                     "[conversation-screen on|off] [hide-thinking on|off] [security default|sandbox|full] [budget-tokens "
+                     "50000..5000000] [compact-tokens >=100000]\n");
                 return result;
             }
         }

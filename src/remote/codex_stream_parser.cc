@@ -63,7 +63,8 @@ void CodexStreamParser::append_reasoning_item(std::vector<Event>& out, const jso
         emitted_reasoning.insert(item.value("id", item["encrypted_content"].get<std::string>())).second) {
         Event event;
         event.type = EventType::ResponsesReasoning;
-        event.protocol_data = {{"type", "reasoning"}, {"encrypted_content", item["encrypted_content"]},
+        event.protocol_data = {{"type", "reasoning"},
+                               {"encrypted_content", item["encrypted_content"]},
                                {"summary", item.value("summary", json::array())}};
         if (item.contains("id"))
             event.protocol_data["id"] = item["id"];

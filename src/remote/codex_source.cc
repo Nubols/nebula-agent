@@ -44,11 +44,11 @@ json convert_input(const json& messages, const remote::ToolNameMap& names, const
         // Opaque provider state is replayed only to the same provider/model, never as text.
         const auto state = msg.value("responses_state", json::object());
         if ((role == "assistant" || role == "tool_use") && settings.value("provider", "") == "openai-chatgpt" && state.is_object() &&
-            state.value("model", "") == settings.value("model", "") &&
-            state.value("provider", "") == settings.value("provider", "") && state.contains("items") && state["items"].is_array()) {
+            state.value("model", "") == settings.value("model", "") && state.value("provider", "") == settings.value("provider", "") &&
+            state.contains("items") && state["items"].is_array()) {
             for (const auto& item : state["items"])
-                if (item.is_object() && item.value("type", "") == "reasoning" &&
-                    item.contains("encrypted_content") && item["encrypted_content"].is_string())
+                if (item.is_object() && item.value("type", "") == "reasoning" && item.contains("encrypted_content") &&
+                    item["encrypted_content"].is_string())
                     input.push_back(item);
         }
         if (role == "user") {
@@ -156,9 +156,8 @@ BuiltCodexRequest build_responses_request(const json& agent_req, bool chatgpt_re
 
     remote::ToolNameMap names;
     cfg["provider"] = provider;
-    json req = chatgpt_request
-        ? build_chatgpt_responses_request(agent_req, cfg, &names, provider_session_affinity(sname))
-        : build_openai_responses_request_impl(agent_req, cfg, &names, "");
+    json req = chatgpt_request ? build_chatgpt_responses_request(agent_req, cfg, &names, provider_session_affinity(sname))
+                               : build_openai_responses_request_impl(agent_req, cfg, &names, "");
     return {std::move(req), std::move(names)};
 }
 
@@ -353,7 +352,7 @@ json build_openai_responses_request(const json& agent_request, const json& setti
 }
 
 json build_chatgpt_responses_request(const json& agent_request, const json& settings, remote::ToolNameMap* names,
-                                    const std::string& affinity) {
+                                     const std::string& affinity) {
     json cfg = settings;
     cfg["provider"] = "openai-chatgpt";
     // The persisted affinity ID is short and stable across turns, renames and child chats.

@@ -197,7 +197,8 @@ void print_session_info(const std::string& chat_name, std::size_t msg_count, int
     // TUI mode: show hooks the session's agent has claimed via hooks: [...]
     //           For the default session (no agent), show default:true hooks.
     if (!serve_mode) {
-        bool hooks_paused = !load_config().value("hooks_enabled", true) || (!chat_name.empty() && load_session_hooks_paused(chat_name));
+        bool hooks_paused =
+            !load_config().value("hooks_enabled", true) || (!chat_name.empty() && load_session_hooks_paused(chat_name));
         bool printed_header = false;
         for (auto& h : hooks_cfg.hooks) {
             bool show;

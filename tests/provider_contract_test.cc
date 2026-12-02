@@ -83,8 +83,8 @@ void cache_contracts() {
                 first["input"][1]["content"][0]["text"] == history["system"],
             "ChatGPT instructions follow tools in a cacheable initial developer message");
     require(first["prompt_cache_key"] == "session-affinity" && first["store"] == false && first["stream"] == true &&
-                first["include"] == json::array({"reasoning.encrypted_content"}) &&
-                !first.contains("tools") && !first.contains("previous_response_id"),
+                first["include"] == json::array({"reasoning.encrypted_content"}) && !first.contains("tools") &&
+                !first.contains("previous_response_id"),
             "ChatGPT preserves affinity and encrypted reasoning without stored server conversations");
     history["messages"].push_back({{"role", "assistant"}, {"content", "Done"}});
     history["messages"].push_back({{"role", "user"}, {"content", "Continue"}});
@@ -93,11 +93,13 @@ void cache_contracts() {
         require(first["input"][i].dump() == next["input"][i].dump(), "appending turns preserves the exact serialized prefix");
     require(first["prompt_cache_key"] == next["prompt_cache_key"], "routing stays stable between turns");
     require(build_chatgpt_responses_request(history, settings, nullptr, std::string(100, 'a'))["prompt_cache_key"]
-                .get<std::string>().size() <= 64, "cache keys stay within the API limit");
-    const json reasoning = {{"id", "rs_test"}, {"type", "reasoning"}, {"summary", json::array()},
-                            {"encrypted_content", "opaque-test-state"}};
-    history["messages"][1]["responses_state"] =
-        {{"model", "gpt-6.2-sol"}, {"provider", "openai-chatgpt"}, {"items", json::array({reasoning})}};
+                    .get<std::string>()
+                    .size() <= 64,
+            "cache keys stay within the API limit");
+    const json reasoning = {
+        {"id", "rs_test"}, {"type", "reasoning"}, {"summary", json::array()}, {"encrypted_content", "opaque-test-state"}};
+    history["messages"][1]["responses_state"] = {
+        {"model", "gpt-6.2-sol"}, {"provider", "openai-chatgpt"}, {"items", json::array({reasoning})}};
     const auto replay = build_chatgpt_responses_request(history, settings);
     save_chat("cache-replay", history["messages"]);
     auto reopened = history;
@@ -118,7 +120,8 @@ void cache_contracts() {
                 native["messages"].back()["content"].back()["cache_control"]["type"] == "ephemeral",
             "native Anthropic marks tools, system and conversation tail within its breakpoint budget");
     const auto gateway = build_anthropic_messages_request(fixture_request(), {{"model", "claude-sonnet-5-5"}, {"provider", "custom"}});
-    const auto custom_endpoint = build_anthropic_messages_request(fixture_request(),
+    const auto custom_endpoint = build_anthropic_messages_request(
+        fixture_request(),
         {{"model", "claude-sonnet-5-5"}, {"provider", "anthropic"}, {"url", "https://gateway.example/v1/messages"}});
     require(custom_endpoint.dump().find("cache_control") == std::string::npos,
             "custom Anthropic endpoints keep their existing request shape");

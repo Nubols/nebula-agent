@@ -375,7 +375,8 @@ Session SessionManager::get_or_create(const std::string& chat_name, std::optiona
         }
     }
     if (session.inherited_security)
-        session.security_mode = session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
+        session.security_mode =
+            session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
     json filters = load_session_filters(chat_name);
     if (filters.contains("skills"))
         session.selected_skills = json_string_vector(filters["skills"]);
@@ -603,7 +604,8 @@ std::optional<Session> SessionManager::get(const std::string& chat_name) const {
         }
     }
     if (session.inherited_security)
-        session.security_mode = session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
+        session.security_mode =
+            session.agent ? session.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
     return session;
 }
 
@@ -670,8 +672,9 @@ void SessionManager::set_security_mode(const std::string& chat_name, SecurityMod
     Session& session = sessions_[chat_name];
     session.chat_name = chat_name;
     session.inherited_security = mode == SecurityMode::Default;
-    session.security_mode =
-        mode == SecurityMode::Default ? (session.agent ? session.agent->security_mode.value_or(inherited_mode) : inherited_mode) : mode;
+    session.security_mode = mode == SecurityMode::Default
+                                ? (session.agent ? session.agent->security_mode.value_or(inherited_mode) : inherited_mode)
+                                : mode;
     if (session.workspace_root.empty())
         session.workspace_root = nebula_workspace_root();
 }

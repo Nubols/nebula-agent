@@ -33,10 +33,12 @@ json configuration_defaults() {
 json configure_defaults(const json& changes) {
     if (!changes.is_object())
         return {{"error", "changes must be an object"}};
-    const std::map<std::string, std::string> flags = {
-        {"auto_compact", "auto_summarize"}, {"hooks", "hooks_enabled"},
-        {"token_budget_enabled", "run_token_budget_enabled"}, {"conversation_screen", "conversation_screen"},
-        {"scroll_chat_on_turn_end", "scroll_chat_on_turn_end"}, {"hide_thinking", "hide_thinking"}};
+    const std::map<std::string, std::string> flags = {{"auto_compact", "auto_summarize"},
+                                                      {"hooks", "hooks_enabled"},
+                                                      {"token_budget_enabled", "run_token_budget_enabled"},
+                                                      {"conversation_screen", "conversation_screen"},
+                                                      {"scroll_chat_on_turn_end", "scroll_chat_on_turn_end"},
+                                                      {"hide_thinking", "hide_thinking"}};
     json patch = json::object();
     for (const auto& [key, value] : changes.items()) {
         if (const auto flag = flags.find(key); flag != flags.end()) {
@@ -44,8 +46,7 @@ json configure_defaults(const json& changes) {
                 return {{"error", key + " must be a boolean"}};
             patch[flag->second] = value;
         } else if (key == "token_budget_tokens" || key == "auto_compact_tokens") {
-            if (!value.is_number_integer() ||
-                (value.is_number_unsigned() && value.get<unsigned long long>() > 5000000ULL))
+            if (!value.is_number_integer() || (value.is_number_unsigned() && value.get<unsigned long long>() > 5000000ULL))
                 return {{"error", key + " must be an integer in range"}};
             const auto amount = value.get<long long>();
             if (amount < (key == "token_budget_tokens" ? 50000 : 100000) || (key == "token_budget_tokens" && amount > 5000000))

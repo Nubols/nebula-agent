@@ -65,7 +65,8 @@ Session persisted_session_snapshot(const std::string& chat_name) {
     }
 
     if (snapshot.inherited_security)
-        snapshot.security_mode = snapshot.agent ? snapshot.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
+        snapshot.security_mode =
+            snapshot.agent ? snapshot.agent->security_mode.value_or(default_security_mode()) : default_security_mode();
 
     snapshot.meta = load_session_meta(chat_name);
     return snapshot;

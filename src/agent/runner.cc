@@ -50,7 +50,6 @@ std::string error_display(const std::string& detail, bool markdown) {
     return out + (markdown ? "\n" : "");
 }
 
-
 constexpr auto kDraftCheckpointInterval = std::chrono::seconds(3);
 
 // The same stop flag reaches provider streams and cancellable tools.

@@ -501,8 +501,8 @@ public:
                     // The chat shows the provider's own JSON error, after the
                     // quota summary or the HTTP status.
                     const std::string shown = err.is_discarded() ? detail : raw_body;
-                    events.push(Event::error_event(quota ? *quota + "\n" + shown : "HTTP " + std::to_string(http_code) + ": " + shown, can_retry,
-                                                   retry_after_ms, static_cast<int>(http_code)));
+                    events.push(Event::error_event(quota ? *quota + "\n" + shown : "HTTP " + std::to_string(http_code) + ": " + shown,
+                                                   can_retry, retry_after_ms, static_cast<int>(http_code)));
                 } else {
                     auto evs = parser.finalize();
                     std::lock_guard lock(mtx);

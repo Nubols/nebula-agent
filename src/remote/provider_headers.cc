@@ -39,8 +39,7 @@ std::vector<std::string> provider_request_headers(const std::string& provider, c
     if (name == "openai-chatgpt") {
         if (chat_name.empty())
             return {};
-        return {"session-id: " + provider_session_affinity(chat_name),
-                "thread-id: " + load_or_create_session_opencode_id(chat_name)};
+        return {"session-id: " + provider_session_affinity(chat_name), "thread-id: " + load_or_create_session_opencode_id(chat_name)};
     }
     if (name != "opencode-go")
         return {};

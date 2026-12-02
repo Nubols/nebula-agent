@@ -80,8 +80,8 @@ json collapse_messages_for_api(const json& raw, bool hide_thinking) {
         const std::string role = raw[i].value("role", "");
         if ((role == "thinking" && hide_thinking) ||
             (role == "event" &&
-            (raw[i].value("silent", false) ||
-             (raw[i].value("hook", "") == "workspace" && raw[i].value("passive", false) && !raw[i].value("change_id", "").empty())))) {
+             (raw[i].value("silent", false) || (raw[i].value("hook", "") == "workspace" && raw[i].value("passive", false) &&
+                                                !raw[i].value("change_id", "").empty())))) {
             ++i;
             continue;
         }
