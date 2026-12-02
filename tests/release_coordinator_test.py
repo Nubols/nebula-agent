@@ -21,15 +21,18 @@ with tempfile.TemporaryDirectory(prefix="nubols-release-coordinator-") as direct
     archive.write_bytes(b"fixture archive")
     installer = root / "install.sh"
     installer.write_text("# fixture installer\n")
+    windows = root / "install.ps1"
+    windows.write_text("# fixture Windows installer\n")
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     metadata = {"version": version, "archive_sha256": checksum,
                 "installer_sha256": hashlib.sha256(installer.read_bytes()).hexdigest(),
+                "windows_installer_sha256": hashlib.sha256(windows.read_bytes()).hexdigest(),
                 "dirty": True}
     (payload / "SHA256SUMS").write_text(checksum + "  " + archive.name + "\n")
     (root / "latest.txt").write_text(version + "\n")
     (root / "release.json").write_text(json.dumps(metadata))
     assert release.candidate_at(root)[1] == metadata
-    for target in [archive, installer, payload / "SHA256SUMS", root / "latest.txt"]:
+    for target in [archive, installer, windows, payload / "SHA256SUMS", root / "latest.txt"]:
         original = target.read_bytes()
         target.write_bytes(original + b"changed")
         try:

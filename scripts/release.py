@@ -35,6 +35,9 @@ def candidate_at(path):
     installer = path / "install.sh"
     if hashlib.sha256(installer.read_bytes()).hexdigest() != metadata["installer_sha256"]:
         raise ValueError("Candidate installer changed after preparation")
+    windows = path / "install.ps1"
+    if hashlib.sha256(windows.read_bytes()).hexdigest() != metadata.get("windows_installer_sha256"):
+        raise ValueError("Candidate Windows installer is missing or changed after preparation")
     if (path / "latest.txt").read_text().strip() != version:
         raise ValueError("latest.txt differs from candidate version")
     return path, metadata, archive
@@ -106,7 +109,7 @@ def main():
         run("gh", "release", "create", tag, "--repo", args.repository, "--verify-tag",
             "--draft", "--title", "Nubols Agent " + tag + " (Linux x86_64)",
             "--notes-file", notes, archive, archive.parent / "SHA256SUMS",
-            path / "latest.txt", path / "install.sh")
+            path / "latest.txt", path / "install.sh", path / "install.ps1")
     return 0
 
 

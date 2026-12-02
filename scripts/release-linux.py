@@ -69,6 +69,9 @@ def main():
                'baseline_image': baseline, 'status': 'candidate-not-published'}
     shutil.copy2(ROOT / 'scripts/install.sh', output / 'install.sh')
     summary['installer_sha256'] = hashlib.sha256((output / 'install.sh').read_bytes()).hexdigest()
+    # Windows: installs the same release inside WSL (irm https://nubols.com/install.ps1 | iex).
+    shutil.copy2(ROOT / 'scripts/install.ps1', output / 'install.ps1')
+    summary['windows_installer_sha256'] = hashlib.sha256((output / 'install.ps1').read_bytes()).hexdigest()
     (output / 'release.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary))
 

@@ -15,6 +15,14 @@ curl -fsSL https://nubols.com/install.sh | bash
 nubols
 ```
 
+On **Windows**, run this in PowerShell. It installs Nubols in your default WSL
+distribution and adds a `nubols` command to Windows that runs it there, in the
+current folder:
+
+```powershell
+irm https://nubols.com/install.ps1 | iex
+```
+
 The installer adds `~/.local/bin` to supported shell startup files. Open a new
 terminal if `nubols` is not found. Run `nubols update` to install later releases.
 You can also download the archive and checksums from
