@@ -10,7 +10,7 @@ set -eu
 fail() { printf 'nubols installer: %s\n' "$*" >&2; exit 1; }
 prefix=${HOME:?HOME must be set}/.local
 default_base=https://nubols.com/releases/agent
-default_repo=https://github.com/nubols/nebula-agent.git
+default_repo=https://github.com/nubols/nubols-agent.git
 default_ref=main
 base=
 version=

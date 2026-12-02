@@ -1,6 +1,6 @@
 # Agent profiling
 
-Run from the `nebula-agent` checkout inside Linux or WSL. The ordinary suite
+Run from the `nubols-agent` checkout inside Linux or WSL. The ordinary suite
 uses **Python 3.9+ standard library, Make, and Linux `/proc`**. No pip packages,
 Node, cloud services, model credentials, or paid requests are needed. The agent
 keeps its existing build dependencies and production flags. No profiling

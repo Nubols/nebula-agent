@@ -243,7 +243,7 @@ void opencode_session_header_contract() {
     RunContextScope scope(std::move(context));
     const auto first = provider_request_headers("opencode-go", current_run_session_name());
     const auto second = provider_request_headers("opencode-go", current_run_session_name());
-    require(first.size() == 2 && first[0] == "User-Agent: nebula-agent/0.1" && first[1].rfind("x-opencode-session: ses_", 0) == 0,
+    require(first.size() == 2 && first[0] == "User-Agent: nubols-agent/0.1" && first[1].rfind("x-opencode-session: ses_", 0) == 0,
             "OpenCode Go requests include attribution and a session header");
     require(second == first, "OpenCode Go keeps one stable session header within a conversation");
     const auto headers = provider_request_headers("openai-chatgpt", current_run_session_name());

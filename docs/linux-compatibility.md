@@ -2,7 +2,7 @@
 
 This is the portable Agent release contract, not the requirements of every local
 build. Desktop adds GTK/WebKitGTK and native integration and has its own gate in
-nebula-tauri. Public artifact hosting is a separate publication step.
+nubols-desktop. Public artifact hosting is a separate publication step.
 
 ## Linux release baseline
 

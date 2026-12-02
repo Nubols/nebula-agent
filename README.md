@@ -4,7 +4,7 @@ Nubols is a local AI agent for your files and workflows. Bring your own model,
 work in the terminal, and let it explore a project, edit files and check results.
 It also supports batch tasks, subagents, skills, MCP servers and scheduled hooks.
 
-For a windowed interface, see [Nubols Desktop](https://github.com/Nubols/nebula-desktop).
+For a windowed interface, see [Nubols Desktop](https://github.com/Nubols/nubols-desktop).
 
 ## Get started
 
@@ -18,7 +18,7 @@ nubols
 The installer adds `~/.local/bin` to supported shell startup files. Open a new
 terminal if `nubols` is not found. Run `nubols update` to install later releases.
 You can also download the archive and checksums from
-[GitHub Releases](https://github.com/Nubols/nebula-agent/releases/latest).
+[GitHub Releases](https://github.com/Nubols/nubols-agent/releases/latest).
 
 ### Build from source
 

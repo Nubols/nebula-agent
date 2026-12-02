@@ -67,7 +67,7 @@ int main() {
     {
         // Never read or write the developer's own ~/.nubols (its config can
         // hide thinking, for example).
-        char isolated[] = "/tmp/nebula-agent-loop-XXXXXX";
+        char isolated[] = "/tmp/nubols-agent-loop-XXXXXX";
         const char* home = mkdtemp(isolated);
         require(home != nullptr, "create an isolated home");
         setenv("HOME", home, 1);
