@@ -1158,7 +1158,7 @@ void register_builtin_commands() {
                           if (selected[2].value != original[2].value)
                               command += " budget-tokens " + std::to_string(selected[2].value);
                           if (command != "/config")
-                              nebula::runtime::dispatch_session_command(chat, command, messages);
+                              run_session_command(command, messages);
                           tui::set_thinking_hidden(load_config().value("hide_thinking", false));
                           return CommandResult::Continue;
                       }});

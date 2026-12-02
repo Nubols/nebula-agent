@@ -3,6 +3,7 @@
 #include "runtime/configuration/capabilities.hpp"
 #include "runtime/configuration/commands.hpp"
 #include "runtime/configuration/configuration.hpp"
+#include "runtime/configuration/configuration_documents.hpp"
 #include "runtime/execution/run_service.hpp"
 #include "session/session.hpp"
 #include "session/session_manager.hpp"
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -77,6 +79,39 @@ int main(int argc, char**) {
         }
     }
     json history = json::array();
+    const json invalid_settings = {{"security_mode", 42}, {"reasoning_effort", false}, {"auto_compact_tokens", "100000"}};
+    for (const auto& [key, value] : invalid_settings.items()) {
+        const auto error = nebula::runtime::validate_configuration_setting(key, value);
+        require(!error.empty() && nebula::runtime::configure_defaults({{key, value}})["error"] == error &&
+                    nebula::runtime::configure_session("test", {{key, value}})["error"] == error,
+                "global and session mutations use the same validation errors");
+    }
+    require(nebula::runtime::configure_session("test", {{"hide_thinking", true}}).contains("error"),
+            "shared validation does not broaden session setting scope");
+    for (const auto& amount : {json(6000000LL), json(6000000ULL)}) {
+        require(!nebula::runtime::configure_defaults({{"auto_compact_tokens", amount}}).contains("error"),
+                "compact threshold accepts signed and unsigned amounts above the budget cap");
+        require(nebula::runtime::configure_defaults({{"token_budget_tokens", amount}}).contains("error"),
+                "budget cap applies to signed and unsigned amounts");
+    }
+    require(nebula::runtime::configure_defaults(
+                {{"auto_compact_tokens", std::numeric_limits<unsigned long long>::max()}}).contains("error"),
+            "unsigned overflow is rejected");
+    nebula::runtime::configure_defaults({{"reasoning_effort", "high"}, {"security_mode", "full"}, {"hooks", false}});
+    auto defaults_before = nebula::runtime::configuration_defaults();
+    const auto prompt_only = nebula::runtime::save_configuration_document("agents", "default", "Prompt-only edit.\n",
+                                                                          "missing", (root / "project").string());
+    require(nebula::runtime::configuration_defaults() == defaults_before,
+            "prompt-only default agent edit preserves global defaults");
+    // Later checks expect no Default agent file.
+    require(nebula::runtime::delete_configuration_document("agents", "default", prompt_only.revision,
+                                                           (root / "project").string()),
+            "prompt-only default agent document is removed");
+    auto provenance = nebula::runtime::inspect_configuration("test");
+    for (const auto* key : {"auto_compact_tokens", "security_mode", "hooks"})
+        require(provenance["sources"][key]["path"] == (root / ".nubols/config.json").string(),
+                "global compact, security and hooks report their config source");
+    nebula::runtime::configure_defaults({{"security_mode", "default"}, {"hooks", true}});
     auto switched = nebula::runtime::dispatch_session_command("test", "/agent configurer", history);
     require(switched.output.size() == 1 && switched.output[0].kind == "field" && switched.output[0].label == "Agent" &&
                 switched.output[0].values == std::vector<std::string>{"configurer"},

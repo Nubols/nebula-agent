@@ -169,8 +169,10 @@ ConfigurationDocument save_configuration_document(const std::string& kind, const
         json shared = json::object();
         if (agent->model)
             shared["model"] = *agent->model;
-        shared["reasoning_effort"] = agent->reasoning_effort.value_or("default");
-        shared["security_mode"] = security_mode_name(agent->security_mode.value_or(SecurityMode::Default));
+        if (agent->reasoning_effort)
+            shared["reasoning_effort"] = *agent->reasoning_effort;
+        if (agent->security_mode)
+            shared["security_mode"] = security_mode_name(*agent->security_mode);
         const auto applied = configure_defaults(shared);
         if (applied.contains("error"))
             throw DocumentError(DocumentFailure::Invalid, applied["error"].get<std::string>());

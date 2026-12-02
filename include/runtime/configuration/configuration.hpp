@@ -16,6 +16,8 @@ void configure_capability_selection(const std::string& chat, const std::string& 
                                     const std::optional<std::vector<std::string>>& selected);
 
 void configure_model_selection(const std::string& chat, const std::string& provider, const std::string& url, const std::string& model);
+// Returns an empty string when a shared setting is valid; never mutates state.
+std::string validate_configuration_setting(const std::string& key, const nlohmann::json& value);
 nlohmann::json configuration_defaults();
 nlohmann::json configure_defaults(const nlohmann::json& changes);
 nlohmann::json configuration_values(const std::string& chat, const nlohmann::json& messages);
