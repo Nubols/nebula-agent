@@ -23,13 +23,13 @@ void require(bool condition, const std::string& message) {
 } // namespace
 
 int main() {
-    char pattern[] = "/tmp/nebula-opencode-auth-test-XXXXXX";
+    char pattern[] = "/tmp/nubols-opencode-auth-test-XXXXXX";
     char* created = mkdtemp(pattern);
     require(created != nullptr, "create test directory");
     const fs::path root(created);
     fs::create_directory(root / "workspace");
     fs::current_path(root);
-    nebula::runtime::configure_paths({"workspace", "workspace/.nebula"});
+    nebula::runtime::configure_paths({"workspace", "workspace/.nubols"});
 
     require(!opencode_has_credentials(), "no credentials exist before a key is saved");
     require(opencode_api_key().empty(), "no key is reported before a key is saved");
@@ -38,8 +38,8 @@ int main() {
     require(opencode_has_credentials(), "credentials exist after saving a key");
     require(opencode_api_key() == "oc-go-test-key-123", "the saved key round-trips");
 
-    const fs::path token = root / "workspace" / ".nebula" / "oauth" / "opencode-go.json";
-    require(fs::is_regular_file(token), "the key is persisted beneath NEBULA_DIR/oauth");
+    const fs::path token = root / "workspace" / ".nubols" / "oauth" / "opencode-go.json";
+    require(fs::is_regular_file(token), "the key is persisted beneath NUBOLS_DIR/oauth");
     struct stat st;
     require(stat(token.c_str(), &st) == 0 && (st.st_mode & 0777) == 0600, "the key file is owner-only (0600)");
 

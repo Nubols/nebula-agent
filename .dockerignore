@@ -1,11 +1,11 @@
 .git
 .codex
-.nebula
+.nubols
 .env
 .env.*
 obj
-nebula
-nebulad
+nubols
+nubolsd
 profiling/build
 profiling/results
 **/__pycache__

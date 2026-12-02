@@ -38,7 +38,7 @@ binary = str(Path(sys.argv[1]).resolve())
 
 def run(kill):
     streaming.clear()
-    with tempfile.TemporaryDirectory(prefix='nebula-hangup-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-hangup-') as directory:
         root = Path(directory)
         state = root / 'state'
         state.mkdir()
@@ -49,13 +49,13 @@ def run(kill):
             port = available.getsockname()[1]
         (state / 'config.json').write_text(json.dumps({'port': port, 'model': 'mock-model', 'provider': 'mock',
                                                         'url': f'http://127.0.0.1:{provider.server_port}/agent'}))
-        env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+        env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
         env.update(HOME=directory, TERM='xterm-256color')
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
         # A new session makes the pty our controlling terminal, so closing it sends
         # SIGHUP exactly as closing a terminal window does.
-        process = subprocess.Popen([binary, '--workspace', directory, '--nebula-dir', str(state)],
+        process = subprocess.Popen([binary, '--workspace', directory, '--nubols-dir', str(state)],
                                    stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
         os.close(slave)
         output = bytearray()

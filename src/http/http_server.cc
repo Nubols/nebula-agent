@@ -619,7 +619,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             return;
         }
         static std::atomic<unsigned long> write_sequence{0};
-        const std::string temporary = ".nebula-write-" + std::to_string(getpid()) + "-" + std::to_string(++write_sequence);
+        const std::string temporary = ".nubols-write-" + std::to_string(getpid()) + "-" + std::to_string(++write_sequence);
         const int output = openat(directory, temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         if (output < 0) {
             close(directory);
@@ -758,7 +758,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         res.set_content(claude_cli_status().dump(), "application/json");
     });
 
-    // The OpenCode Go key is persisted by the runtime beneath NEBULA_DIR/oauth.
+    // The OpenCode Go key is persisted by the runtime beneath NUBOLS_DIR/oauth.
     svr.Get("/auth/opencode", [](const httplib::Request&, httplib::Response& res) {
         set_cors(res);
         res.set_content(json{{"authenticated", opencode_has_credentials()}}.dump(), "application/json");
@@ -983,7 +983,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         res.set_content(R"({"ok":true})", "application/json");
     });
 
-    // Workspace change history is backed by Nebula's private shadow Git
+    // Workspace change history is backed by Nubols' private shadow Git
     // ledger. These routes never operate on the user's repository metadata.
     svr.Get("/changes", [](const httplib::Request& req, httplib::Response& res) {
         set_cors(res);
@@ -1541,7 +1541,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
 
         res.set_header("Cache-Control", "no-cache");
         res.set_header("X-Accel-Buffering", "no");
-        res.set_header("X-Nebula-Replay-Policy", replay_tail ? "completed-tail" : "active-turn");
+        res.set_header("X-Nubols-Replay-Policy", replay_tail ? "completed-tail" : "active-turn");
         res.set_chunked_content_provider(
             "text/event-stream",
             [bus, stream_key, slot, reader = bus->subscribe(!replay_tail)](size_t, httplib::DataSink& sink) mutable -> bool {
@@ -1655,7 +1655,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
     // POST /chat/:name
     // Body: {
     //   "message":  "user input",
-    //   "agent":    "build",          // optional: name of .nebula/agents/<name>.md
+    //   "agent":    "build",          // optional: name of .nubols/agents/<name>.md
     //   "agent_md": "---\n...\n---\n" // optional: inline agent definition
     // }
     // On first use, agent / agent_md sets the session config.

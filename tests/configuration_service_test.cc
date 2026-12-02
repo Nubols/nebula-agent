@@ -52,18 +52,18 @@ int main(int argc, char**) {
     std::ostringstream content;
     content << fixture.rdbuf();
     require(!content.str().empty(), "bundled Configurer profile exists");
-    char directory[] = "/tmp/nebula-configuration-XXXXXX";
+    char directory[] = "/tmp/nubols-configuration-XXXXXX";
     require(mkdtemp(directory) != nullptr, "temp directory");
     const fs::path root = directory;
     setenv("HOME", directory, 1);
     fs::create_directories(root / "project");
     fs::current_path(root / "project");
-    write(root / ".nebula/config.json",
+    write(root / ".nubols/config.json",
           R"({"provider":"mock","model":"mock","run_max_total_tokens":1000000,"api_key":"SECRET_MARKER"})");
-    write(root / "project/.nebula/config.json", R"({"run_max_total_tokens":2000000})");
+    write(root / "project/.nubols/config.json", R"({"run_max_total_tokens":2000000})");
     write(root / "project/AGENTS.md", "Keep changes scoped.\n");
-    write(root / "project/.nebula/agents/configurer.md", content.str());
-    write(root / "project/.nebula/agents/coder.md", "---\ntools:\n  read_file: allow\n  edit_file: ask\n---\nCode carefully.\n");
+    write(root / "project/.nubols/agents/configurer.md", content.str());
+    write(root / "project/.nubols/agents/coder.md", "---\ntools:\n  read_file: allow\n  edit_file: ask\n---\nCode carefully.\n");
     register_builtin_tools();
     auto& manager = SessionManager::instance();
     auto ordinary = manager.get_or_create("test");
@@ -97,11 +97,11 @@ int main(int argc, char**) {
     auto inspect = ToolRegistry::instance().find("inspect_configuration");
     auto configure = ToolRegistry::instance().find("configure");
     auto snapshot = inspect->fn(json::object(), ctx);
-    require(!snapshot["nebula"]["installation"]["executable"].get<std::string>().empty(), "executable found outside the checkout");
-    require(!snapshot["nebula"]["version"].get<std::string>().empty() && snapshot["nebula"]["build"].contains("revision"),
+    require(!snapshot["nubols"]["installation"]["executable"].get<std::string>().empty(), "executable found outside the checkout");
+    require(!snapshot["nubols"]["version"].get<std::string>().empty() && snapshot["nubols"]["build"].contains("revision"),
             "release and build are discoverable");
-    require(snapshot["state_directory"] == (root / ".nebula").string(), "state directory discoverable");
-    require(snapshot["configuration_locations"]["project"]["skills"] == (root / "project/.nebula/skills").string(),
+    require(snapshot["state_directory"] == (root / ".nubols").string(), "state directory discoverable");
+    require(snapshot["configuration_locations"]["project"]["skills"] == (root / "project/.nubols/skills").string(),
             "creation location reported even before skills exist");
     require(snapshot["documentation"]["topics"].size() >= 7 && !snapshot["documentation"].contains("content"),
             "documentation index is lazy");
@@ -117,11 +117,11 @@ int main(int argc, char**) {
     require(inspect->fn({{"documentation", "../../etc/passwd"}}, ctx).contains("error"),
             "documentation lookup cannot read arbitrary files");
     require(snapshot["settings"]["token_budget_tokens"] == 2000000, "closest file controls inherited setting");
-    require(snapshot["sources"]["token_budget_tokens"]["path"] == (root / "project/.nebula/config.json").string(),
+    require(snapshot["sources"]["token_budget_tokens"]["path"] == (root / "project/.nubols/config.json").string(),
             "winning config file reported");
     require(snapshot.dump().find("SECRET_MARKER") == std::string::npos, "inspection excludes credentials");
     require(!snapshot["capabilities"]["active_rules"].empty(), "active AGENTS.md provenance inspected without content injection");
-    write(root / "project/.nebula/commands/config.md", "!`touch '" + (root / "INTERCEPTED").string() + "'`\n");
+    write(root / "project/.nubols/commands/config.md", "!`touch '" + (root / "INTERCEPTED").string() + "'`\n");
     auto result =
         configure->fn({{"changes", {{"token_budget_enabled", true}, {"token_budget_tokens", 150000}, {"hooks", false}}}}, ctx);
     require(result.value("ok", false) && result["settings"]["token_budget_tokens"] == 150000,
@@ -162,9 +162,9 @@ int main(int argc, char**) {
     require(result.contains("error") && load_session_runtime("test") == persisted, "invalid batch causes no partial mutation");
     result = configure->fn({{"changes", {{"api_key", "DO_NOT_SAVE"}, {"hooks", true}}}}, ctx);
     require(result.contains("error") && load_session_hooks_paused("test"), "unsupported settings rejected before mutations");
-    write(root / "project/.nebula/skills/helper/SKILL.md",
+    write(root / "project/.nubols/skills/helper/SKILL.md",
           "---\nname: helper\ndescription: Helpful task\n---\nRead reference.md when needed.\n");
-    write(root / "project/.nebula/skills/helper/reference.md", "ASSET_MARKER");
+    write(root / "project/.nubols/skills/helper/reference.md", "ASSET_MARKER");
     const auto before_revision = snapshot["capabilities"]["revision"];
     snapshot = configure->fn(json::object(), ctx);
     require(snapshot["capabilities"]["revision"] != before_revision, "new files reload without restart");
@@ -235,7 +235,7 @@ int main(int argc, char**) {
 
     require(!has(manager.get_or_create("test"), "configure") && has(manager.get_or_create("test"), "bash"),
             "default agent reset preserves opt-in isolation");
-    fs::remove(root / "project/.nebula/agents/configurer.md");
+    fs::remove(root / "project/.nubols/agents/configurer.md");
     const auto bundled = load_agent_file("configurer", (root / "project").string());
     require(bundled && bundled->source_file == "bundled:configurer" && bundled->permissions.count("configure"),
             "installed binary has a usable Configurer without external profile files");

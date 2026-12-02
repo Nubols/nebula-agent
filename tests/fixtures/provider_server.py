@@ -4,7 +4,7 @@
 # To use:
 #   python3 server.py          (starts on :8000)
 #
-# In ~/.nebula/config.json leave "provider" unset (or set to "mock"):
+# In ~/.nubols/config.json leave "provider" unset (or set to "mock"):
 #   { "url": "http://localhost:8000/agent" }
 #
 # To use the real NVIDIA / OpenAI backend instead, set in config.json:
@@ -23,7 +23,7 @@ import time
 import textwrap
 
 VERBOSE = True  # set to False to suppress request dumps
-PORT = int(os.environ.get("NEBULA_TEST_PORT", "8000"))
+PORT = int(os.environ.get("NUBOLS_TEST_PORT", "8000"))
 
 RESET  = "\033[0m"
 BOLD   = "\033[1m"

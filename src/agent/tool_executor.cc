@@ -19,7 +19,7 @@ std::string tool_status(const std::string& tool_name) {
 }
 
 json declined_result() {
-    return {{"error", "What should Nebula do instead?"}, {"declined", true}};
+    return {{"error", "What should Nubols do instead?"}, {"declined", true}};
 }
 
 json unavailable_result() {

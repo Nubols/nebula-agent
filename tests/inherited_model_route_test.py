@@ -55,14 +55,14 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
 threading.Thread(target=provider.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(prefix='nebula-inherited-route-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-inherited-route-') as directory:
     root = Path(directory)
     state = root / 'state'
     state.mkdir()
 
     def peer_settings(**changes):
         # A peer must use the same stable sidecar lock and atomic replacement
-        # as Nebula. Truncating this live file can race final usage writes and
+        # as Nubols. Truncating this live file can race final usage writes and
         # make them recover an older backup instead of the peer's settings.
         path = state / 'chats/inherited.session'
         with Path(str(path) + '.lock').open('a') as lock:
@@ -79,10 +79,10 @@ with tempfile.TemporaryDirectory(prefix='nebula-inherited-route-') as directory:
                                                  'model': 'opencode-go/deepseek-v4-pro'}))
     # Default's model is the global one (/config); its file sets the rest.
     (state / 'default-agent.md').write_text('---\ntools: {}\n---\nReply briefly.\n')
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
-    env.update(NEBULA_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{provider.server_port}/v1', NEBULA_OPENCODE_GO_API_KEY='test-only')
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
+    env.update(NUBOLS_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{provider.server_port}/v1', NUBOLS_OPENCODE_GO_API_KEY='test-only')
     with (root / 'runtime.log').open('w') as log:
-        process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nebula-dir', str(state)], env=env, stdout=log, stderr=log)
+        process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nubols-dir', str(state)], env=env, stdout=log, stderr=log)
         try:
             for _ in range(100):
                 try:

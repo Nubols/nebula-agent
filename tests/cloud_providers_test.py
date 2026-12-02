@@ -89,7 +89,7 @@ def main():
                     config.update(temperature=0.6, reasoning_effort="high")
                     (workspace / "fixture.txt").write_text("fixture file")
                 (state / "config.json").write_text(json.dumps(config))
-                proc = subprocess.run([binary, "--nebula-dir", state, "--workspace", workspace, "--batch",
+                proc = subprocess.run([binary, "--nubols-dir", state, "--workspace", workspace, "--batch",
                                        "Say hello", "--output", "json"], cwd=workspace,
                                       env={**env, **(credentials or {})}, text=True, capture_output=True, timeout=20)
                 return json.loads(proc.stdout)
@@ -137,32 +137,32 @@ def main():
             fixture = Path(__file__).resolve().parent / "fixtures" / "claude_cli_fixture.py"
             cli.write_text(f'#!/bin/sh\nexec python3 "{fixture}" "$@"\n')
             cli.chmod(0o700)
-            result = batch("claude-agent", "sonnet", "claude", credentials={"NEBULA_CLAUDE_CODE": str(cli)})
+            result = batch("claude-agent", "sonnet", "claude", credentials={"NUBOLS_CLAUDE_CODE": str(cli)})
             assert result["status"] == "completed" and result["text"].strip() == "claude-ok", result
             assert result["usage"]["tokens"] == 15 and result["usage"]["subscription_requests"] == 1, result
             assert result["usage"]["estimated_api_cost"] == 0, "a plan's notional cost is not counted"
 
-            # Nebula runs the tool Claude asks for and returns its result.
+            # Nubols runs the tool Claude asks for and returns its result.
             tooled = batch("claude-agent", "sonnet", "claude-tools", credentials={
-                "NEBULA_CLAUDE_CODE": str(cli), "CLAUDE_TOOL_FIXTURE": "1",
+                "NUBOLS_CLAUDE_CODE": str(cli), "CLAUDE_TOOL_FIXTURE": "1",
             })
             assert tooled["status"] == "completed" and tooled["text"].strip().endswith("tool-ok"), tooled
             assert tooled["usage"]["input"] == 302 and tooled["usage"]["cached"] == 200, tooled["usage"]
 
-            # Claude calls Nebula's tools natively: text before the call streams,
-            # Nebula runs the call and answers it in the same Claude process.
+            # Claude calls Nubols' tools natively: text before the call streams,
+            # Nubols runs the call and answers it in the same Claude process.
             assert tooled["text"].strip().startswith("Reading it.") and "<tool_call>" not in tooled["text"], tooled["text"]
             assert not tooled["tool_errors"], tooled["tool_errors"]
 
             key = batch("claude-agent", "sonnet", "claude-key", credentials={
-                "NEBULA_CLAUDE_CODE": str(cli), "CLAUDE_AUTH_FIXTURE": "api-key",
+                "NUBOLS_CLAUDE_CODE": str(cli), "CLAUDE_AUTH_FIXTURE": "api-key",
             })
             assert key["status"] == "completed" and key["usage"]["subscription_requests"] == 0, key
             # With an API key, the cost Claude Code reports is the recorded cost.
             assert abs(key["usage"]["estimated_api_cost"] - 0.0123) < 1e-9 and key["usage"]["priced_requests"] == 1, key["usage"]
 
             expired = batch("claude-agent", "sonnet", "claude-expired", credentials={
-                "NEBULA_CLAUDE_CODE": str(cli), "CLAUDE_EXPIRED_FIXTURE": "1",
+                "NUBOLS_CLAUDE_CODE": str(cli), "CLAUDE_EXPIRED_FIXTURE": "1",
             })
             assert expired["status"] == "failed" and "claude auth login" in json.dumps(expired["errors"]), expired
 
@@ -181,12 +181,12 @@ def main():
                 (state / "config.json").write_text(json.dumps({
                     "provider": "claude-agent", "model": "sonnet", "auto_summarize": False,
                 }))
-                process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nebula-dir", state],
+                process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nubols-dir", state],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={
-                        **env, "NEBULA_HTTP_TOKEN": "claude-test", "NEBULA_HTTP_PORT": str(port),
-                        "NEBULA_CLAUDE_CODE": config, "CLAUDE_AUTH_FIXTURE": method,
+                        **env, "NUBOLS_HTTP_TOKEN": "claude-test", "NUBOLS_HTTP_PORT": str(port),
+                        "NUBOLS_CLAUDE_CODE": config, "CLAUDE_AUTH_FIXTURE": method,
                         "CLAUDE_SESSION_LOG": str(state / "claude-sessions.log"),
-                        **({"NEBULA_RUNTIME_METADATA": '{"kind":"managed_workspace"}'} if managed else {}),
+                        **({"NUBOLS_RUNTIME_METADATA": '{"kind":"managed_workspace"}'} if managed else {}),
                     })
                 try:
                     def request(path, data=None, method=None):

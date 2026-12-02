@@ -1,8 +1,8 @@
 # Architecture
 
-Nebula is one C++17 binary, `nebula`, with three front ends over the same
+Nubols is one C++17 binary, `nubols`, with three front ends over the same
 runtime: the terminal UI, batch mode (`--batch`) and the HTTP API (`--serve`).
-`nebulad` is a small companion for scheduled and file-watch hooks.
+`nubolsd` is a small companion for scheduled and file-watch hooks.
 
 ## Source map
 

@@ -13,6 +13,6 @@ std::string build_hard_prompt(const json& tools);
 std::string build_hard_prompt(const json& tools, const std::string& model);
 
 // Returns build_hard_prompt() + separator + soft_prompt from
-// .nebula/rules/*.md. If no rule files exist the separator
+// .nubols/rules/*.md. If no rule files exist the separator
 // is omitted.
 std::string build_system_prompt();

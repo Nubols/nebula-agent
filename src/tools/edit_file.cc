@@ -51,7 +51,7 @@ bool read_existing(const fs::path& path, std::string& content, std::string& erro
 
 bool atomic_write(const fs::path& path, const std::string& content, bool preserve_permissions, std::string& error) {
     const fs::path parent = path.has_parent_path() ? path.parent_path() : fs::path(".");
-    const fs::path temporary = parent / (path.filename().string() + ".nebula-tmp-" + std::to_string(getpid()) + "-" +
+    const fs::path temporary = parent / (path.filename().string() + ".nubols-tmp-" + std::to_string(getpid()) + "-" +
                                          std::to_string(temp_counter.fetch_add(1)));
 
     {

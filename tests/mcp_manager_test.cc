@@ -31,7 +31,7 @@ void require(bool condition, const std::string& message) {
 class TempHome {
 public:
     TempHome() {
-        char pattern[] = "/tmp/nebula-mcp-manager-test-XXXXXX";
+        char pattern[] = "/tmp/nubols-mcp-manager-test-XXXXXX";
         char* created = mkdtemp(pattern);
         require(created != nullptr, "create temporary HOME");
         path_ = created;
@@ -184,7 +184,7 @@ int main() {
     old_call.join();
     require(old_result.value("output", "") == "v1", "in-flight calls drain on their original generation");
 
-    json broken = {{"servers", json::array({{{"name", "fixture"}, {"command", json::array({"/definitely/missing/nebula-mcp"})}}})}};
+    json broken = {{"servers", json::array({{{"name", "fixture"}, {"command", json::array({"/definitely/missing/nubols-mcp"})}}})}};
     require(nebula::json_io::atomic_write_json(nebula_dir() + "/mcp.json", broken), "write broken replacement config");
     init_mcp_catalog();
     McpLoadResult failed_load = ensure_mcp_server("fixture");
@@ -232,10 +232,10 @@ int main() {
     const auto project_a = std::filesystem::current_path() / "a";
     const auto project_b = std::filesystem::current_path() / "b";
     auto project_config = [&](const std::filesystem::path& project, const std::string& version) {
-        std::filesystem::create_directories(project / ".nebula");
+        std::filesystem::create_directories(project / ".nubols");
         std::filesystem::copy_file(fixture_path, project / "fixture.py", std::filesystem::copy_options::overwrite_existing);
         require(nebula::json_io::atomic_write_json(
-                    (project / ".nebula/mcp.json").string(),
+                    (project / ".nubols/mcp.json").string(),
                     {{"servers", json::array({{{"name", "fixture"}, {"command", json::array({"python3", "fixture.py", version})}}})}}),
                 "write project MCP");
     };
@@ -274,7 +274,7 @@ int main() {
     require(mcp_stats(project_b.string()).at("fixture").generation == b_generation &&
                 McpManager::instance().call_tool("fixture", "probe", json::object(), project_b.string())["output"] == "project-b",
             "other project's connection and generation survive reload");
-    std::filesystem::remove(project_a / ".nebula/mcp.json");
+    std::filesystem::remove(project_a / ".nubols/mcp.json");
     require(mcp_catalog(project_a.string()).empty() && !nebula::runtime::find_tool("mcp:fixture/probe", project_a.string()),
             "removed project definition disappears without clearing another scope");
     require(nebula::runtime::find_tool("mcp:fixture/probe", project_b.string()).has_value(), "other scope still advertises its tool");
@@ -296,12 +296,12 @@ int main() {
     require(eviction_result.value("output", "") == "project-b", "active call survives bounded scope eviction");
     require(!is_mcp_server_loaded("fixture", project_b.string()) && ensure_mcp_server("fixture", project_b.string()).ok,
             "evicted scope reconnects lazily without retaining idle processes indefinitely");
-    require(nebula::json_io::atomic_write_json((project_b / ".nebula/mcp.json").string(),
+    require(nebula::json_io::atomic_write_json((project_b / ".nubols/mcp.json").string(),
                                                {{"servers", json::array({{{"name", "fixture"}, {"command", json::array({42})}}})}}),
             "write malformed config");
     const auto malformed = nebula::runtime::capabilities(project_b.string());
     require(malformed->mcp_servers.empty() && !malformed->diagnostics.empty() &&
-                malformed->diagnostics[0].path == (project_b / ".nebula/mcp.json").string(),
+                malformed->diagnostics[0].path == (project_b / ".nubols/mcp.json").string(),
             "invalid MCP configuration carries source diagnostics");
 
     std::cout << "PASS: MCP generations, live reload and concurrent cwd isolation\n";

@@ -20,7 +20,7 @@ as the supported Alt+V image-paste shortcut, leaving Ctrl+V for ordinary text:
 {
   "command": { "action": "sendInput", "input": "\u001bv" },
   "keys": "ctrl+shift+v",
-  "name": "Nebula: paste clipboard image"
+  "name": "Nubols: paste clipboard image"
 }
 ```
 
@@ -41,7 +41,7 @@ A headless/SSH terminal needs access to a clipboard on its host; the terminal's
 ordinary text paste protocol does not transmit screenshot pixels.
 
 Clipboard PNGs are saved as private, uniquely named files under the runtime's
-Nebula directory. Dropped draft images are cleaned up; sent images remain for
+Nubols directory. Dropped draft images are cleaned up; sent images remain for
 history/replay. Limits are 10 images, 10 MiB per image, and 25 MiB per draft.
 
 ## Saved attachments

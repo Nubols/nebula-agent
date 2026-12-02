@@ -63,26 +63,26 @@ openrouter, openrouter_base = serve(
     "openrouter-ok", {"cost": 0.0042})
 ollama, ollama_base = serve([{"id": "llama-test:3b", "object": "model"}], "ollama-ok")
 
-with tempfile.TemporaryDirectory(prefix="nebula-catalog-") as directory:
+with tempfile.TemporaryDirectory(prefix="nubols-catalog-") as directory:
     root = Path(directory)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("NEBULA_")}
-    env.update(HOME=directory, NEBULA_MODELS_FETCH="0", NEBULA_OPENROUTER_BASE_URL=openrouter_base + "/api/v1",
-               NEBULA_OLLAMA_BASE_URL=ollama_base + "/v1", NEBULA_OPENCODE_GO_BASE_URL="http://127.0.0.1:1",
-               NEBULA_API_KEY="generic-key-must-not-leak")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("NUBOLS_")}
+    env.update(HOME=directory, NUBOLS_MODELS_FETCH="0", NUBOLS_OPENROUTER_BASE_URL=openrouter_base + "/api/v1",
+               NUBOLS_OLLAMA_BASE_URL=ollama_base + "/v1", NUBOLS_OPENCODE_GO_BASE_URL="http://127.0.0.1:1",
+               NUBOLS_API_KEY="generic-key-must-not-leak")
 
     def batch(provider, model, name, extra_env=None):
         state, workspace = root / f"{name}-state", root / name
         state.mkdir()
         workspace.mkdir()
         (state / "config.json").write_text(json.dumps({"provider": provider, "model": model, "auto_summarize": False}))
-        proc = subprocess.run([binary, "--nebula-dir", state, "--workspace", workspace, "--batch", "Say hello",
+        proc = subprocess.run([binary, "--nubols-dir", state, "--workspace", workspace, "--batch", "Say hello",
                                "--output", "json"], cwd=workspace, env={**env, **(extra_env or {})},
                               text=True, capture_output=True, timeout=30)
         assert proc.stdout, (proc.returncode, proc.stderr[-2000:])
         return json.loads(proc.stdout)
 
     # OpenRouter: bearer key from the environment, reported cost recorded.
-    result = batch("openrouter", "anthropic/claude-test", "openrouter", {"NEBULA_OPENROUTER_API_KEY": "or-key"})
+    result = batch("openrouter", "anthropic/claude-test", "openrouter", {"NUBOLS_OPENROUTER_API_KEY": "or-key"})
     assert result["status"] == "completed" and result["text"].strip() == "openrouter-ok", result
     chat = [r for r in openrouter.requests if r[0] == "POST"][-1]
     assert chat[1] == "/api/v1/chat/completions" and chat[2] == "Bearer or-key", chat[:3]
@@ -100,13 +100,13 @@ with tempfile.TemporaryDirectory(prefix="nebula-catalog-") as directory:
     state = root / "doctor-state"
     state.mkdir()
     (state / "config.json").write_text(json.dumps({"provider": "ollama", "model": "llama-test:3b"}))
-    proc = subprocess.run([binary, "--doctor", "--output", "json", "--nebula-dir", state, "--workspace", root],
+    proc = subprocess.run([binary, "--doctor", "--output", "json", "--nubols-dir", state, "--workspace", root],
                           env=env, text=True, capture_output=True, timeout=30)
     window = {c["name"]: c for c in json.loads(proc.stdout)["checks"]}["Context window"]
     assert window["detail"] == "32768 tokens (ollama num_ctx)", window
     assert [r for r in ollama.requests if r[1] == "/api/show"][-1][3] == {"model": "llama-test:3b"}
 
-    # Without an OpenRouter key, the generic NEBULA_API_KEY is never sent there.
+    # Without an OpenRouter key, the generic NUBOLS_API_KEY is never sent there.
     batch("openrouter", "anthropic/claude-test", "openrouter-no-key")
     assert [r for r in openrouter.requests if r[0] == "POST"][-1][2] is None, "no generic key sent to OpenRouter"
 
@@ -118,9 +118,9 @@ with tempfile.TemporaryDirectory(prefix="nebula-catalog-") as directory:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nebula-dir", state],
+    process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nubols-dir", state],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               env={**env, "NEBULA_HTTP_TOKEN": "t", "NEBULA_HTTP_PORT": str(port)})
+                               env={**env, "NUBOLS_HTTP_TOKEN": "t", "NUBOLS_HTTP_PORT": str(port)})
     try:
         def request(path, data=None, method=None):
             return urllib.request.urlopen(urllib.request.Request(
@@ -157,16 +157,16 @@ with tempfile.TemporaryDirectory(prefix="nebula-catalog-") as directory:
         process.wait(timeout=10)
 
     # Ollama that is not running lists nothing and reports no error.
-    stopped = {**env, "NEBULA_OLLAMA_BASE_URL": "http://127.0.0.1:1/v1"}
+    stopped = {**env, "NUBOLS_OLLAMA_BASE_URL": "http://127.0.0.1:1/v1"}
     state = root / "stopped-state"
     state.mkdir()
     (state / "config.json").write_text("{}")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nebula-dir", state],
+    process = subprocess.Popen([binary, "--serve", "--workspace", root, "--nubols-dir", state],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               env={**stopped, "NEBULA_HTTP_TOKEN": "t", "NEBULA_HTTP_PORT": str(port)})
+                               env={**stopped, "NUBOLS_HTTP_TOKEN": "t", "NUBOLS_HTTP_PORT": str(port)})
     try:
         for _ in range(100):
             try:

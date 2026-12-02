@@ -29,7 +29,7 @@ for columns, no_color in [(80, False), (20, False), (8, False), (20, True)]:
         width = sum(0 if unicodedata.combining(ch) else 2 if unicodedata.east_asian_width(ch) in 'WF' else 1 for ch in line)
         assert width <= columns - 1, (columns, repr(line), width)
     compact = re.sub(r'\s+', '', plain)
-    expected = 'NameSizeTypeAGENTS.md14.6KBMarkdown界界.cc370BSource nebula5.3MBBinary'.replace(' ', '')
+    expected = 'NameSizeTypeAGENTS.md14.6KBMarkdown界界.cc370BSource nubols5.3MBBinary'.replace(' ', '')
     if columns == 8: expected += 'NameSizeType' * 3 + ':' * 9
     assert Counter(compact) == Counter(expected), (columns, compact)
     if no_color: assert '\x1b' not in text

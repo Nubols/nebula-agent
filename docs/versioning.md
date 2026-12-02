@@ -3,7 +3,7 @@
 ## Identify the running binary
 
 ```sh
-nebula --version
+nubols --version
 ```
 
 This prints JSON with the release version, Git revision, dirty-build status and executable path. It does not initialize the TUI or load user configuration. A dirty build retains the release version; compare revisions when investigating differences.

@@ -36,18 +36,18 @@ class Provider(http.server.BaseHTTPRequestHandler):
         self.wfile.flush()
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-position-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-position-') as directory:
     state = Path(directory) / 'state'
     (state / 'chats').mkdir(parents=True)
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (state/'config.json').write_text(json.dumps({'provider': 'mock', 'model': 'mock-model',
         'url': f'http://127.0.0.1:{server.server_port}/agent'}))
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
     env.update(HOME=directory, TERM='xterm-256color')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 100, 0, 0))
-    process = subprocess.Popen([binary, '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     screen = Screen(100, 40)

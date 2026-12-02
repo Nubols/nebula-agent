@@ -22,12 +22,12 @@ std::string key_path(const std::string& id) {
     return nebula_dir() + "/oauth/" + id + ".json";
 }
 
-// NEBULA_CREDENTIAL_HELPER names a program that keeps keys in an OS keychain,
+// NUBOLS_CREDENTIAL_HELPER names a program that keeps keys in an OS keychain,
 // like Git's credential helpers: `helper get NAME` prints the key, `helper
 // store NAME` reads it from stdin, `helper erase NAME` removes it. Each exits 0
 // on success. Keys never appear in arguments or the environment.
 std::string helper_path() {
-    const char* helper = std::getenv("NEBULA_CREDENTIAL_HELPER");
+    const char* helper = std::getenv("NUBOLS_CREDENTIAL_HELPER");
     return helper && *helper == '/' ? helper : "";
 }
 
@@ -39,7 +39,7 @@ struct HelperResult {
 HelperResult run_helper(const std::string& action, const std::string& id, const std::string& input = "") {
     HelperResult result;
     const std::string helper = helper_path();
-    const std::string name = "nebula/" + id;
+    const std::string name = "nubols/" + id;
     int to_child[2], from_child[2];
     if (nebula::platform::pipe_cloexec(to_child) != 0)
         return result;
@@ -66,9 +66,9 @@ HelperResult run_helper(const std::string& action, const std::string& id, const 
         return result;
     }
     // Keys are short; one write fits the pipe buffer. A helper that exits
-    // without reading must not kill Nebula with SIGPIPE: block it in this
+    // without reading must not kill Nubols with SIGPIPE: block it in this
     // thread only (ignoring it process-wide would leak into every command).
-    // A helper that exits without reading must not kill Nebula with SIGPIPE.
+    // A helper that exits without reading must not kill Nubols with SIGPIPE.
     if (!input.empty() && nebula::platform::write_no_sigpipe(to_child[1], input.data(), input.size()) < 0) {
         // The helper's exit status reports the failure.
     }

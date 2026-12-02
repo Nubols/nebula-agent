@@ -75,7 +75,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix='nebula-live-navigation-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-live-navigation-') as directory:
         root = Path(directory)
         state = root / 'state'
         (state / 'chats').mkdir(parents=True)
@@ -83,12 +83,12 @@ try:
         (state / 'chats/parent.session').write_text(json.dumps({'cwd': directory, 'workspace_root': directory}))
         (state / 'config.json').write_text(json.dumps({
             'provider': 'mock', 'model': 'mock-model', 'url': f'http://127.0.0.1:{server.server_port}/agent'}))
-        env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
-        env.update(HOME=directory, TERM='xterm-256color', NEBULA_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
+        env.update(HOME=directory, TERM='xterm-256color', NUBOLS_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 120, 0, 0))
         process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--workspace', directory,
-                                    '--nebula-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env)
+                                    '--nubols-dir', str(state)], stdin=slave, stdout=slave, stderr=slave, env=env)
         os.close(slave)
         output = bytearray()
 

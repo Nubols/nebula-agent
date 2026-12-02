@@ -396,7 +396,7 @@ std::string configuration_file_kind(const fs::path& input) {
     const auto path = fs::absolute(input).lexically_normal();
     const auto global = fs::absolute(nebula_root()).lexically_normal();
     for (auto root = path.parent_path(); !root.empty(); root = root.parent_path()) {
-        if (root.filename() == ".nebula" || root == global) {
+        if (root.filename() == ".nubols" || root == global) {
             const auto relative = path.lexically_relative(root);
             std::vector<std::string> parts;
             for (const auto& part : relative)

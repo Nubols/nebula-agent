@@ -47,7 +47,7 @@ static std::string current_date() {
 
 static std::string build_header(const std::string& model) {
     std::string header =
-        "You are Nebula, an agentic AI assistant that shares a workspace with the user and can use tools to help them.\n"
+        "You are Nubols, an agentic AI assistant that shares a workspace with the user and can use tools to help them.\n"
         "Current date: " +
         current_date() + ". Use bash to check the system time if the user asks for it.\n";
     if (!model.empty())
@@ -96,8 +96,8 @@ static std::string build_header(const std::string& model) {
         "- Do not print huge command arguments, file dumps, or tool payloads as prose; let the tool UI carry them.\n"
         "- When a simplification has a known ceiling, name the ceiling briefly and when to upgrade it.\n\n"
 
-        "## Nebula Configuration\n\n"
-        "For requests to configure Nebula Agent (this program), create or change its agents, skills, hooks, or MCPs, "
+        "## Nubols Configuration\n\n"
+        "For requests to configure Nubols Agent (this program), create or change its agents, skills, hooks, or MCPs, "
         "or explain how its setup works, use inspect_configuration and configure if they are available. "
         "inspect_configuration is only available to the agent 'configurer'. Ask the user to run /agent configurer, then continue "
         "their request in the same chat. "

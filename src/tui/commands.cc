@@ -650,7 +650,7 @@ static void authenticate_mcp(const std::string& name) {
             outcome = error.what();
             response.status = 400;
         }
-        response.set_content("Return to Nebula.", "text/plain");
+        response.set_content("Return to Nubols.", "text/plain");
         done.store(true);
     });
     std::thread listener([&] {
@@ -1008,7 +1008,7 @@ void register_builtin_commands() {
              return run_session_command("/commands", messages);
          }});
 
-    register_command({"exit", "Exit Nebula [Ctrl+C]", [](json&, const std::string&, [[maybe_unused]] std::string& history_revision) {
+    register_command({"exit", "Exit Nubols [Ctrl+C]", [](json&, const std::string&, [[maybe_unused]] std::string& history_revision) {
                           return CommandResult::Exit;
                       }});
 
@@ -1303,7 +1303,7 @@ void register_builtin_commands() {
                      return CommandResult::Continue;
                  }
                  if (status == "unavailable") {
-                     std::cout << "Claude Code is available in local Nebula.\n";
+                     std::cout << "Claude Code is available in local Nubols.\n";
                      return CommandResult::Continue;
                  }
                  if (status == "connected" && keep_existing("Claude Code is already connected."))
@@ -1344,9 +1344,9 @@ void register_builtin_commands() {
              if (args == "opencode") {
                  const auto active = config_get_api_key("opencode-go");
                  if (!active.empty()) {
-                     auto source = key_source(opencode_api_key(), "NEBULA_OPENCODE_GO_API_KEY", active);
-                     if (source == "from configuration" && std::getenv("NEBULA_OPENCODE_GO_KEY_FILE"))
-                         source = "from NEBULA_OPENCODE_GO_KEY_FILE or configuration";
+                     auto source = key_source(opencode_api_key(), "NUBOLS_OPENCODE_GO_API_KEY", active);
+                     if (source == "from configuration" && std::getenv("NUBOLS_OPENCODE_GO_KEY_FILE"))
+                         source = "from NUBOLS_OPENCODE_GO_KEY_FILE or configuration";
                      if (keep_existing("An OpenCode Go key is already configured (" + source + ")."))
                          return CommandResult::Continue;
                  }
@@ -1364,7 +1364,7 @@ void register_builtin_commands() {
                  const auto active = firecrawl_api_key();
                  if (!active.empty() &&
                      keep_existing("A Firecrawl key is already configured (" +
-                                   key_source(firecrawl_stored_api_key(), "NEBULA_FIRECRAWL_API_KEY", active) + ")."))
+                                   key_source(firecrawl_stored_api_key(), "NUBOLS_FIRECRAWL_API_KEY", active) + ")."))
                      return CommandResult::Continue;
                  std::cout << "Web search and fetch use Firecrawl. Get a free API key at https://firecrawl.dev.\n";
                  const auto key = read_key("Firecrawl API key: ");
@@ -1381,7 +1381,7 @@ void register_builtin_commands() {
                  const auto active = config_get_api_key("openrouter");
                  if (!active.empty() &&
                      keep_existing("An OpenRouter key is already configured (" +
-                                   key_source(stored_api_key("openrouter"), "NEBULA_OPENROUTER_API_KEY", active) + ")."))
+                                   key_source(stored_api_key("openrouter"), "NUBOLS_OPENROUTER_API_KEY", active) + ")."))
                      return CommandResult::Continue;
                  std::cout << "Create an API key at https://openrouter.ai/settings/keys.\n";
                  const auto key = read_key("OpenRouter API key: ");
@@ -1406,7 +1406,7 @@ void register_builtin_commands() {
                      std::cout << "Ollama at " << base << " did not list models: " << problem << "\n";
                  else
                      std::cout << "Ollama is not running at " << base
-                               << ". Start it with ollama serve, or set NEBULA_OLLAMA_BASE_URL.\n";
+                               << ". Start it with ollama serve, or set NUBOLS_OLLAMA_BASE_URL.\n";
                  return CommandResult::Continue;
              }
              std::cout << "Usage: /auth chatgpt|claude|opencode|openrouter|ollama|firecrawl\n";
@@ -1450,9 +1450,8 @@ void register_builtin_commands() {
              auto catalog_models = catalog_future.get();
              built_in_models.insert(built_in_models.end(), catalog_models.begin(), catalog_models.end());
              if (built_in_models.empty()) {
-                 tui::print_field("Model", current.empty() ? "(backend default)" : current);
-                 if (!chatgpt_has_credentials())
-                     std::cout << "Run /auth chatgpt to connect your ChatGPT plan.\n";
+                 // Nothing to choose from: no provider is set up yet.
+                 std::cout << tui::c(tui::kError) << "Configure a provider with /auth" << tui::c(tui::kReset) << "\n";
                  return CommandResult::Continue;
              }
              for (const auto& warning : catalog_warnings)
@@ -1574,8 +1573,8 @@ void register_builtin_commands() {
                      return;
                  }
                  notice.clear();
-                 if (const char* env = std::getenv("NEBULA_MODEL"); env && *env && chosen.model != env)
-                     notice = "Saved. NEBULA_MODEL is set in the environment and still overrides the saved default.";
+                 if (const char* env = std::getenv("NUBOLS_MODEL"); env && *env && chosen.model != env)
+                     notice = "Saved. NUBOLS_MODEL is set in the environment and still overrides the saved default.";
                  if (!choices.empty() && choices.front().clear_override) {
                      choices.front().clear_override = false;
                      std::swap(choices.front(), choices[size_t(index)]);

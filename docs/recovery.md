@@ -1,19 +1,19 @@
 # Reliability and recovery
 
-Nebula checkpoints conversations and completed tool results. Tasks are not filesystem transactions: an edit or external request can finish before a later failure.
+Nubols checkpoints conversations and completed tool results. Tasks are not filesystem transactions: an edit or external request can finish before a later failure.
 
 ## Stop a turn
 
 Use Ctrl+C in the terminal. Batch handles SIGINT and SIGTERM and reports cancellation with exit code 130. HTTP clients use the runtime cancellation operations.
 
 Received partial output remains in history, marked as stopped. Closing the
-terminal mid-reply does the same: Nebula saves the streamed text and exits. Bash cancellation terminates owned command work; it cannot undo completed commands or reverse remote effects.
+terminal mid-reply does the same: Nubols saves the streamed text and exits. Bash cancellation terminates owned command work; it cannot undo completed commands or reverse remote effects.
 
 ## Continue after failure
 
-1. Reopen the conversation with `nebula --continue` or `/chats`.
+1. Reopen the conversation with `nubols --continue` or `/chats`.
 2. Inspect the last completed tools and current files.
-3. State what remains and ask Nebula to verify before repeating effects.
+3. State what remains and ask Nubols to verify before repeating effects.
 
 Provider disconnects, budgets and permission failures have different causes. Read the diagnostic rather than repeatedly submitting the same request. Crashes do not automatically resume interrupted tools.
 
@@ -31,10 +31,10 @@ HTTP editors use revisions: stale saves return 409 Conflict; missing preconditio
 
 ## Backups and supervision
 
-Back up the persistent Nebula directory and project files. Saved chat history is not a filesystem backup. Cloud compute replacement preserves the persistent home; explicit workspace deletion is destructive.
+Back up the persistent Nubols directory and project files. Saved chat history is not a filesystem backup. Cloud compute replacement preserves the persistent home; explicit workspace deletion is destructive.
 
 SIGKILL, machine loss and abrupt ownership-helper loss bypass normal cleanup.
-Nebula saves your message when a turn starts, each completed tool result as it
+Nubols saves your message when a turn starts, each completed tool result as it
 finishes, and the reply while it streams: its first text at once, then at most
 every 3 seconds, marked as stopped. After a SIGKILL or power loss you lose at
 most the last few seconds of streamed text. In particular, MCP cleanup under every possible abrupt kill requires external job or container supervision.

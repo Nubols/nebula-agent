@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--binary', default='./nebula')
+parser.add_argument('--binary', default='./nubols')
 parser.add_argument('--output', type=Path)
 parser.add_argument('--cc', default='gcc')
 args = parser.parse_args()
@@ -32,7 +32,7 @@ subprocess.run([sys.executable, str(ROOT / 'profiling/run.py'), '--binary', args
     '--reader-delay', '.003', '--output', str(output / 'workload')],
     cwd=ROOT, env=env, check=True)
 if not list(logs.glob('heap-*.csv')):
-    raise SystemExit('No allocator samples: this Linux/glibc probe requires a binary named nebula.')
+    raise SystemExit('No allocator samples: this Linux/glibc probe requires a binary named nubols.')
 summary_path = output / 'workload/summary.json'
 summary = json.loads(summary_path.read_text())
 summary['metadata']['instrumentation'] = {

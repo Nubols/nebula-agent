@@ -2,7 +2,7 @@
 
 Subagents are child sessions for delegated work. They keep their own history, so the parent's context stays clean.
 
-Nebula currently supports one subagent depth:
+Nubols currently supports one subagent depth:
 
 ```text
 parent chat

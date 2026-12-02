@@ -26,7 +26,7 @@ struct SessionMeta {
     std::string completion_id;
 };
 
-// Global configuration directory. Defaults to ~/.nebula.
+// Global configuration directory. Defaults to ~/.nubols.
 std::string nebula_dir();
 // Explicit workspace boundary. Defaults to the process launch directory.
 std::string nebula_workspace_root();
@@ -35,8 +35,8 @@ std::string nebula_workspace_root();
 bool is_transient_chat(const std::string& name);
 std::string new_transient_chat_id();
 
-// Returns every .nebula/ directory that applies to the cwd, ordered from
-// outermost (global ~/.nebula) to innermost. Used for hierarchical merging.
+// Returns every .nubols/ directory that applies to the cwd, ordered from
+// outermost (global ~/.nubols) to innermost. Used for hierarchical merging.
 std::vector<std::string> find_nebula_dirs();
 
 // ---- Per-chat mutex ----

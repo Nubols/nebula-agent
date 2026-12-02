@@ -6,9 +6,9 @@ An **agent** is a named configuration profile stored as a Markdown file with YAM
 
 - **Default:** uses the ordinary capability catalog, subject to selections and exclusions. Configuration tools are opt-in even here.
 - **Named profile:** explicitly selects native tools, MCPs, skills, commands and hooks. Omitted native tools are unavailable. Model and generation settings inherit when omitted.
-- **Default profile file:** `.nebula/default-agent.md` customizes Default with different omission rules; see below.
+- **Default profile file:** `.nubols/default-agent.md` customizes Default with different omission rules; see below.
 
-Project `AGENTS.md` rules always apply. Rule files in `.nebula/rules/` have a separate rule: an agent body replaces the ones it does not select, and an explicit `rules:` list opts files back in. Without a body or selector, your rule files stay active.
+Project `AGENTS.md` rules always apply. Rule files in `.nubols/rules/` have a separate rule: an agent body replaces the ones it does not select, and an explicit `rules:` list opts files back in. Without a body or selector, your rule files stay active.
 
 For a practical profile, follow [permissions](permissions.md#select-tools-explicitly). For setup by conversation, use [Configurer](configure-by-asking.md). The rest of this page is the file-format reference.
 
@@ -16,12 +16,12 @@ For a practical profile, follow [permissions](permissions.md#select-tools-explic
 
 ## File location
 
-Agent files live in `.nebula/agents/` and follow the same hierarchy as the rest of the config:
+Agent files live in `.nubols/agents/` and follow the same hierarchy as the rest of the config:
 
 ```
-~/.nebula/agents/reviewer.md      ← global, available in every project
-.nebula/agents/build.md           ← workspace-specific
-.nebula/agents/plan.md
+~/.nubols/agents/reviewer.md      ← global, available in every project
+.nubols/agents/build.md           ← workspace-specific
+.nubols/agents/plan.md
 ```
 
 The file stem (`build`, `reviewer`, …) is the agent's name used to reference it from the CLI, API, and hooks.
@@ -76,7 +76,7 @@ Provide feedback without making direct changes.
 
 ### Config overrides
 
-All fields are optional. When absent the base `.nebula/config.json` value is used.
+All fields are optional. When absent the base `.nubols/config.json` value is used.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -148,11 +148,11 @@ child can always report completion.
 | `skills` | Skill names this session can use via `load_skill`. Absent = no skills. |
 | `hooks` | Hook names this session reacts to. Absent = the same hooks as a chat without a profile (those with `"default": true`); an explicit list, even empty, restricts it to the hooks named. |
 | `commands` | Custom command names. Absent = no custom commands. |
-| `rules` | Rule file names from `.nebula/rules/`. Omit with no body to keep your rules; a body replaces the ones not listed. Project `AGENTS.md` rules always apply. |
+| `rules` | Rule file names from `.nubols/rules/`. Omit with no body to keep your rules; a body replaces the ones not listed. Project `AGENTS.md` rules always apply. |
 
 ## Default profile
 
-The default session can be configured with `.nebula/default-agent.md`. It uses
+The default session can be configured with `.nubols/default-agent.md`. It uses
 the same format as a named agent without changing the session into a named
 agent. Omitted selectors keep the ordinary default catalog; an explicit empty
 list such as `skills: []` disables that category.
@@ -160,7 +160,7 @@ list such as `skills: []` disables that category.
 Default's model, reasoning effort and security mode are the global defaults set
 with `/config`, `/models` and `/effort` (Ctrl+D), shared by the TUI, Desktop and
 web. Those fields in `default-agent.md` are ignored; saving Default from Desktop
-writes them to `~/.nebula/config.json` instead.
+writes them to `~/.nubols/config.json` instead.
 
 ### Body
 
@@ -175,7 +175,7 @@ If `rules:` is also set, those rule files come first, then the body. This lets a
 ### CLI — at startup
 
 ```bash
-./nebula --agent reviewer
+./nubols --agent reviewer
 ```
 
 Starts the TUI with the `reviewer` agent active from the first turn.
@@ -195,11 +195,11 @@ The resolved profile takes effect on the next message. Explicit session override
 
 ### HTTP API — first message
 
-Start `nebula --serve` separately. These examples require the runtime token.
+Start `nubols --serve` separately. These examples require the runtime token.
 For the default persistent directory:
 
 ```sh
-export NEBULA_HTTP_TOKEN="$(cat ~/.nebula/http-token)"
+export NUBOLS_HTTP_TOKEN="$(cat ~/.nubols/http-token)"
 ```
 
 Pass `agent` (name) or `agent_md` (raw markdown) in the first POST. Subsequent messages to the same chat ignore the field — the session config is already set.
@@ -207,13 +207,13 @@ Pass `agent` (name) or `agent_md` (raw markdown) in the first POST. Subsequent m
 ```bash
 # by name
 curl -X POST http://localhost:7777/chat/my-build \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"message": "review this PR", "agent": "reviewer"}'
 
 # inline
 curl -X POST http://localhost:7777/chat/my-build \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"message": "start", "agent_md": "---\nmodel: gpt-4o\ntools:\n  read_file: allow\n---\nYou are a planner."}'
 ```
@@ -222,7 +222,7 @@ curl -X POST http://localhost:7777/chat/my-build \
 
 ```bash
 curl -X PUT http://localhost:7777/chat/my-build/agent \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"agent": "build"}'
 ```
@@ -231,9 +231,9 @@ Takes effect on the next turn.
 
 ### Configurer — inspect, change, verify
 
-Use `/agent configurer`, or start with `nebula --configurer`. The tracked profile
+Use `/agent configurer`, or start with `nubols --configurer`. The tracked profile
 in `resources/agents/configurer.md` is compiled into the binary; local/global
-`.nebula/agents/configurer.md` files override it. Registration is independent of the CLI flag, so
+`.nubols/agents/configurer.md` files override it. Registration is independent of the CLI flag, so
 switching profiles needs no restart. Ordinary agents receive no configuration
 tool schemas; any custom profile may explicitly opt in.
 
@@ -300,11 +300,11 @@ Hook names must match the `"name"` field in `hooks.json`. See [hooks.md](hooks.m
 
 ```bash
 curl http://localhost:7777/sessions \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN"  # live sessions with agent info
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN"  # live sessions with agent info
 ```
 
 Agent files can be listed from the shell:
 
 ```bash
-ls ~/.nebula/agents/ .nebula/agents/ 2>/dev/null
+ls ~/.nubols/agents/ .nubols/agents/ 2>/dev/null
 ```

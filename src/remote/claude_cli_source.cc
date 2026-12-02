@@ -52,7 +52,7 @@ std::string executable_path() {
         std::error_code error;
         return std::filesystem::is_regular_file(path, error) && access(path.c_str(), X_OK) == 0;
     };
-    if (const auto* override = std::getenv("NEBULA_CLAUDE_CODE"); override && *override)
+    if (const auto* override = std::getenv("NUBOLS_CLAUDE_CODE"); override && *override)
         return usable(override) ? override : "";
     std::istringstream path(std::getenv("PATH") ? std::getenv("PATH") : "");
     std::string dir;
@@ -181,7 +181,7 @@ std::vector<RuntimeModelInfo> discover_models(const Connection& status) {
     auto options = safe_cli_flags(status);
     options.insert(options.end(), {"--input-format", "stream-json"});
     // The CLI's stream-json initialization returns the model picker without a user message.
-    constexpr auto initialize = R"({"type":"control_request","request_id":"nebula-models","request":{"subtype":"initialize"}})";
+    constexpr auto initialize = R"({"type":"control_request","request_id":"nubols-models","request":{"subtype":"initialize"}})";
     std::istringstream output(remote::run_provider_process(std::move(options), std::string(initialize) + "\n", 5s, nullptr));
     std::string line;
     while (std::getline(output, line)) {
@@ -189,7 +189,7 @@ std::vector<RuntimeModelInfo> discover_models(const Connection& status) {
         if (!event.is_object() || event.value("type", json{}) != "control_response")
             continue;
         const auto envelope = event.value("response", json{});
-        if (!envelope.is_object() || envelope.value("request_id", json{}) != "nebula-models" ||
+        if (!envelope.is_object() || envelope.value("request_id", json{}) != "nubols-models" ||
             envelope.value("subtype", json{}) != "success")
             continue;
         const auto data = envelope.value("response", json{});
@@ -228,19 +228,19 @@ std::vector<RuntimeModelInfo> discover_models(const Connection& status) {
     return {};
 }
 
-// ── Claude Code with Nebula's tools ─────────────────────────────────────────
+// ── Claude Code with Nubols' tools ─────────────────────────────────────────
 //
-// Claude Code runs as one long-lived process per chat. Nebula's tools are
-// offered to it as an in-process MCP server named "nebula", so the model calls
-// them with its own native tool calling, as mcp__nebula__<tool>. Claude Code
-// then asks Nebula to run each call (an mcp_message control request) and
-// waits. Nebula ends the model step there, runs the call through its own loop
+// Claude Code runs as one long-lived process per chat. Nubols' tools are
+// offered to it as an in-process MCP server named "nubols", so the model calls
+// them with its own native tool calling, as mcp__nubols__<tool>. Claude Code
+// then asks Nubols to run each call (an mcp_message control request) and
+// waits. Nubols ends the model step there, runs the call through its own loop
 // (approvals, terminals, history) and answers it on the next request, after
 // which Claude continues the same turn. Claude Code's own tools, settings,
-// hooks, memory and compaction are all off: Nebula provides those.
+// hooks, memory and compaction are all off: Nubols provides those.
 
-constexpr const char* kServer = "nebula";
-constexpr const char* kToolPrefix = "mcp__nebula__";
+constexpr const char* kServer = "nubols";
+constexpr const char* kToolPrefix = "mcp__nubols__";
 constexpr size_t kDescriptionLimit = 2048; // Claude Code cuts MCP tool descriptions here
 constexpr auto kQuietLimit = 10min;        // no output at all while waiting for the model
 constexpr auto kIdleSession = 30min;       // an unused chat's process is stopped after this
@@ -267,7 +267,7 @@ std::string short_tool_name(const std::string& name) {
     return cleaned.substr(0, limit - 11) + "_" + std::string(hash).substr(0, 10);
 }
 
-// The JSON a Nebula tool result becomes for Claude.
+// The JSON a Nubols tool result becomes for Claude.
 json mcp_result(const json& result) {
     const std::string text = result.is_string() ? result.get<std::string>() : result.dump();
     return {{"content", json::array({{{"type", "text"}, {"text", text}}})},
@@ -320,7 +320,7 @@ json render_history(const json& messages) {
     auto text = [&](const std::string& value) {
         content.push_back({{"type", "text"}, {"text", value}});
     };
-    text("The conversation so far, as Nebula recorded it. Earlier tool calls are summarized; when you need "
+    text("The conversation so far, as Nubols recorded it. Earlier tool calls are summarized; when you need "
          "a tool now, call it with your tools.\n\n");
     for (const auto& message : messages) {
         if (!message.is_object())
@@ -520,14 +520,14 @@ struct ClaudeSession {
     std::string fingerprint;                  // model, effort, system prompt and tools it was started with
     std::string prompt_path;                  // its system prompt file, removed with the session
     std::vector<size_t> seen;                 // the messages it has been given
-    std::map<std::string, std::string> tools; // Claude's name -> Nebula's name
+    std::map<std::string, std::string> tools; // Claude's name -> Nubols' name
     struct Held {
         std::string request_id;
         json rpc_id;
     };
     std::map<std::string, Held> held;    // tool_use id -> call Claude is waiting on
     std::map<std::string, json> answers; // results that came before their call
-    std::set<std::string> announced;     // tool_use ids handed to Nebula
+    std::set<std::string> announced;     // tool_use ids handed to Nubols
     bool in_turn = false;
     int next_request = 1;
     std::chrono::steady_clock::time_point used = std::chrono::steady_clock::now();
@@ -622,7 +622,7 @@ class ClaudeCliSource final : public EventSource {
                                                  const std::string& system, const json& tools, const std::string& directory,
                                                  std::string& error) {
         auto session = std::make_shared<ClaudeSession>();
-        char prompt_name[] = "/tmp/nebula-claude-system-XXXXXX";
+        char prompt_name[] = "/tmp/nubols-claude-system-XXXXXX";
         const int prompt_fd = mkstemp(prompt_name);
         if (prompt_fd < 0) {
             error = "Could not prepare the Claude Code system prompt.";
@@ -675,16 +675,16 @@ class ClaudeCliSource final : public EventSource {
             args.insert(args.end(), {"--model", model});
         if (effort == "low" || effort == "medium" || effort == "high" || effort == "xhigh" || effort == "max")
             args.insert(args.end(), {"--effort", effort});
-        // Claude Code features that duplicate Nebula's stay off; Nebula's win.
+        // Claude Code features that duplicate Nubols' stay off; Nubols' win.
         const std::map<std::string, std::string> isolation = {
             {"CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"},
             {"CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"},
             {"DISABLE_AUTO_COMPACT", "1"},
-            {"ENABLE_TOOL_SEARCH", "false"}, // would hide every Nebula tool until searched for
+            {"ENABLE_TOOL_SEARCH", "false"}, // would hide every Nubols tool until searched for
             {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1"},
             {"CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK", "1"},
             {"CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK", "1"},
-            {"MAX_MCP_OUTPUT_TOKENS", "200000"},      // Nebula already shortens tool output
+            {"MAX_MCP_OUTPUT_TOKENS", "200000"},      // Nubols already shortens tool output
             {"CLAUDE_CODE_POLISHED_DEWDROP", "drop"}, // thinking from an older prompt or tool list is dropped
         };
         // A login-skipping mode, an effort override and a tool-call time cap
@@ -692,7 +692,7 @@ class ClaudeCliSource final : public EventSource {
         const std::vector<std::string> unset = {"CLAUDE_CODE_SIMPLE", "CLAUDE_CODE_EFFORT_LEVEL", "MCP_TOOL_TIMEOUT"};
         // Positional arguments preserve arbitrary directory/executable names.
         // Never change the multithreaded Agent's process-wide working directory.
-        args.insert(args.begin(), {"/bin/sh", "-c", "cd -- \"$1\" && shift && exec \"$@\"", "nebula-claude-cwd", directory});
+        args.insert(args.begin(), {"/bin/sh", "-c", "cd -- \"$1\" && shift && exec \"$@\"", "nubols-claude-cwd", directory});
         if (!session->process.start(std::move(args), isolation, unset)) {
             error = "Could not start Claude Code.";
             return nullptr;
@@ -704,8 +704,8 @@ class ClaudeCliSource final : public EventSource {
         return session;
     }
 
-    // Answers Claude Code's questions to Nebula's tool server. Returns true
-    // when a call to a Nebula tool arrived that Nebula still has to run.
+    // Answers Claude Code's questions to Nubols' tool server. Returns true
+    // when a call to a Nubols tool arrived that Nubols still has to run.
     bool serve(ClaudeSession& session, const json& line, std::vector<json>& calls) {
         const auto request = line.value("request", json::object());
         const std::string request_id = line.value("request_id", "");
@@ -714,7 +714,7 @@ class ClaudeCliSource final : public EventSource {
             const std::string name = request.value("tool_name", "");
             session.reply(request_id, name.rfind(kToolPrefix, 0) == 0
                                           ? json{{"behavior", "allow"}, {"updatedInput", request.value("input", json::object())}}
-                                          : json{{"behavior", "deny"}, {"message", "Only Nebula's tools are available."}});
+                                          : json{{"behavior", "deny"}, {"message", "Only Nubols' tools are available."}});
             return false;
         }
         if (subtype != "mcp_message") {
@@ -766,7 +766,7 @@ class ClaudeCliSource final : public EventSource {
         const std::string short_name = params.value("name", "");
         const auto known = session.tools.find(short_name);
         if (id.empty() || known == session.tools.end()) {
-            session.reply_mcp(request_id, rpc_id, mcp_result(json{{"error", "Nebula has no tool named " + short_name}}));
+            session.reply_mcp(request_id, rpc_id, mcp_result(json{{"error", "Nubols has no tool named " + short_name}}));
             return false;
         }
         if (const auto ready = session.answers.find(id); ready != session.answers.end()) {
@@ -792,9 +792,9 @@ class ClaudeCliSource final : public EventSource {
                 total[key] = total.value(key, 0LL) + value.get<long long>();
     }
 
-    // Reads Claude's output until it waits on Nebula's tools or the turn ends.
+    // Reads Claude's output until it waits on Nubols' tools or the turn ends.
     Step read_step(ClaudeSession& session, const Connection& status, const std::string& model, std::atomic<bool>* stop_flag) {
-        std::vector<json> calls; // tool_use blocks for Nebula, in order
+        std::vector<json> calls; // tool_use blocks for Nubols, in order
         json usage = json::object();
         bool limit_rejected = false;
         auto last_output = std::chrono::steady_clock::now();
@@ -838,7 +838,7 @@ class ClaudeCliSource final : public EventSource {
             } else if (type == "control_request") {
                 if (!serve(session, *line, calls))
                     continue;
-                // Claude now waits for Nebula to run its calls: end the step.
+                // Claude now waits for Nubols to run its calls: end the step.
                 finish_step();
                 for (const auto& call : calls) {
                     const std::string id = call.value("id", "");
@@ -940,7 +940,7 @@ class ClaudeCliSource final : public EventSource {
         }
         const auto messages = request.value("messages", json::array());
         tool_catalog_ = request.value("tools", json::array());
-        // Nebula's system prompt replaces Claude Code's. Tools reach Claude
+        // Nubols' system prompt replaces Claude Code's. Tools reach Claude
         // natively, so the prompt's own tool list is not repeated.
         auto system = request.value("system", std::string());
         if (const auto start = system.find("## Available Tools\n"); start != std::string::npos) {
@@ -962,7 +962,7 @@ class ClaudeCliSource final : public EventSource {
         if (session && session->fingerprint == fingerprint && !session->process.ended() && session->seen.size() <= keys.size() &&
             std::equal(session->seen.begin(), session->seen.end(), keys.begin())) {
             // Only what was added since: results of the calls it waits on, and
-            // new messages from the user or Nebula (notices).
+            // new messages from the user or Nubols (notices).
             std::vector<std::pair<std::string, json>> results;
             json input = json::array();
             for (size_t i = session->seen.size(); i < messages.size(); ++i) {

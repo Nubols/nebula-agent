@@ -306,7 +306,7 @@ json begin_mcp_authorization(const std::string& name, const json& config, const 
     }
     if (client.empty() && server.contains("registration_endpoint")) {
         const auto registration = object(request(server.at("registration_endpoint"),
-                                                 json{{"client_name", "Nebula"},
+                                                 json{{"client_name", "Nubols"},
                                                       {"redirect_uris", json::array({redirect_uri})},
                                                       {"grant_types", json::array({"authorization_code", "refresh_token"})},
                                                       {"response_types", json::array({"code"})},

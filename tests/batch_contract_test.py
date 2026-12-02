@@ -46,13 +46,13 @@ class Provider(http.server.BaseHTTPRequestHandler):
 provider = http.server.ThreadingHTTPServer(("127.0.0.1",0),Provider)
 threading.Thread(target=provider.serve_forever,daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix="nebula-batch-contract-") as directory:
+    with tempfile.TemporaryDirectory(prefix="nubols-batch-contract-") as directory:
         root = Path(directory); state = root/"state"; (state/"agents").mkdir(parents=True)
         (state/"config.json").write_text(json.dumps({"provider":"openai","model":"fixture","api_key":"test-only","url":f"http://127.0.0.1:{provider.server_port}/chat/completions","auto_summarize":False}))
         (state/"agents/deny.md").write_text("---\npermission:\n  bash: deny\n---\nComplete the request.\n")
         (state/"agents/ask.md").write_text("---\npermission:\n  bash: ask\n---\nComplete the request.\n")
-        env = {k:v for k,v in os.environ.items() if not k.startswith("NEBULA_")}; env["HOME"] = directory
-        common = [str(Path(sys.argv[1]).resolve()),"--workspace",directory,"--nebula-dir",str(state)]
+        env = {k:v for k,v in os.environ.items() if not k.startswith("NUBOLS_")}; env["HOME"] = directory
+        common = [str(Path(sys.argv[1]).resolve()),"--workspace",directory,"--nubols-dir",str(state)]
         def validate(result, mode, status, code, session=True):
             assert result.returncode == code,(mode,status,result.returncode,result.stdout,result.stderr)
             if mode == "json": final = json.loads(result.stdout)

@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (!cli.error.empty()) {
-        std::cerr << "nebula: " << cli.error << "\n\n";
+        std::cerr << "nubols: " << cli.error << "\n\n";
         print_cli_help(std::cerr, argv[0]);
         if (cli.batch_output_set && cli.batch_output != BatchOutputFormat::Text) {
             BatchOutput output(cli.batch_output);
@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
         cli.agent_name = "configurer";
 
     if (!cli.server_mode && !cli.batch_mode && !isatty(STDIN_FILENO)) {
-        std::cerr << "nebula: the TUI requires a terminal; use --serve to start the HTTP runtime or --batch to run a task\n";
+        std::cerr << "nubols: the TUI requires a terminal; use --serve to start the HTTP runtime or --batch to run a task\n";
         return 2;
     }
 
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     } catch (const std::exception& error) {
         nebula::debug::write("runtime.fatal", {{"error", error.what()}});
         nebula::debug::shutdown();
-        std::cerr << "nebula: " << error.what() << "\n";
+        std::cerr << "nubols: " << error.what() << "\n";
         return 1;
     }
 }

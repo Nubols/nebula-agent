@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 
-with tempfile.TemporaryDirectory(prefix="nebula-document-http-") as directory:
+with tempfile.TemporaryDirectory(prefix="nubols-document-http-") as directory:
     root = Path(directory)
     state = root / "state"
     state.mkdir()
@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="nebula-document-http-") as directory:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     (state / "config.json").write_text(json.dumps({"port": port, "http_token": "document-test"}))
-    env = {key: value for key, value in os.environ.items() if not key.startswith("NEBULA_")}
+    env = {key: value for key, value in os.environ.items() if not key.startswith("NUBOLS_")}
     base = f"http://127.0.0.1:{port}"
     def request(path, body=None, authenticated=True, method=None, revision=None):
         headers = {"Content-Type": "application/json"}
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="nebula-document-http-") as directory:
             return error.code, error.read().decode()
     with (root / "runtime.log").open("w") as log:
         process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), "--serve",
-            "--workspace", directory, "--nebula-dir", str(state)],
+            "--workspace", directory, "--nubols-dir", str(state)],
             env=env, stdout=log, stderr=log)
         try:
             for _ in range(100):

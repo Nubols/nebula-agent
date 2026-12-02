@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate resources/models/registry.json from the models.dev catalog.
 
-Nebula compiles this trimmed snapshot in as the offline floor for model
-context windows and API prices. It keeps only the providers Nebula routes to,
+Nubols compiles this trimmed snapshot in as the offline floor for model
+context windows and API prices. It keeps only the providers Nubols routes to,
 each model's token limits and its USD prices per million tokens. The runtime
 refreshes the same data at most daily and trims a downloaded catalog to the
 providers listed here.
@@ -18,8 +18,8 @@ import sys
 import urllib.request
 
 SOURCE = "https://models.dev/api.json"
-# models.dev provider IDs Nebula looks up; see provider_registry_ids() in
-# src/remote/model_registry.cc for how Nebula providers map onto them.
+# models.dev provider IDs Nubols looks up; see provider_registry_ids() in
+# src/remote/model_registry.cc for how Nubols providers map onto them.
 PROVIDERS = [
     "anthropic",
     "openai",
@@ -81,7 +81,7 @@ def main():
     if len(sys.argv) > 1:
         catalog = json.loads(pathlib.Path(sys.argv[1]).read_text())
     else:
-        request = urllib.request.Request(SOURCE, headers={"User-Agent": "nebula-registry-update"})
+        request = urllib.request.Request(SOURCE, headers={"User-Agent": "nubols-registry-update"})
         with urllib.request.urlopen(request, timeout=60) as response:
             catalog = json.load(response)
     providers = {}

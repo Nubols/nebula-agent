@@ -94,11 +94,11 @@ int main() {
 
     // The bash tool: long output keeps a private log, short output none, and
     // deleting the chat that refers to a log deletes it.
-    char temporary[] = "/tmp/nebula-command-output-XXXXXX";
+    char temporary[] = "/tmp/nubols-command-output-XXXXXX";
     const char* home = mkdtemp(temporary);
     require(home != nullptr, "temporary home");
     setenv("HOME", home, 1);
-    setenv("NEBULA_DIR", (std::string(home) + "/.nebula").c_str(), 1);
+    setenv("NUBOLS_DIR", (std::string(home) + "/.nubols").c_str(), 1);
     fs::current_path(home);
 
     const json small = run_bash_command("printf '\\033[32mok\\033[0m\\n'", false);

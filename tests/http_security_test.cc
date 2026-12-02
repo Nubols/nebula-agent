@@ -18,14 +18,14 @@ void require(bool condition, const std::string& message) {
 class TempHome {
 public:
     TempHome() {
-        char pattern[] = "/tmp/nebula-http-security-test-XXXXXX";
+        char pattern[] = "/tmp/nubols-http-security-test-XXXXXX";
         char* created = mkdtemp(pattern);
         require(created != nullptr, "create temporary HOME");
         path_ = created;
         require(setenv("HOME", path_.c_str(), 1) == 0, "set temporary HOME");
-        unsetenv("NEBULA_HTTP_BIND");
-        unsetenv("NEBULA_HTTP_TOKEN");
-        unsetenv("NEBULA_HTTP_ALLOWED_ORIGINS");
+        unsetenv("NUBOLS_HTTP_BIND");
+        unsetenv("NUBOLS_HTTP_TOKEN");
+        unsetenv("NUBOLS_HTTP_ALLOWED_ORIGINS");
         std::filesystem::current_path(path_);
     }
 
@@ -46,12 +46,12 @@ private:
 
 int main() {
     TempHome home;
-    unsetenv("NEBULA_HTTP_PORT");
+    unsetenv("NUBOLS_HTTP_PORT");
     require(load_http_port() == 7777, "default runtime port is retained");
-    setenv("NEBULA_HTTP_PORT", "43125", 1);
+    setenv("NUBOLS_HTTP_PORT", "43125", 1);
     require(load_http_port() == 43125, "host port override is per process");
     for (const char* value : {"", "0", "65536", "12x", "-1"}) {
-        setenv("NEBULA_HTTP_PORT", value, 1);
+        setenv("NUBOLS_HTTP_PORT", value, 1);
         bool rejected = false;
         try {
             load_http_port();
@@ -60,11 +60,11 @@ int main() {
         }
         require(rejected, "invalid runtime port override is rejected");
     }
-    unsetenv("NEBULA_HTTP_PORT");
+    unsetenv("NUBOLS_HTTP_PORT");
     HttpSecurityConfig generated = load_http_security_config();
     require(generated.bind_address == "127.0.0.1", "HTTP binds to loopback by default");
     require(generated.bearer_token.size() == 64, "missing HTTP token generates 256 bits of key material");
-    const auto token_path = home.path() / ".nebula" / "http-token";
+    const auto token_path = home.path() / ".nubols" / "http-token";
     require(std::filesystem::exists(token_path), "generated token is persisted");
     const auto permissions = std::filesystem::status(token_path).permissions();
     using perms = std::filesystem::perms;

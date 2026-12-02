@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A fake `claude` for Nebula's tests.
+"""A fake `claude` for Nubols' tests.
 
 It answers `auth status`, the model list, and stream-json sessions in which
-the "model" calls Nebula's tools through Nebula's MCP server (control
+the "model" calls Nubols' tools through Nubols' MCP server (control
 requests on stdout, answers on stdin), as Claude Code does.
 
 Environment: CLAUDE_AUTH_FIXTURE (sign-in method), CLAUDE_TOOL_FIXTURE (call
@@ -37,12 +37,12 @@ if "--system-prompt-file" not in args:
           ]}}}))
     sys.exit(0)
 
-# A session. Nebula's tools come through its MCP server; Claude Code's own
+# A session. Nubols' tools come through its MCP server; Claude Code's own
 # tools, settings and the old text call format are all off.
 assert args[args.index("--tools") + 1] == "" and "--no-session-persistence" in args
 assert args[args.index("--input-format") + 1] == "stream-json" and "--include-partial-messages" in args
 assert "--safe-mode" not in args and "--max-turns" not in args and "--print" not in args, args
-assert args[args.index("--allowedTools") + 1] == "mcp__nebula__*" and "--strict-mcp-config" in args
+assert args[args.index("--allowedTools") + 1] == "mcp__nubols__*" and "--strict-mcp-config" in args
 system = open(args[args.index("--system-prompt-file") + 1]).read()
 assert "## Available Tools" not in system and "<tool_call>" not in system, system[-500:]
 servers = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]
@@ -94,7 +94,7 @@ requests = [0]
 
 
 def ask(request):
-    """A control request to Nebula; returns its response."""
+    """A control request to Nubols; returns its response."""
     requests[0] += 1
     request_id = f"fixture_{requests[0]}"
     out({"type": "control_request", "request_id": request_id, "request": request})
@@ -112,7 +112,7 @@ def mcp(name, params=None, rpc_id=None):
         message["params"] = params
     if rpc_id is not None:
         message["id"] = rpc_id
-    return ask({"subtype": "mcp_message", "server_name": "nebula", "message": message})["mcp_response"]
+    return ask({"subtype": "mcp_message", "server_name": "nubols", "message": message})["mcp_response"]
 
 
 def stream(kind, **data):
@@ -139,10 +139,10 @@ def result(text, usage, **extra):
 
 init = read()
 assert init["type"] == "control_request" and init["request"]["subtype"] == "initialize", init
-if "nebula" in servers:
-    assert servers["nebula"] == {"type": "sdk", "name": "nebula"} and init["request"]["sdkMcpServers"] == ["nebula"]
+if "nubols" in servers:
+    assert servers["nubols"] == {"type": "sdk", "name": "nubols"} and init["request"]["sdkMcpServers"] == ["nubols"]
     started = mcp("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}}, rpc_id=0)
-    assert started["result"]["serverInfo"]["name"] == "nebula", started
+    assert started["result"]["serverInfo"]["name"] == "nubols", started
     mcp("notifications/initialized")
     listed = mcp("tools/list", rpc_id=1)["result"]["tools"]
     names = {tool["name"] for tool in listed}
@@ -187,7 +187,7 @@ while True:
         assert "<tool_result" not in text, text
         tool_calls += 1
         call_id = f"toolu_fixture_{tool_calls}"
-        reply("Reading it.", cached, {"id": call_id, "name": "mcp__nebula__read_file", "input": {"path": "probe.txt"}})
+        reply("Reading it.", cached, {"id": call_id, "name": "mcp__nubols__read_file", "input": {"path": "probe.txt"}})
         answer = mcp("tools/call", {"name": "read_file", "arguments": {"path": "probe.txt"},
                                     "_meta": {"claudecode/toolUseId": call_id}}, rpc_id=10 + tool_calls)["result"]
         assert "PROBE_CONTENT" in answer["content"][0]["text"] and not answer["isError"], answer

@@ -55,7 +55,7 @@ private:
 };
 
 int main() {
-    char temporary[] = "/tmp/nebula-terminals-XXXXXX";
+    char temporary[] = "/tmp/nubols-terminals-XXXXXX";
     const char* home = mkdtemp(temporary);
     require(home != nullptr, "temporary home");
     setenv("HOME", home, 1);

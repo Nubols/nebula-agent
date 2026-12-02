@@ -28,7 +28,7 @@ const std::vector<CliSection>& cli_sections() {
              {"--batch <request|->", "Run a task without the TUI; - reads the request from stdin"},
              {"--continue", "Choose a saved chat from this project (Ctrl+Q toggles all chats)"},
              {"doctor", "Check the installation, providers, sandbox and model catalog (--output json)"},
-             {"update", "Update this installation (nebula update --help for options)"},
+             {"update", "Update this installation (nubols update --help for options)"},
          }},
         {"Batch-only options (require --batch)",
          {
@@ -43,9 +43,9 @@ const std::vector<CliSection>& cli_sections() {
              {"--security <mode>", "Select default, sandbox, or full security (TUI and batch)"},
              {"--agent <name>", "Start with a named agent profile"},
              {"--configurer", "Start with the configurer agent and enable agent setup tools"},
-             {"--debug", "Write structured diagnostics to .nebula/nebula-debug.log"},
+             {"--debug", "Write structured diagnostics to .nubols/nubols-debug.log"},
              {"--workspace <path>", "Set the workspace root (default: current directory)"},
-             {"--nebula-dir <path>", "Set the persistent .nebula directory"},
+             {"--nubols-dir <path>", "Set the persistent .nubols directory"},
              {"-h, --help", "Show this help message and exit"},
              {"--version", "Show release version, build revision, and installation info as JSON"},
          }},
@@ -75,7 +75,7 @@ CliOptions parse_cli_options(int argc, char** argv) {
                                                            : BatchOutputFormat::Text;
             }
         } else if (arg == "--batch" || arg == "--timeout" || arg == "--max-requests" || arg == "--max-cost" || arg == "--security" ||
-                   arg == "--agent" || arg == "--workspace" || arg == "--nebula-dir") {
+                   arg == "--agent" || arg == "--workspace" || arg == "--nubols-dir") {
             if (i + 1 < argc && std::string(argv[i + 1]).rfind("--", 0) != 0)
                 ++i;
         }
@@ -175,7 +175,7 @@ CliOptions parse_cli_options(int argc, char** argv) {
                 return options;
             }
             options.agent_name = argv[++i];
-        } else if (arg == "--workspace" || arg == "--nebula-dir") {
+        } else if (arg == "--workspace" || arg == "--nubols-dir") {
             if (i + 1 >= argc) {
                 options.error = arg + " requires a path";
                 return options;
@@ -212,7 +212,7 @@ CliOptions parse_cli_options(int argc, char** argv) {
 
 void print_cli_help(std::ostream& out, const std::string& program_name) {
     out << "Usage: " << basename(program_name) << " [options]\n\n"
-        << "Nebula CLI. Starts an interactive TUI by default, or runs as an HTTP\n"
+        << "Nubols CLI. Starts an interactive TUI by default, or runs as an HTTP\n"
         << "server with --serve or a non-interactive task with --batch.\nThe TUI requires a terminal.\n";
 
     for (const auto& section : cli_sections()) {

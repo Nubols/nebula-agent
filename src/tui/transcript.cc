@@ -174,7 +174,7 @@ ToolPreview format_tool_result(const json& result) {
     if (result.contains("error") && result["error"].is_string()) {
         const auto error = result["error"].get<std::string>();
         return make_preview((result.value("declined", false) || error == "User declined this tool call")
-                                ? "What should Nebula do instead?"
+                                ? "What should Nubols do instead?"
                                 : "error: " + error);
     }
     if (result.contains("output") && (result.contains("exit_code") || result.value("running", false))) {
@@ -520,7 +520,7 @@ void render_event_message(const std::string& hook, const std::string& source, co
 
 void render_notice_message(const json& message) {
     // A finished terminal or subagent is a hook like any other: its headline
-    // in the header, then what Nebula told the agent.
+    // in the header, then what Nubols told the agent.
     render_event_message("", "", message.value("content", ""));
 }
 

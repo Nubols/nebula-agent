@@ -211,7 +211,7 @@ def execute(workload, args, output):
     runtime_pid = None
     result = dict(workload=dataclasses.asdict(workload), errors=[])
     latencies, waves, client_errors = [], [], []
-    with tempfile.TemporaryDirectory(prefix='nebula-profile-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-profile-') as directory:
         root = Path(directory)
         state, home = root / 'state', root / 'home'
         (state / 'chats').mkdir(parents=True)
@@ -220,7 +220,7 @@ def execute(workload, args, output):
         workspace.mkdir()
         (workspace / 'fixture.txt').write_text(('profile fixture ' + 'a' * 80 + '\n') * 2000)
         ready = root / 'provider-ready.json'
-        env = {key: value for key, value in os.environ.items() if not key.startswith('NEBULA_')}
+        env = {key: value for key, value in os.environ.items() if not key.startswith('NUBOLS_')}
         env.update(HOME=str(home), TERM='dumb')
         if args.sanitized:
             env['ASAN_OPTIONS'] = 'detect_leaks=1:halt_on_error=1:log_path=' + str(output / 'asan')
@@ -248,7 +248,7 @@ def execute(workload, args, output):
                 if args.malloc_arenas is not None:
                     runtime_env['MALLOC_ARENA_MAX'] = str(args.malloc_arenas)
                 runtime = subprocess.Popen(wrapper(args.tool, output, args.binary) +
-                    ['--serve', '--workspace', str(workspace), '--nebula-dir', str(state)],
+                    ['--serve', '--workspace', str(workspace), '--nubols-dir', str(state)],
                     cwd=workspace, env=runtime_env, stdout=runtime_log, stderr=runtime_log, start_new_session=True)
 
                 def ready_runtime():
@@ -478,7 +478,7 @@ def host_info(binary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary', type=Path, default=HERE.parent / 'nebula')
+    parser.add_argument('--binary', type=Path, default=HERE.parent / 'nubols')
     parser.add_argument('--suite', choices=['smoke', 'full', 'leak', 'alloc', 'custom'], default='full')
     parser.add_argument('--tool', choices=['none', 'heaptrack', 'memcheck', 'callgrind', 'perf'], default='none')
     parser.add_argument('--sanitized', action='store_true')

@@ -1,4 +1,4 @@
-# Versioning Nebula
+# Versioning Nubols
 
 `VERSION` is the single source of truth for the binary's release version. It
 currently retains the existing runtime version, **0.1.0**. Runtime API version
@@ -10,12 +10,12 @@ breaking changes. Prereleases such as `0.2.0-rc.1` are supported.
 
 For a release, edit `VERSION`, record notable changes, run `make -j2 test`, commit,
 and tag that commit `v<version>` (for example `v0.1.1`). Push the commit and tag
-when releasing. Never reuse a published version or move its tag. Version changes belong to nebula-agent.
+when releasing. Never reuse a published version or move its tag. Version changes belong to nubols-agent.
 
 `make` embeds the version, Git HEAD revision, and whether tracked or non-ignored
 untracked files are present. Dirty status does not change the release version.
 Source archives without Git report revision `unknown`; they still build using
-`VERSION`. `./nebula --version` prints JSON without initializing the TUI or
+`VERSION`. `./nubols --version` prints JSON without initializing the TUI or
 loading user configuration. `/version` in the HTTP API and Configurer inspection
 use the same metadata. There is no timestamp, so identical source builds are
 not changed just by rebuilding later.

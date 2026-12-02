@@ -45,7 +45,7 @@ AgentDef parse_agent_md(const std::string& content);
 // Serialize every supported field into canonical agent markdown.
 std::string serialize_agent_md(const AgentDef& agent);
 
-// Load .nebula/agents/<name>.md from the directory hierarchy.
+// Load .nubols/agents/<name>.md from the directory hierarchy.
 // Returns nullopt if not found in any layer.
 std::optional<AgentDef> load_agent_file(const std::string& name, const std::string& cwd = "");
 

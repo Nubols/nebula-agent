@@ -182,7 +182,7 @@
 #endif
 
 #ifndef CPPHTTPLIB_LISTEN_BACKLOG
-// Nebula: absorb connection bursts without increasing worker threads.
+// Nubols: absorb connection bursts without increasing worker threads.
 #define CPPHTTPLIB_LISTEN_BACKLOG 256
 #endif
 

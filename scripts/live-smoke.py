@@ -2,20 +2,20 @@
 """Live provider smoke test: one text turn and one tool turn per provider.
 
 Unlike `make test`, this talks to the real services with your own credentials
-and can cost a few cents. It only runs providers that `nebula --doctor` reports
+and can cost a few cents. It only runs providers that `nubols --doctor` reports
 as ready, so a provider you have not set up is skipped, not failed.
 
 Usage:
-  scripts/live-smoke.py [./nebula]                  # every ready provider
-  NEBULA_SMOKE_PROVIDERS=ollama,openrouter scripts/live-smoke.py
-  NEBULA_SMOKE_OPENROUTER_MODEL=openai/gpt-5.5-mini scripts/live-smoke.py
+  scripts/live-smoke.py [./nubols]                  # every ready provider
+  NUBOLS_SMOKE_PROVIDERS=ollama,openrouter scripts/live-smoke.py
+  NUBOLS_SMOKE_OPENROUTER_MODEL=openai/gpt-5.5-mini scripts/live-smoke.py
 
-Each provider's model is NEBULA_SMOKE_<PROVIDER>_MODEL when set, else the
+Each provider's model is NUBOLS_SMOKE_<PROVIDER>_MODEL when set, else the
 cheapest-looking model the provider lists (mini, haiku, flash, small…), else
 its first model. A cloud provider (Azure, Vertex, Bedrock) needs its model set
 this way because those services do not list models.
 
-Turns run in a temporary workspace with your normal Nebula directory, so saved
+Turns run in a temporary workspace with your normal Nubols directory, so saved
 sign-ins are used as they are (never copied). The batch chats the test creates
 are deleted afterwards. Exit status is 1 when any provider fails.
 """
@@ -33,7 +33,7 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
-BINARY = str(Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "nebula").resolve())
+BINARY = str(Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "nubols").resolve())
 # Doctor check name -> provider ID.
 DOCTOR_NAMES = {
     "ChatGPT plan": "openai-chatgpt",
@@ -46,7 +46,7 @@ DOCTOR_NAMES = {
     "Amazon Bedrock": "amazon-bedrock",
 }
 CHEAP = re.compile(r"mini|haiku|flash|small|nano|lite|3b|1b|7b|8b", re.I)
-TIMEOUT = int(os.environ.get("NEBULA_SMOKE_TIMEOUT", "180"))
+TIMEOUT = int(os.environ.get("NUBOLS_SMOKE_TIMEOUT", "180"))
 
 
 def ready_providers():
@@ -54,22 +54,22 @@ def ready_providers():
     report = json.loads(proc.stdout)
     ready = [DOCTOR_NAMES[c["name"]] for c in report["checks"]
              if c["section"] == "Providers" and c["name"] in DOCTOR_NAMES and c["status"] == "ok"]
-    wanted = [p.strip() for p in os.environ.get("NEBULA_SMOKE_PROVIDERS", "").split(",") if p.strip()]
+    wanted = [p.strip() for p in os.environ.get("NUBOLS_SMOKE_PROVIDERS", "").split(",") if p.strip()]
     if wanted:
         missing = [p for p in wanted if p not in ready]
         for provider in missing:
-            print(f"skip  {provider}: not ready according to nebula --doctor")
+            print(f"skip  {provider}: not ready according to nubols --doctor")
         ready = [p for p in ready if p in wanted]
     return ready
 
 
 def listed_models(workspace):
-    """Model slugs per provider from a short-lived local `nebula --serve`."""
+    """Model slugs per provider from a short-lived local `nubols --serve`."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     token = secrets.token_hex(16)
-    env = {**os.environ, "NEBULA_HTTP_TOKEN": token, "NEBULA_HTTP_PORT": str(port), "NEBULA_HTTP_BIND": "127.0.0.1"}
+    env = {**os.environ, "NUBOLS_HTTP_TOKEN": token, "NUBOLS_HTTP_PORT": str(port), "NUBOLS_HTTP_BIND": "127.0.0.1"}
     process = subprocess.Popen([BINARY, "--serve", "--workspace", workspace], env=env,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -93,7 +93,7 @@ def listed_models(workspace):
 
 
 def choose_model(provider, listed):
-    override = os.environ.get(f"NEBULA_SMOKE_{provider.upper().replace('-', '_')}_MODEL")
+    override = os.environ.get(f"NUBOLS_SMOKE_{provider.upper().replace('-', '_')}_MODEL")
     if override:
         return override if override.startswith(provider + "/") else f"{provider}/{override}"
     models = listed.get(provider, [])
@@ -121,23 +121,23 @@ def money(value):
 def main():
     providers = ready_providers()
     if not providers:
-        print("No provider is ready; run nebula --doctor to see why.")
+        print("No provider is ready; run nubols --doctor to see why.")
         return 0
-    workspace = Path(tempfile.mkdtemp(prefix="nebula-live-smoke-"))
+    workspace = Path(tempfile.mkdtemp(prefix="nubols-live-smoke-"))
     sessions, rows, failed = [], [], False
     try:
         listed = listed_models(str(workspace))
         for provider in providers:
             model = choose_model(provider, listed)
             if not model:
-                print(f"skip  {provider}: lists no models; set NEBULA_SMOKE_{provider.upper().replace('-', '_')}_MODEL")
+                print(f"skip  {provider}: lists no models; set NUBOLS_SMOKE_{provider.upper().replace('-', '_')}_MODEL")
                 continue
-            agents = workspace / ".nebula" / "agents"
+            agents = workspace / ".nubols" / "agents"
             agents.mkdir(parents=True, exist_ok=True)
             (agents / "smoke.md").write_text(
                 f"---\nname: smoke\nmodel: {model}\ntools:\n  read_file: allow\n---\n"
                 "You are a test harness. Follow the user's instructions exactly and keep replies short.\n")
-            token = "NEBULA-" + secrets.token_hex(4).upper()
+            token = "NUBOLS-" + secrets.token_hex(4).upper()
             (workspace / "token.txt").write_text(token + "\n")
             started = time.monotonic()
             problems = []

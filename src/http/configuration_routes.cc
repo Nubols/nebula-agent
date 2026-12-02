@@ -184,7 +184,7 @@ void setup_configuration_routes(httplib::Server& svr) {
     // ── List available agent definitions ─────────────────────────────────────
     //
     // GET /agents
-    // Returns every agent .md file found in the .nebula/agents/ hierarchy.
+    // Returns every agent .md file found in the .nubols/agents/ hierarchy.
     // Each entry has: name, and optionally description, model.
     svr.Get("/configuration/defaults", [](const httplib::Request&, httplib::Response& res) {
         set_cors(res);

@@ -14,16 +14,16 @@ class Provider(http.server.BaseHTTPRequestHandler):
         self.wfile.write(('data: '+json.dumps({'type':'text','content':text})+'\n\ndata: [DONE]\n\n').encode())
 views=[]
 for enabled in (False,True):
-    with tempfile.TemporaryDirectory(prefix='nebula-parity-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-parity-') as directory:
         root=Path(directory);state=root/'state';(state/'chats').mkdir(parents=True)
         server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Provider);server.calls=0
         threading.Thread(target=server.serve_forever,daemon=True).start()
         (state/'config.json').write_text(json.dumps({'provider':'mock','model':'mock','url':f'http://127.0.0.1:{server.server_port}/agent','conversation_screen':enabled}))
         (state/'chats/parity.json').write_text(json.dumps([{'role':'user','content':'SEED'},{'role':'assistant','content':'SEED_REPLY'}]))
         (state/'chats/parity.session').write_text(json.dumps({'cwd':directory,'project_root':directory,'workspace_root':directory}))
-        env={k:v for k,v in os.environ.items() if not k.startswith(('NEBULA_','LINENOISE_'))};env.update(HOME=directory,TERM='xterm-256color')
+        env={k:v for k,v in os.environ.items() if not k.startswith(('NUBOLS_','LINENOISE_'))};env.update(HOME=directory,TERM='xterm-256color')
         master,slave=pty.openpty();fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',120,100,0,0))
-        proc=subprocess.Popen([binary,'--continue','--workspace',directory,'--nebula-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
+        proc=subprocess.Popen([binary,'--continue','--workspace',directory,'--nubols-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
         screen=Screen(100,120);output=bytearray();decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
         def pump():
             while select.select([master],[],[],0)[0]:
@@ -82,7 +82,7 @@ for enabled in (False,True):
             os.close(master)
             master,slave=pty.openpty();fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',120,100,0,0))
             output.clear();decoder.reset();screen=Screen(100,120)
-            proc=subprocess.Popen([binary,'--workspace',directory,'--nebula-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
+            proc=subprocess.Popen([binary,'--workspace',directory,'--nubols-dir',str(state)],stdin=slave,stdout=slave,stderr=slave,env=env,start_new_session=True);os.close(slave)
             wait(lambda:b'\x1b[120;' in output if not enabled else output.endswith(b'\x1b[2C'))
             assert (b'\x1b[?1049h' in output) is (not enabled), 'screen preference survives restart in a new chat'
             send('/exit\r');wait(lambda:b'Exiting...' in output);assert proc.wait(timeout=5)==0

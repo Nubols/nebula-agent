@@ -151,7 +151,7 @@ def main():
     binary = str(Path(sys.argv[1]).resolve())
     record_path = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     events = []
-    with tempfile.TemporaryDirectory(prefix='nebula-rapid-resize-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-rapid-resize-') as directory:
         root = Path(directory)
         state = root / 'state'
         (state / 'chats').mkdir(parents=True)
@@ -161,7 +161,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         (state / 'config.json').write_text(json.dumps({'provider': 'mock', 'model': 'mock-model',
             'url': f'http://127.0.0.1:{server.server_port}/agent'}))
-        env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+        env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
         env.update(HOME=directory, TERM='xterm-256color')
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
@@ -169,7 +169,7 @@ def main():
         location = json.loads(location_path.read_text()) if location_path.exists() else {}
         location.update(cwd=directory, project_root=directory, workspace_root=directory)
         location_path.write_text(json.dumps(location))
-        process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nebula-dir', str(state)],
+        process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nubols-dir', str(state)],
             stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
         os.close(slave)
         screen = Screen(100)

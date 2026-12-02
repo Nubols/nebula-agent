@@ -25,13 +25,13 @@ def wait(predicate,message,seconds=12):
 def count(text):
     with lock: return seen.count(text)
 try:
-    with tempfile.TemporaryDirectory(prefix='nebula-hooks-reload-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-hooks-reload-') as directory:
         root=Path(directory); state=root/'state'; (state/'chats').mkdir(parents=True)
         with socket.socket() as sock:
             sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]
         (state/'config.json').write_text(json.dumps(dict(port=port,http_token='hooks-test',provider='openai',
             url=f'http://127.0.0.1:{provider.server_port}/v1/chat/completions',model='fixture',api_key='fixture',auto_summarize=False)))
-        env={k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}; env['HOME']=directory
+        env={k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}; env['HOME']=directory
         base=f'http://127.0.0.1:{port}'
         def request(path,body=None,method=None):
             req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),method=method,
@@ -40,7 +40,7 @@ try:
                 with urllib.request.urlopen(req,timeout=5) as response: return response.status,response.read()
             except urllib.error.HTTPError as error: return error.code,error.read()
         with (root/'runtime.log').open('w') as log:
-            process=subprocess.Popen([binary,'--serve','--workspace',directory,'--nebula-dir',str(state)],env=env,stdout=log,stderr=log)
+            process=subprocess.Popen([binary,'--serve','--workspace',directory,'--nubols-dir',str(state)],env=env,stdout=log,stderr=log)
             try:
                 def ready():
                     try: return request('/health/ready')[0]==200
@@ -48,13 +48,13 @@ try:
                 wait(lambda: process.poll() is not None or ready(), 'runtime readiness')
                 assert process.poll() is None
                 for name in ('one','two'):
-                    project=root/name; (project/'.nebula').mkdir(parents=True); (project/'watch').mkdir(); (project/'.nebula/agents').mkdir()
-                    (project/'.nebula/agents/hook-runner.md').write_text('---\nhooks:\n  - shared\n---\nproject '+name)
+                    project=root/name; (project/'.nubols').mkdir(parents=True); (project/'watch').mkdir(); (project/'.nubols/agents').mkdir()
+                    (project/'.nubols/agents/hook-runner.md').write_text('---\nhooks:\n  - shared\n---\nproject '+name)
                     (state/f'chats/{name}.json').write_text('[]')
                     assert request(f'/chat/{name}/cwd',{'path':str(project)},'PUT')[0]==200
                     assert request(f'/chat/{name}/agent',{'agent':'hook-runner'},'PUT')[0]==200
                 def hooks(name,entries):
-                    (root/name/'.nebula/hooks.json').write_text(json.dumps({'hooks':entries}))
+                    (root/name/'.nubols/hooks.json').write_text(json.dumps({'hooks':entries}))
                 def webhook(prompt,path='/dynamic'):
                     return dict(name='shared',event='webhook',path=path,prompt=prompt)
                 # Routes are registered before startup; newly configured paths work without mutation.

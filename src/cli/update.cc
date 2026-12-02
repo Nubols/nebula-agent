@@ -15,8 +15,8 @@ namespace fs = std::filesystem;
 namespace {
 
 void print_update_help(std::ostream& out) {
-    out << "Usage: nebula update [--check] [--version VERSION] [--rollback]\n"
-           "       nebula update --from-source [--ref BRANCH_OR_TAG] [--repo GIT_URL]\n\n"
+    out << "Usage: nubols update [--check] [--version VERSION] [--rollback]\n"
+           "       nubols update --from-source [--ref BRANCH_OR_TAG] [--repo GIT_URL]\n\n"
            "Updates this installation in place. Prebuilt installations download the\n"
            "latest release; source installations rebuild when their branch or tag moved.\n"
            "Configuration, credentials and conversations are never touched.\n\n"
@@ -32,16 +32,16 @@ void print_update_help(std::ostream& out) {
 } // namespace
 
 std::optional<fs::path> managed_install_prefix(const fs::path& executable) {
-    // <prefix>/lib/nebula/versions/<version>/nebula
+    // <prefix>/lib/nubols/versions/<version>/nubols
     const fs::path version_dir = executable.parent_path();
     const fs::path versions = version_dir.parent_path();
     const fs::path store = versions.parent_path();
-    if (executable.filename() != "nebula" || versions.filename() != "versions" || store.filename() != "nebula" ||
+    if (executable.filename() != "nubols" || versions.filename() != "versions" || store.filename() != "nubols" ||
         store.parent_path().filename() != "lib")
         return std::nullopt;
     std::ifstream marker(store / "INSTALLATION");
     std::string line;
-    if (!std::getline(marker, line) || line != "nebula-managed-v1")
+    if (!std::getline(marker, line) || line != "nubols-managed-v1")
         return std::nullopt;
     return store.parent_path().parent_path();
 }
@@ -78,28 +78,28 @@ int run_update(int argc, char** argv) {
         return 0;
     }
     if (!arguments.error.empty()) {
-        std::cerr << "nebula: " << arguments.error << "\n\n";
+        std::cerr << "nubols: " << arguments.error << "\n\n";
         print_update_help(std::cerr);
         return 2;
     }
     const std::string executable = nebula::platform::executable_path();
     const auto prefix = managed_install_prefix(executable);
     if (!prefix) {
-        std::cerr << "nebula: this nebula (" << (executable.empty() ? "unknown path" : executable)
-                  << ") was not installed by the Nebula installer, so it cannot update itself.\n"
+        std::cerr << "nubols: this nubols (" << (executable.empty() ? "unknown path" : executable)
+                  << ") was not installed by the Nubols installer, so it cannot update itself.\n"
                      "Install a managed copy with:\n"
                      "  curl -fsSL https://nubols.com/install.sh | bash\n"
-                     "In a source checkout, run: git pull && make -j nebula\n";
+                     "In a source checkout, run: git pull && make -j nubols\n";
         return 1;
     }
     std::vector<std::string> command = {
-        "sh", "-c", kEmbeddedInstaller, "nebula-update", "--prefix", prefix->string(), "--non-interactive"};
+        "sh", "-c", kEmbeddedInstaller, "nubols-update", "--prefix", prefix->string(), "--non-interactive"};
     command.insert(command.end(), arguments.installer.begin(), arguments.installer.end());
     std::vector<char*> raw;
     for (auto& part : command)
         raw.push_back(part.data());
     raw.push_back(nullptr);
     execv("/bin/sh", raw.data());
-    std::cerr << "nebula: cannot start the installer: " << std::strerror(errno) << "\n";
+    std::cerr << "nubols: cannot start the installer: " << std::strerror(errno) << "\n";
     return 1;
 }

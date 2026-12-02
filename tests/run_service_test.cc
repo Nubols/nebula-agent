@@ -45,7 +45,7 @@ public:
     }
 };
 int main() {
-    char path[] = "/tmp/nebula-run-service-XXXXXX";
+    char path[] = "/tmp/nubols-run-service-XXXXXX";
     char* dir = mkdtemp(path);
     require(dir, "temporary home");
     setenv("HOME", dir, 1);

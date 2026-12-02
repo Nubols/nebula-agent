@@ -36,7 +36,7 @@ class ModelCatalog(http.server.BaseHTTPRequestHandler):
         pass
 
 
-with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-command-ui-') as directory:
     root = Path(directory); state = root / 'state'
     (state / 'chats').mkdir(parents=True)
     (state / 'chats' / 'profile.json').write_text('[]')
@@ -62,18 +62,18 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
     (state / 'commands').mkdir()
     for name in ('zebra', 'alpha'):
         (state / 'commands' / f'{name}.md').write_text(f'---\ndescription: The {name} command\n---\nDo {name} with $ARGUMENTS\n')
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
     catalog = http.server.ThreadingHTTPServer(('127.0.0.1', 0), ModelCatalog)
     threading.Thread(target=catalog.serve_forever, daemon=True).start()
-    env.update(HOME=directory, TERM='xterm-256color', NEBULA_CLAUDE_CODE=str(root / 'missing-claude'),
-               NEBULA_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{catalog.server_port}')
+    env.update(HOME=directory, TERM='xterm-256color', NUBOLS_CLAUDE_CODE=str(root / 'missing-claude'),
+               NUBOLS_OPENCODE_GO_BASE_URL=f'http://127.0.0.1:{catalog.server_port}')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 130, 0, 0))
     location_path = state / 'chats/profile.session'
     location = json.loads(location_path.read_text()) if location_path.exists() else {}
     location.update(cwd=directory, project_root=directory, workspace_root=directory)
     location_path.write_text(json.dumps(location))
-    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     output = bytearray()
@@ -256,7 +256,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         (state / 'config.json').write_text(json.dumps(model_config))
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 100, 130, 0, 0))
         begin = len(output); send('/models\r')
-        wait(lambda: b'Run /auth chatgpt to connect your ChatGPT plan.' in output[begin:] and output.endswith(b'\x1b[2C'))
+        wait(lambda: b'Configure a provider with /auth' in output[begin:] and output.endswith(b'\x1b[2C'))
         assert b'Second Model' not in output[begin:], 'unconfigured provider must not expose cached models'
         (state / 'config.json').write_text(json.dumps(config))
         for cmd, prompt, description in (
@@ -385,10 +385,10 @@ with tempfile.TemporaryDirectory(prefix='nebula-command-ui-') as directory:
         project.mkdir()
         command('/cwd ' + str(project))
         # Definitions created after the cwd switch must appear on first menu open.
-        skill_dir = project / '.nebula/skills/menu-skill'
+        skill_dir = project / '.nubols/skills/menu-skill'
         skill_dir.mkdir(parents=True)
         (skill_dir / 'SKILL.md').write_text('---\nname: menu-skill\ndescription: Cwd-specific menu fixture\n---\nfixture')
-        (project / '.nebula/mcp.json').write_text(json.dumps({'excluded':['menu-mcp'], 'servers':[
+        (project / '.nubols/mcp.json').write_text(json.dumps({'excluded':['menu-mcp'], 'servers':[
             {'name':'menu-mcp','command':['python3',str(Path(__file__).parent.resolve() / 'mcp_fixture.py'),'menu']}]}))
         begin = len(output); send('/skills\r')
         wait(lambda: b'menu-skill' in output[begin:])

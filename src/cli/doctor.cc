@@ -136,15 +136,15 @@ std::vector<DoctorCheck> run_doctor_checks() {
             ++chats;
     add("Paths", "Saved chats", "ok", std::to_string(chats));
     add("Paths", "Saved keys", "ok",
-        credential_helper_enabled() ? "OS keychain through NEBULA_CREDENTIAL_HELPER"
+        credential_helper_enabled() ? "OS keychain through NUBOLS_CREDENTIAL_HELPER"
                                     : "owner-only files in " + (state / "oauth").string());
     add("Paths", "Command logs", "ok",
-        env("NEBULA_COMMAND_LOGS") == "0" ? "off (NEBULA_COMMAND_LOGS=0)"
+        env("NUBOLS_COMMAND_LOGS") == "0" ? "off (NUBOLS_COMMAND_LOGS=0)"
                                           : "long outputs kept in " + command_log_directory() + ", deleted with their chat");
 
     // Active model.
     const std::string provider_source = config_value_source("provider");
-    const std::string model_source = env("NEBULA_MODEL").empty() ? config_value_source("model") : "NEBULA_MODEL";
+    const std::string model_source = env("NUBOLS_MODEL").empty() ? config_value_source("model") : "NUBOLS_MODEL";
     if (active_model.empty())
         add("Model", "Default model", "warn", "none chosen; pick one with /models");
     else
@@ -182,7 +182,7 @@ std::vector<DoctorCheck> run_doctor_checks() {
                                        : "claude CLI not found on PATH");
     provider_ready.push_back({"claude-agent", claude_ready});
 
-    credential("opencode-go", "OpenCode Go", "run /auth opencode or set NEBULA_OPENCODE_GO_API_KEY");
+    credential("opencode-go", "OpenCode Go", "run /auth opencode or set NUBOLS_OPENCODE_GO_API_KEY");
     if (opencode.valid()) {
         const auto result = opencode.get();
         if (!result.warning.empty())
@@ -190,7 +190,7 @@ std::vector<DoctorCheck> run_doctor_checks() {
         else
             add("Providers", "OpenCode Go reachability", "ok", std::to_string(result.models) + " models at " + opencode_go_base_url());
     }
-    credential("openrouter", "OpenRouter", "run /auth openrouter or set NEBULA_OPENROUTER_API_KEY");
+    credential("openrouter", "OpenRouter", "run /auth openrouter or set NUBOLS_OPENROUTER_API_KEY");
     if (openrouter.valid()) {
         const auto result = openrouter.get();
         if (!result.warning.empty())
@@ -215,7 +215,7 @@ std::vector<DoctorCheck> run_doctor_checks() {
         (!active_provider.empty() && !find_provider(active_provider) && active_provider != "claude-agent")) {
         const auto resolved = resolve_api_key(active_provider);
         add("Providers", "API key (" + active_provider + ")", resolved.key.empty() ? "warn" : "ok",
-            resolved.key.empty() ? "no key; set api_key in config or NEBULA_API_KEY (fine for keyless local servers)"
+            resolved.key.empty() ? "no key; set api_key in config or NUBOLS_API_KEY (fine for keyless local servers)"
                                  : key_origin(resolved.source));
         add("Providers", "Endpoint", "ok", config_get_url());
     }
@@ -253,7 +253,7 @@ std::vector<DoctorCheck> run_doctor_checks() {
     add("Tools", "Web search (Firecrawl)", firecrawl.empty() ? "warn" : "ok",
         firecrawl.empty()
             ? "no key: keyless requests are rate limited; run /auth firecrawl"
-            : std::string("key ") + (firecrawl_stored_api_key().empty() ? "from NEBULA_FIRECRAWL_API_KEY" : "saved with /auth"));
+            : std::string("key ") + (firecrawl_stored_api_key().empty() ? "from NUBOLS_FIRECRAWL_API_KEY" : "saved with /auth"));
     const std::string sandbox = nebula::platform::sandbox_mechanism();
     add("Tools", "Sandbox", sandbox.empty() ? "warn" : "ok",
         !sandbox.empty()                        ? "available (" + sandbox + ")"
@@ -265,7 +265,7 @@ std::vector<DoctorCheck> run_doctor_checks() {
     // Model catalog.
     add("Catalog", "Model registry", "ok", model_registry_source());
     const json meta = nebula::json_io::load_object(state / "cache" / "models.meta.json");
-    const bool fetch_enabled = env("NEBULA_MODELS_FETCH") != "0" && cfg.value("model_registry_fetch", true);
+    const bool fetch_enabled = env("NUBOLS_MODELS_FETCH") != "0" && cfg.value("model_registry_fetch", true);
     if (const long long checked = meta.value("checked_at", 0LL); checked > 0) {
         const long long age = static_cast<long long>(std::time(nullptr)) - checked;
         add("Catalog", "Last refresh", age > 7 * 86400 && fetch_enabled ? "warn" : "ok", age_text(age));

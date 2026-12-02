@@ -1,6 +1,6 @@
 name: Release (manual)
 
-# Builds the prebuilt archives that scripts/install.sh and `nebula update`
+# Builds the prebuilt archives that scripts/install.sh and `nubols update`
 # download, and creates a DRAFT GitHub release for review. Nothing is public
 # until a maintainer publishes the draft; publishing makes it the "latest"
 # release that https://nubols.com/releases/agent/latest.txt redirects to.
@@ -34,7 +34,7 @@ jobs:
           version=$(cat VERSION)
           docker run --rm -v "$RUNNER_TEMP/release:/release:ro" ubuntu:24.04 sh -c "
             apt-get update -qq && apt-get install -y -qq libcurl4t64 ca-certificates >/dev/null &&
-            mkdir /x && tar -xzf /release/v$version/nebula-linux-x86_64.tar.gz -C /x && /x/nebula --version"
+            mkdir /x && tar -xzf /release/v$version/nubols-linux-x86_64.tar.gz -C /x && /x/nubols --version"
       - uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -49,9 +49,9 @@ jobs:
       matrix:
         include:
           - runner: macos-15
-            archive: nebula-darwin-arm64.tar.gz
+            archive: nubols-darwin-arm64.tar.gz
           - runner: macos-15-intel
-            archive: nebula-darwin-x86_64.tar.gz
+            archive: nubols-darwin-x86_64.tar.gz
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
@@ -63,17 +63,17 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - run: brew install openssl@3
       - name: Build
-        run: make -j3 nebula LIBS="-lcurl $(brew --prefix openssl@3)/lib/libcrypto.a -lpthread"
+        run: make -j3 nubols LIBS="-lcurl $(brew --prefix openssl@3)/lib/libcrypto.a -lpthread"
       - name: Check that only system libraries are linked
         run: |
-          otool -L nebula
-          if otool -L nebula | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/)'; then
-            echo '::error::nebula links a non-system library'; exit 1
+          otool -L nubols
+          if otool -L nubols | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/)'; then
+            echo '::error::nubols links a non-system library'; exit 1
           fi
       - name: Portable tests
         run: make -j3 platform_test doctor_test credential_helper_test cloud_providers_test
       - name: Package
-        run: python3 scripts/package-release.py --binary nebula --archive ${{ matrix.archive }} --output "$RUNNER_TEMP/release"
+        run: python3 scripts/package-release.py --binary nubols --archive ${{ matrix.archive }} --output "$RUNNER_TEMP/release"
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.runner }}
@@ -113,5 +113,5 @@ jobs:
             echo "::error::Release v$version already exists. Bump VERSION, or delete the draft first."; exit 1
           fi
           gh release create "v$version" dist/* --repo "$GITHUB_REPOSITORY" --draft \
-            --target "$GITHUB_SHA" --title "Nebula $version" --generate-notes
+            --target "$GITHUB_SHA" --title "Nubols $version" --generate-notes
           echo "Draft release v$version created from $GITHUB_SHA. Review it, then publish." >> "$GITHUB_STEP_SUMMARY"

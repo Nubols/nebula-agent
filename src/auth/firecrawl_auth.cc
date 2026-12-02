@@ -11,7 +11,7 @@ std::string firecrawl_stored_api_key() {
 std::string firecrawl_api_key() {
     if (auto stored = firecrawl_stored_api_key(); !stored.empty())
         return stored;
-    const char* env = std::getenv("NEBULA_FIRECRAWL_API_KEY");
+    const char* env = std::getenv("NUBOLS_FIRECRAWL_API_KEY");
     return env && *env ? env : "";
 }
 

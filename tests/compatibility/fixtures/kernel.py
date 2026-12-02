@@ -15,16 +15,16 @@ import time
 import urllib.request
 
 binary, provider_url, require_unavailable = sys.argv[1:]
-root = Path(tempfile.mkdtemp(prefix='nebula-kernel-', dir=Path.home()))
+root = Path(tempfile.mkdtemp(prefix='nubols-kernel-', dir=Path.home()))
 state, workspace = root / 'state', root / 'workspace'
 state.mkdir(); workspace.mkdir()
 (root / 'readable').write_text('OUTSIDE_READ_OK')
 (state / 'config.json').write_text(json.dumps({'provider': 'openai', 'protocol': 'chat_completions',
     'model': 'fixture', 'api_key': 'fixture-only', 'url': provider_url, 'auto_summarize': False,
     'port': 18777, 'http_token': 'kernel-fixture'}))
-env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
 env.update(HOME=str(root), TERM='xterm-256color')
-common = [binary, '--workspace', str(workspace), '--nebula-dir', str(state)]
+common = [binary, '--workspace', str(workspace), '--nubols-dir', str(state)]
 abi = ctypes.CDLL(None, use_errno=True).syscall(444, None, 0, 1)
 if require_unavailable == 'yes':
     assert abi < 1, 'Guest did not actually boot without Landlock'

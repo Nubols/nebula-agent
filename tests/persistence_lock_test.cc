@@ -29,18 +29,18 @@ int main(int argc, char** argv) {
             pause();
     }
     const auto executable = std::filesystem::absolute(argv[0]).string();
-    char pattern[] = "/tmp/nebula-persistence-lock-XXXXXX";
+    char pattern[] = "/tmp/nubols-persistence-lock-XXXXXX";
     require(mkdtemp(pattern), "temporary home");
     const auto root = std::filesystem::path(pattern);
     const auto old_cwd = std::filesystem::current_path();
     const auto state = root / "state";
     const auto workspace = root / "workspace";
-    std::filesystem::create_directories(workspace / ".nebula");
+    std::filesystem::create_directories(workspace / ".nubols");
     setenv("HOME", pattern, 1);
     nebula::runtime::configure_paths({workspace.string(), state.string()});
     std::filesystem::current_path(workspace);
     save_config({{"count", 0}, {"keep", "global"}});
-    require(nebula::json_io::atomic_write_json((workspace / ".nebula/config.json").string(), {{"project_only", true}}),
+    require(nebula::json_io::atomic_write_json((workspace / ".nubols/config.json").string(), {{"project_only", true}}),
             "project fixture");
     require(load_config().value("project_only", false), "merged config cache primed before fork");
     std::vector<pid_t> children;

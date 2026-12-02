@@ -13,7 +13,7 @@ import tempfile
 import termios
 import time
 
-with tempfile.TemporaryDirectory(prefix='nebula-fork-tui-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-fork-tui-') as directory:
     root = Path(directory)
     state = root/'state'
     chats = state/'chats'
@@ -26,11 +26,11 @@ with tempfile.TemporaryDirectory(prefix='nebula-fork-tui-') as directory:
                 {'role':'user','content':'unanswered after latest reply'}]
     (chats/'profile.json').write_text(json.dumps(messages))
     (chats/'profile.session').write_text(json.dumps({'cwd':str(project),'workspace_root':directory,'project_root':str(project),'display_name':'My chat','security_mode':'sandbox'}))
-    env = {key:value for key,value in os.environ.items() if not key.startswith('NEBULA_')}
+    env = {key:value for key,value in os.environ.items() if not key.startswith('NUBOLS_')}
     env.update(HOME=directory, TERM='xterm-256color')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH',24,100,0,0))
-    process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--continue', '--workspace', directory, '--nebula-dir', str(state)], env=env, stdin=slave, stdout=slave, stderr=slave)
+    process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--continue', '--workspace', directory, '--nubols-dir', str(state)], env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     output = bytearray()
     def wait_for(condition):

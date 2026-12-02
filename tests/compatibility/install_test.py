@@ -29,12 +29,12 @@ def main():
     assert os.getuid() != 0, 'Run installer checks as a non-root user'
     script = ROOT / 'scripts/install.sh'
     mode, started, release = ['normal'], threading.Event(), threading.Event()
-    with tempfile.TemporaryDirectory(prefix='nebula-install-') as directory:
+    with tempfile.TemporaryDirectory(prefix='nubols-install-') as directory:
         root = Path(directory)
         web, home, prefix = root / 'web', root / 'home', root / 'prefix with spaces'
         web.mkdir(); home.mkdir()
-        (home / '.nebula').mkdir()
-        sentinel = home / '.nebula/config.json'
+        (home / '.nubols').mkdir()
+        sentinel = home / '.nubols/config.json'
         provider, requests = start_provider()
         with socket.socket() as port_socket:
             port_socket.bind(('127.0.0.1', 0))
@@ -46,7 +46,7 @@ def main():
             'auto_summarize': False, 'port': port, 'http_token': 'install-fixture'})
         sentinel.write_text(config)
         legacy = json.loads((HERE / 'fixtures/session-0.1.0.json').read_text())
-        chats = home / '.nebula/chats'
+        chats = home / '.nubols/chats'
         chats.mkdir()
         (chats / (legacy['session_id'] + '.json')).write_text(json.dumps(legacy['history']))
         (chats / (legacy['session_id'] + '.session')).write_text(json.dumps(legacy['settings']))
@@ -64,7 +64,7 @@ def main():
                 if self.path.endswith('/SHA256SUMS') and mode[0] in ('corrupt', 'slow'):
                     # A changed checksum, so the installer does not treat the
                     # installed version as current and downloads the archive.
-                    body = ('0' * 64 + '  nebula-linux-x86_64.tar.gz\n').encode()
+                    body = ('0' * 64 + '  nubols-linux-x86_64.tar.gz\n').encode()
                     self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers()
                     self.wfile.write(body)
                     return
@@ -78,7 +78,7 @@ def main():
 
         server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(web)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+        env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
         env['HOME'] = str(home)
         base = f'http://127.0.0.1:{server.server_port}'
         common = ['/bin/sh', str(script), '--prefix', str(prefix), '--base-url', base, '--non-interactive']
@@ -92,7 +92,7 @@ def main():
             return result
 
         def resume(marker):
-            process = subprocess.Popen([str(prefix / 'bin/nebula'), '--nebula-dir', str(home / '.nebula'),
+            process = subprocess.Popen([str(prefix / 'bin/nubols'), '--nubols-dir', str(home / '.nubols'),
                 '--workspace', str(project), '--serve'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             try:
                 wait_for(lambda: json.loads(request(port, '/health/ready'))['ready'], 'installed HTTP readiness')
@@ -104,15 +104,15 @@ def main():
                 process.terminate()
                 process.communicate(timeout=10)
 
-        def binary_hash(): return hashlib.sha256((prefix / 'bin/nebula').read_bytes()).hexdigest()
+        def binary_hash(): return hashlib.sha256((prefix / 'bin/nubols').read_bytes()).hexdigest()
 
         def updates_itself():
-            # Releases before 0.2.0 have no `nebula update`.
-            return subprocess.run([str(prefix / 'bin/nebula'), 'update', '--help'], env=env,
+            # Releases before 0.2.0 have no `nubols update`.
+            return subprocess.run([str(prefix / 'bin/nubols'), 'update', '--help'], env=env,
                                   capture_output=True, timeout=15).returncode == 0
 
         def update(*flags):
-            result = subprocess.run([str(prefix / 'bin/nebula'), 'update', *flags], env=env, text=True,
+            result = subprocess.run([str(prefix / 'bin/nubols'), 'update', *flags], env=env, text=True,
                                     capture_output=True, timeout=60)
             assert result.returncode == 0, (flags, result.stdout, result.stderr)
             assert sentinel.read_text() == config
@@ -121,7 +121,7 @@ def main():
         try:
             invoke()
             initial = binary_hash()
-            assert json.loads(subprocess.check_output([str(prefix / 'bin/nebula'), '--version']))['version'] == old
+            assert json.loads(subprocess.check_output([str(prefix / 'bin/nubols'), '--version']))['version'] == old
             assert 'already up to date' in invoke().stdout; assert binary_hash() == initial
             resume('INSTALL_OLD')
             checks += ['clean-install', 'reinstall', 'user-data-preserved']
@@ -147,7 +147,7 @@ def main():
             mode[0] = 'normal'
             assert binary_hash() == initial
             invoke()  # Interrupted installation must not leave a stuck lock.
-            assert not list((prefix / 'lib/nebula').glob('.stage.*'))
+            assert not list((prefix / 'lib/nubols').glob('.stage.*'))
             checks.append('interrupted-install-and-recovery')
             unsafe = root / 'symlink-prefix'
             unsafe.symlink_to(prefix, target_is_directory=True)
@@ -162,13 +162,13 @@ def main():
                     # installer, reusing the recorded release hosting.
                     assert f'{old} -> {version}' in update('--check').stdout
                     assert binary_hash() == initial
-                    assert f'Updated Nebula {old} -> {version}' in update().stdout
+                    assert f'Updated Nubols {old} -> {version}' in update().stdout
                     assert 'already up to date' in update().stdout
                     assert 'is up to date' in update('--check').stdout
                     checks += ['update-check', 'self-update', 'update-when-current']
                 else:
                     invoke()
-                assert json.loads(subprocess.check_output([str(prefix / 'bin/nebula'), '--version']))['version'] == version
+                assert json.loads(subprocess.check_output([str(prefix / 'bin/nubols'), '--version']))['version'] == version
                 upgraded = binary_hash()
                 resume('INSTALL_NEW')
                 if updates_itself():
@@ -180,8 +180,8 @@ def main():
                 resume('INSTALL_ROLLBACK')
                 checks += ['upgrade', 'rollback', 'retained-session-after-upgrade-and-rollback']
             invoke('--uninstall')
-            assert not (prefix / 'bin/nebula').exists()
-            assert not (prefix / 'lib/nebula').exists()
+            assert not (prefix / 'bin/nubols').exists()
+            assert not (prefix / 'lib/nubols').exists()
             checks.append('uninstall-preserves-state')
             evidence = {'status': 'passed', 'checks': checks, 'version': version, 'previous': old,
                         'artifact_sha256': upgraded if args.previous else initial,

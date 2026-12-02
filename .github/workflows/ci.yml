@@ -27,7 +27,7 @@ jobs:
       - name: Test
         run: make -j2 test
       - name: Build
-        run: make -j2 nebula
+        run: make -j2 nubols
       - name: Lint
         run: make lint
       - name: Offline profiling smoke and harness checks

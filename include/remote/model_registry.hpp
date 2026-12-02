@@ -23,15 +23,15 @@ struct ModelLimits {
     int output = 0; // 0 when unknown.
 };
 
-// Points the registry at its cache directory (normally <nebula-dir>/cache).
+// Points the registry at its cache directory (normally <nubols-dir>/cache).
 // Before this call, only the compiled-in snapshot is used.
 void configure_model_registry(const std::string& cache_directory);
 
-// Catalog limits for a Nebula provider and model ID, or nullopt when unknown.
+// Catalog limits for a Nubols provider and model ID, or nullopt when unknown.
 // Provider prefixes ("google/…") and selector options ("[1m]") are ignored.
 std::optional<ModelLimits> registry_model_limits(const std::string& provider, const std::string& model);
 
-// Catalog API prices as a Nebula pricing snapshot (USD per million tokens,
+// Catalog API prices as a Nubols pricing snapshot (USD per million tokens,
 // cache rates and context tiers; see docs/config.md#usage-pricing-snapshots),
 // or an empty object when the catalog has no prices for the model.
 nlohmann::json registry_model_prices(const std::string& provider, const std::string& model);
@@ -50,7 +50,7 @@ std::string remembered_model_name(const std::string& model);
 std::string model_registry_source();
 
 // Allows background refreshes for this long-running process (TUI, --serve).
-// NEBULA_MODELS_FETCH=0 disables them regardless.
+// NUBOLS_MODELS_FETCH=0 disables them regardless.
 void enable_model_registry_refresh(bool enabled);
 // Called on each model request. Once the process has run for 30 seconds, it
 // starts at most one short-lived refresh per day, which downloads the catalog

@@ -951,7 +951,7 @@ std::string discover_project_root(const std::string& cwd) {
     if (ec)
         start = fs::path(cwd).lexically_normal();
     for (fs::path dir = start; !dir.empty(); dir = dir.parent_path()) {
-        if (fs::exists(dir / ".git", ec) || fs::is_directory(dir / ".nebula", ec))
+        if (fs::exists(dir / ".git", ec) || fs::is_directory(dir / ".nubols", ec))
             return dir.string();
         if (dir == dir.parent_path())
             break;

@@ -16,10 +16,10 @@
 
 static void discard_output(const char*, size_t) {}
 int main() {
-    char directory[] = "/tmp/nebula-image-input-XXXXXX";
+    char directory[] = "/tmp/nubols-image-input-XXXXXX";
     assert(mkdtemp(directory));
     const std::filesystem::path root(directory);
-    nebula::runtime::configure_paths({root.string(), (root / "nebula").string()});
+    nebula::runtime::configure_paths({root.string(), (root / "nubols").string()});
     const std::string encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3x8AAAAASUVORK5CYII=";
     std::string png(encoded.size(), '\0');
     const int length = EVP_DecodeBlock(reinterpret_cast<unsigned char*>(png.data()),
@@ -58,7 +58,7 @@ int main() {
     assert(std::string(buffer) == "[Image 2]");
     const auto content = tui::attach_draft_images(buffer);
     assert(content.find("[Image 2]\n\nAttached files:\n") == 0);
-    assert(std::distance(std::filesystem::directory_iterator(root / "nebula/clipboard"), std::filesystem::directory_iterator{}) == 1);
+    assert(std::distance(std::filesystem::directory_iterator(root / "nubols/clipboard"), std::filesystem::directory_iterator{}) == 1);
     const auto images = nebula::runtime::input_images(content);
     assert(images.size() == 1 && images[0].media_type == "image/png" && images[0].label == "[Image 2]");
     json request = {{"system", ""}, {"messages", json::array({{{"role", "user"}, {"content", content}}})}};

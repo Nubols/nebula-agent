@@ -8,7 +8,7 @@ greeting: main.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ main.c
 
 test: greeting
-	test "$$(./greeting)" = "Hello, Nebula!"
+	test "$$(./greeting)" = "Hello, Nubols!"
 
 clean:
 	rm -f greeting

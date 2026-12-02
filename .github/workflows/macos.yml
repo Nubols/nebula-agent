@@ -25,11 +25,11 @@ jobs:
       - name: Install OpenSSL 3
         run: brew install openssl@3
       - name: Build
-        run: make -j3 nebula nebulad
+        run: make -j3 nubols nubolsd
       - name: Version and doctor
         run: |
-          ./nebula --version
-          ./nebula doctor || true
+          ./nubols --version
+          ./nubols doctor || true
       # Tests that do not depend on Linux-only features (Landlock, inotify,
       # /proc). The full suite runs on Linux.
       - name: Portable tests
@@ -40,8 +40,8 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist
-          tar -czf dist/nebula-macos-$(uname -m).tar.gz nebula nebulad LICENSE THIRD_PARTY_NOTICES.md
+          tar -czf dist/nubols-macos-$(uname -m).tar.gz nubols nubolsd LICENSE THIRD_PARTY_NOTICES.md
       - uses: actions/upload-artifact@v4
         with:
-          name: nebula-macos-${{ matrix.runner }}
+          name: nubols-macos-${{ matrix.runner }}
           path: dist/*.tar.gz

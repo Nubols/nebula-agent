@@ -8,7 +8,7 @@ Hooks let the agent react to external events without a human in the loop. When a
 
 ## hooks.json
 
-Hooks are defined in `.nebula/hooks.json`. The runtime catalog loads the file hierarchically (global → ancestors → session cwd). Closer definitions override hooks with the same name; unnamed hooks are combined. Malformed definitions produce source diagnostics. Catalog reads detect additions, edits and deletions without restarting. The existing hook worker reconciles local sources about once per second, across the workspace and live session cwds. Unchanged cron schedules retain their timing; deleted sources stop, file watches are reconciled, and Telegram credential changes cancel and reconnect the poller. Webhook paths are resolved on each request through one stable handler. The HTTP bind address and port remain startup settings. Inherited definitions run once; relative file watches resolve separately in each project. Queued events from changed definitions are discarded before dispatch.
+Hooks are defined in `.nubols/hooks.json`. The runtime catalog loads the file hierarchically (global → ancestors → session cwd). Closer definitions override hooks with the same name; unnamed hooks are combined. Malformed definitions produce source diagnostics. Catalog reads detect additions, edits and deletions without restarting. The existing hook worker reconciles local sources about once per second, across the workspace and live session cwds. Unchanged cron schedules retain their timing; deleted sources stop, file watches are reconciled, and Telegram credential changes cancel and reconnect the poller. Webhook paths are resolved on each request through one stable handler. The HTTP bind address and port remain startup settings. Inherited definitions run once; relative file watches resolve separately in each project. Queued events from changed definitions are discarded before dispatch.
 
 ```json
 {
@@ -53,7 +53,7 @@ On Linux, `file` hooks are notified of changes immediately (inotify). On macOS t
 Hooks are routed to sessions, not to named chats. A session "owns" a hook by listing its name in the `hooks:` selector of its `agent.md`:
 
 ```yaml
-# .nebula/agents/ci-monitor.md
+# .nubols/agents/ci-monitor.md
 ---
 hooks:
   - webhook-github
@@ -90,7 +90,7 @@ Hooks without a `name` field cannot be claimed by sessions. They always behave a
 
 ### `webhook`
 
-Webhook reception requires `nebula --serve`. A normal TUI launch has no HTTP
+Webhook reception requires `nubols --serve`. A normal TUI launch has no HTTP
 listener and reports configured webhook hooks as inactive. Cron, file and
 Telegram hooks continue to work without serving HTTP.
 
@@ -262,7 +262,7 @@ triggered automatically. The agent then responds and calls tools as normal.
 With two sessions:
 
 ```yaml
-# .nebula/agents/ci-monitor.md
+# .nubols/agents/ci-monitor.md
 ---
 hooks:
   - webhook-github
@@ -272,7 +272,7 @@ You are a CI monitor.
 ```
 
 ```yaml
-# .nebula/agents/notifier.md
+# .nubols/agents/notifier.md
 ---
 hooks:
   - webhook-github

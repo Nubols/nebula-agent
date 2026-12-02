@@ -14,7 +14,7 @@ import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVES = {'nebula-linux-x86_64.tar.gz', 'nebula-darwin-arm64.tar.gz', 'nebula-darwin-x86_64.tar.gz'}
+ARCHIVES = {'nubols-linux-x86_64.tar.gz', 'nubols-darwin-arm64.tar.gz', 'nubols-darwin-x86_64.tar.gz'}
 
 
 def package(binary, extra, output, version, archive_name, epoch):
@@ -24,7 +24,7 @@ def package(binary, extra, output, version, archive_name, epoch):
     release = output / ('v' + version)
     release.mkdir(parents=True, exist_ok=True)
     archive = release / archive_name
-    members = {'nebula': binary, 'LICENSE': ROOT / 'LICENSE', 'THIRD_PARTY_NOTICES.md': ROOT / 'THIRD_PARTY_NOTICES.md'}
+    members = {'nubols': binary, 'LICENSE': ROOT / 'LICENSE', 'THIRD_PARTY_NOTICES.md': ROOT / 'THIRD_PARTY_NOTICES.md'}
     members.update({'licenses/' + p.name: p for p in (ROOT / 'licenses').iterdir() if p.is_file()})
     members.update(extra)
     with archive.open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', filename='', mtime=epoch) as compressed:
@@ -32,7 +32,7 @@ def package(binary, extra, output, version, archive_name, epoch):
             for name, path in sorted(members.items()):
                 data = Path(path).read_bytes()
                 entry = tarfile.TarInfo(name)
-                entry.size, entry.mtime, entry.mode = len(data), epoch, 0o755 if name == 'nebula' else 0o644
+                entry.size, entry.mtime, entry.mode = len(data), epoch, 0o755 if name == 'nubols' else 0o644
                 tar.addfile(entry, io.BytesIO(data))
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     sums = release / 'SHA256SUMS'

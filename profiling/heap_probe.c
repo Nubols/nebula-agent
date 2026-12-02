@@ -1,5 +1,5 @@
 // Optional Linux/glibc allocation probe. Loaded only by profiling, never linked
-// into nebula. Other executables inheriting LD_PRELOAD are ignored.
+// into nubols. Other executables inheriting LD_PRELOAD are ignored.
 #define _GNU_SOURCE
 #include <malloc.h>
 #include <pthread.h>
@@ -43,7 +43,7 @@ __attribute__((constructor)) static void start_probe(void) {
     if (length < 0) return;
     executable[length] = 0;
     const char* basename = strrchr(executable, '/');
-    if (!basename || strcmp(basename+1, "nebula") != 0) return;
+    if (!basename || strcmp(basename+1, "nubols") != 0) return;
     const char* directory = getenv("PROFILE_HEAP_PROBE_DIR");
     if (!directory || !*directory || strlen(directory) >= sizeof(output_directory)) return;
     strcpy(output_directory, directory);

@@ -52,7 +52,7 @@ def measure(binary, out, rounds, payload_bytes, attribution, settle, arena_max, 
     process = sampler = None
     master = None
     try:
-        with tempfile.TemporaryDirectory(prefix='nebula-tui-memory-') as temp:
+        with tempfile.TemporaryDirectory(prefix='nubols-tui-memory-') as temp:
             root=Path(temp); state=root/'state'; (state/'chats').mkdir(parents=True)
             for i in range(rounds): (root/f'file-{i}.txt').write_text('x' * payload_bytes)
             with socket.socket() as sock:
@@ -80,8 +80,8 @@ def measure(binary, out, rounds, payload_bytes, attribution, settle, arena_max, 
             settings=state/'chats/profile.session'
             seed_doc.update(cwd=temp,project_root=temp)
             settings.write_text(json.dumps(seed_doc))
-            env={k:v for k,v in os.environ.items() if not k.startswith(('NEBULA_','MALLOC_','GLIBC_TUNABLES','LD_PRELOAD','PROFILE_HEAP_'))}
-            env.update(HOME=temp,TERM='xterm-256color',NEBULA_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
+            env={k:v for k,v in os.environ.items() if not k.startswith(('NUBOLS_','MALLOC_','GLIBC_TUNABLES','LD_PRELOAD','PROFILE_HEAP_'))}
+            env.update(HOME=temp,TERM='xterm-256color',NUBOLS_OPENCODE_GO_BASE_URL='http://127.0.0.1:1')
             if arena_max: env['MALLOC_ARENA_MAX']=str(arena_max)
             if probe:
                 env['LD_PRELOAD']=str(probe); env['PROFILE_HEAP_PROBE_DIR']=str(out)
@@ -105,7 +105,7 @@ def measure(binary, out, rounds, payload_bytes, attribution, settle, arena_max, 
                 settings.write_text(json.dumps(seed_doc))
             master,slave=pty.openpty()
             fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',30,110,0,0))
-            process=subprocess.Popen([str(binary),'--continue' if mode=='tui' else '--serve','--workspace',temp,'--nebula-dir',str(state)],
+            process=subprocess.Popen([str(binary),'--continue' if mode=='tui' else '--serve','--workspace',temp,'--nubols-dir',str(state)],
                 cwd=temp,stdin=slave if mode=='tui' else subprocess.DEVNULL,stdout=slave if mode=='tui' else subprocess.DEVNULL,stderr=slave if mode=='tui' else subprocess.DEVNULL,env=env,start_new_session=True)
             os.close(slave); launched=time.monotonic(); sampler=Sampler(process.pid,out)
             tail=bytearray()
@@ -241,7 +241,7 @@ def measure(binary, out, rounds, payload_bytes, attribution, settle, arena_max, 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary',default='./nebula'); parser.add_argument('--rounds',type=int,default=35)
+    parser.add_argument('--binary',default='./nubols'); parser.add_argument('--rounds',type=int,default=35)
     parser.add_argument('--repeats',type=int,default=3); parser.add_argument('--settle',type=float,default=.3)
     parser.add_argument('--output',type=Path); parser.add_argument('--arena-max',type=int)
     parser.add_argument('--heap-probe',action='store_true')

@@ -105,16 +105,16 @@ int main() {
             "non-string display details are ignored");
     require(chatgpt_parse_models(json{{"models", json::object()}}).empty(), "unexpected catalog shapes return an empty list");
 
-    char pattern[] = "/tmp/nebula-codex-storage-XXXXXX";
+    char pattern[] = "/tmp/nubols-codex-storage-XXXXXX";
     require(mkdtemp(pattern) != nullptr, "isolated credential directory");
     const std::filesystem::path root = pattern;
     setenv("HOME", pattern, 1);
-    nebula::runtime::configure_paths({root.string(), (root / ".nebula").string()});
+    nebula::runtime::configure_paths({root.string(), (root / ".nubols").string()});
     std::filesystem::create_directories(root / ".codex");
     std::ofstream(root / ".codex/auth.json") << R"({"tokens":{"access_token":"import-fixture","account_id":"account-fixture"}})";
     require(chatgpt_access_token().empty(), "unrelated CLI credentials are not imported automatically");
-    require(!chatgpt_has_credentials(), "CLI login does not imply a Nebula connection");
-    const auto token = root / ".nebula/oauth/chatgpt-plan.json";
+    require(!chatgpt_has_credentials(), "CLI login does not imply a Nubols connection");
+    const auto token = root / ".nubols/oauth/chatgpt-plan.json";
     require(!std::filesystem::exists(token), "credential lookup does not persist a connection");
     {
         nebula::runtime::CredentialTransaction transaction(token.string());

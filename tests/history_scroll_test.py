@@ -39,7 +39,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 binary = str(Path(sys.argv[1]).resolve())
 scroll_on_end = len(sys.argv)>2 and sys.argv[2]=='scroll'
-with tempfile.TemporaryDirectory(prefix='nebula-wheel-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-wheel-') as directory:
     state = Path(directory) / 'state'
     (state / 'chats').mkdir(parents=True)
     messages = [{'role': 'user', 'content': 'u'*260 + '\nFULL_USER_SECOND_LINE'},
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-wheel-') as directory:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (state/'config.json').write_text(json.dumps({'scroll_chat_on_turn_end': scroll_on_end, 'provider': 'mock', 'model': 'mock-model',
         'url': f'http://127.0.0.1:{server.server_port}/agent'}))
-    env = {k:v for k,v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k:v for k,v in os.environ.items() if not k.startswith('NUBOLS_')}
     env.update(HOME=directory, TERM='xterm-256color')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 12, 80, 0, 0))
@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-wheel-') as directory:
     location = json.loads(location_path.read_text()) if location_path.exists() else {}
     location.update(cwd=directory, project_root=directory, workspace_root=directory)
     location_path.write_text(json.dumps(location))
-    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     screen = Screen(80, 12)

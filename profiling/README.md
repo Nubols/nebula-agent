@@ -1,4 +1,4 @@
-# Profiling Nebula
+# Profiling Nubols
 
 Developer tooling for offline performance and reliability measurements. Normal
 `make` does not run profiling or require Python, Node, Valgrind or heaptrack.

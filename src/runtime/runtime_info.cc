@@ -10,7 +10,7 @@
 #include <utility>
 
 namespace nebula::runtime {
-const char* const kVersion = NEBULA_BUILD_VERSION;
+const char* const kVersion = NUBOLS_BUILD_VERSION;
 namespace {
 
 std::atomic<bool> g_ready{false};
@@ -25,7 +25,7 @@ json version_json() {
     return {{"name", kName},
             {"version", kVersion},
             {"api_version", kApiVersion},
-            {"build", {{"revision", NEBULA_BUILD_REVISION}, {"dirty", NEBULA_BUILD_DIRTY}}},
+            {"build", {{"revision", NUBOLS_BUILD_REVISION}, {"dirty", NUBOLS_BUILD_DIRTY}}},
             {"installation",
              {{"executable", error ? "" : executable.string()},
               {"directory", error ? "" : executable.parent_path().string()},
@@ -59,7 +59,7 @@ json capabilities_json() {
 }
 
 json external_metadata_json() {
-    const char* raw = std::getenv("NEBULA_RUNTIME_METADATA");
+    const char* raw = std::getenv("NUBOLS_RUNTIME_METADATA");
     if (!raw || !*raw)
         return json::object();
     json parsed = json::parse(raw, nullptr, false);
@@ -67,7 +67,7 @@ json external_metadata_json() {
 }
 
 std::string external_system_context() {
-    const char* raw = std::getenv("NEBULA_SYSTEM_CONTEXT");
+    const char* raw = std::getenv("NUBOLS_SYSTEM_CONTEXT");
     if (!raw || !*raw)
         return "";
     constexpr std::size_t maximum_size = 16 * 1024;

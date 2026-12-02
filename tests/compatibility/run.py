@@ -54,7 +54,7 @@ def request(port, path, body=None, token=None):
 
 
 def test_target(name, target, artifact, output, release_dir=None, refresh=False):
-    image = 'nebula-compat:' + hashlib.sha256(json.dumps([target, bool(release_dir)], sort_keys=True).encode()).hexdigest()[:12]
+    image = 'nubols-compat:' + hashlib.sha256(json.dumps([target, bool(release_dir)], sort_keys=True).encode()).hexdigest()[:12]
     packages = target['packages']
     if release_dir:
         manager = 'dnf' if name.startswith('fedora') else 'apt-get'
@@ -64,14 +64,14 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
     print('Preparing', name, flush=True)
     log = command('docker', 'build', *(['--no-cache'] if refresh else []), '-t', image, '-', input=dockerfile)
     (output / f'{name}-image.log').write_text(log)
-    with tempfile.TemporaryDirectory(prefix='nebula-compat-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='nubols-compat-') as temporary:
         work = Path(temporary)
         work.chmod(0o755)  # The cap-dropped container root may read the public fixture CA.
         for directory in ('home', 'state', 'project'):
             (work / directory).mkdir()
         (work / 'project/task.txt').write_text('BEFORE')
         command('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-                '-subj', '/CN=nebula-fixture', '-addext', 'subjectAltName=IP:127.0.0.1',
+                '-subj', '/CN=nubols-fixture', '-addext', 'subjectAltName=IP:127.0.0.1',
                 '-keyout', str(work / 'key.pem'), '-out', str(work / 'ca.pem'))
         (work / 'key.pem').chmod(0o600)
         provider, requests = start_provider(str(work / 'ca.pem'), str(work / 'key.pem'))
@@ -100,12 +100,12 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
                     return command(*cmd)
                 return subprocess.run(cmd, text=True, capture_output=True, timeout=40)
 
-            common = ['/artifact/nebula', '--workspace', '/work/project', '--nebula-dir', '/work/state']
-            started = execute('/artifact/nebula', '--version', check=False, env=('-e', 'PATH=/no-helper-programs'))
+            common = ['/artifact/nubols', '--workspace', '/work/project', '--nubols-dir', '/work/state']
+            started = execute('/artifact/nubols', '--version', check=False, env=('-e', 'PATH=/no-helper-programs'))
             assert started.returncode == 0, started.stderr
             version = json.loads(started.stdout)
             assert version['version'] == json.loads((artifact / 'manifest.json').read_text())['version']['version']
-            execute('/artifact/nebula', '--help', env=('-e', 'PATH=/no-helper-programs'))
+            execute('/artifact/nubols', '--help', env=('-e', 'PATH=/no-helper-programs'))
             # Unknown CA must fail, then adding the CA must make the same endpoint work.
             untrusted = execute(*common, '--batch', 'ANSWER', '--output', 'json', check=False)
             assert untrusted.returncode == 1 and 'COMPAT_OK' not in untrusted.stdout, untrusted
@@ -120,7 +120,7 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
             assert history, 'No durable history'
             settings = work / 'state/chats' / (result['session_id'] + '.session')
             (output / (name + '-recorded-state.json')).write_text(json.dumps({
-                'origin': {'version': version, 'artifact_sha256': hashlib.sha256((artifact / 'nebula').read_bytes()).hexdigest()},
+                'origin': {'version': version, 'artifact_sha256': hashlib.sha256((artifact / 'nubols').read_bytes()).hexdigest()},
                 'session_id': result['session_id'], 'history': history,
                 'settings': json.loads(settings.read_text()) if settings.exists() else None,
             }, indent=2) + '\n')
@@ -175,15 +175,15 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
                 installer = ThreadingHTTPServer(('127.0.0.1', 0),
                     functools.partial(Download, directory=str(release_dir)))
                 threading.Thread(target=installer.serve_forever, daemon=True).start()
-                (work / 'home/.nebula').mkdir()
-                (work / 'home/.nebula/keep').write_text('unchanged')
+                (work / 'home/.nubols').mkdir()
+                (work / 'home/.nubols/keep').write_text('unchanged')
                 install = ['sh', '/installer/install.sh', '--prefix', '/work/installed', '--base-url',
                            f'http://127.0.0.1:{installer.server_port}', '--non-interactive']
                 execute(*install)
-                assert hashlib.sha256((work / 'installed/bin/nebula').read_bytes()).hexdigest() == hashlib.sha256((artifact / 'nebula').read_bytes()).hexdigest()
-                execute('/work/installed/bin/nebula', '--version')
+                assert hashlib.sha256((work / 'installed/bin/nubols').read_bytes()).hexdigest() == hashlib.sha256((artifact / 'nubols').read_bytes()).hexdigest()
+                execute('/work/installed/bin/nubols', '--version')
                 execute(*install, '--uninstall')
-                assert (work / 'home/.nebula/keep').read_text() == 'unchanged'
+                assert (work / 'home/.nubols/keep').read_text() == 'unchanged'
                 installer_checks.append('installer-install-run-uninstall')
             versions = execute('rpm', '-qa') if name.startswith('fedora') else execute('dpkg-query', '-W')
             (output / (name + '-packages.txt')).write_text(versions)
@@ -191,7 +191,7 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
                     'kernel': execute('uname', '-r').strip(), 'version': version,
                     'runtime_image': command('docker', 'image', 'inspect', image, '--format', '{{.Id}}').strip(),
                     'loader_diagnostics': started.stderr.strip(),
-                    'artifact_sha256': hashlib.sha256((artifact / 'nebula').read_bytes()).hexdigest(),
+                    'artifact_sha256': hashlib.sha256((artifact / 'nubols').read_bytes()).hexdigest(),
                     'checks': ['no-helper-startup', 'tls-rejection-and-trust', 'streamed-file-and-bash-tools',
                                'http-auth', 'durable-resume', 'legacy-session-resume', 'cancellation-and-process-cleanup', 'settings-preserved'] + installer_checks}
         finally:
@@ -205,7 +205,7 @@ def test_target(name, target, artifact, output, release_dir=None, refresh=False)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--artifact', type=Path, required=True, help='directory containing nebula and manifest.json')
+    parser.add_argument('--artifact', type=Path, required=True, help='directory containing nubols and manifest.json')
     parser.add_argument('--output', type=Path, required=True, help='NEW results directory outside the repository')
     parser.add_argument('--targets', nargs='+')
     parser.add_argument('--refresh', action='store_true', help='Refresh patched target packages instead of using Docker build cache')
@@ -217,7 +217,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     matrix = json.loads((HERE / 'matrix.json').read_text())
     expected = json.loads((artifact / 'manifest.json').read_text())['sha256']
-    assert hashlib.sha256((artifact / 'nebula').read_bytes()).hexdigest() == expected, 'Artifact checksum mismatch'
+    assert hashlib.sha256((artifact / 'nubols').read_bytes()).hexdigest() == expected, 'Artifact checksum mismatch'
     results = []
     for name in args.targets or matrix['targets']:
         try:

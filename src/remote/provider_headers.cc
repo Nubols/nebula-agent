@@ -46,7 +46,7 @@ std::vector<std::string> provider_request_headers(const std::string& provider, c
         return {};
 
     std::vector<std::string> headers;
-    headers.emplace_back("User-Agent: nebula-agent/0.1");
+    headers.emplace_back("User-Agent: nubols-agent/0.1");
 
     if (!chat_name.empty()) {
         const std::string session_id = provider_session_affinity(chat_name);

@@ -1,13 +1,13 @@
-# Optional builds use isolated objects and never overwrite ./nebula or obj/.
+# Optional builds use isolated objects and never overwrite ./nubols or obj/.
 SIZE_FLAGS = -std=c++17 -Wall -Wextra -Werror -Iinclude -I$(OBJ_DIR)/generated -MMD -MP -Os -ffunction-sections -fdata-sections
 SIZE_C_FLAGS = -Iinclude -MMD -MP -Os -ffunction-sections -fdata-sections
 SLIM_CURL_JOBS ?= 2
 SLIM_CURL_DEPENDENCY_PREFIX ?=
 
 define SIZE_VARIANT
-SIZE_$(1)_OBJS := $(patsubst src/%.cc,profiling/build/$(1)/%.o,$(NEBULA_SRCS) $(SHARED_SRCS)) profiling/build/$(1)/linenoise.o
+SIZE_$(1)_OBJS := $(patsubst src/%.cc,profiling/build/$(1)/%.o,$(NUBOLS_SRCS) $(SHARED_SRCS)) profiling/build/$(1)/linenoise.o
 $$(SIZE_$(1)_OBJS): | $$(PROFILE_GENERATED_HEADERS)
-profiling/build/$(1)/nebula: $$(SIZE_$(1)_OBJS)
+profiling/build/$(1)/nubols: $$(SIZE_$(1)_OBJS)
 	$$(CXX) $$(SIZE_FLAGS) $$(SIZE_$(1)_EXTRA) -Wl,--gc-sections -o $$@ $$^ $$(LIBS)
 profiling/build/$(1)/%.o: src/%.cc
 	@mkdir -p $$(dir $$@)
@@ -25,15 +25,15 @@ profiling/build/slim/curl/.ready: profiling/build_slim_curl.py
 
 # Reuse LTO objects: libcurl's stable C ABI permits the existing system headers.
 # The private library travels with the binary; no global LD_LIBRARY_PATH needed.
-profiling/build/slim/nebula: $(SIZE_size-lto_OBJS) profiling/build/slim/curl/.ready
+profiling/build/slim/nubols: $(SIZE_size-lto_OBJS) profiling/build/slim/curl/.ready
 	$(CXX) $(SIZE_FLAGS) $(SIZE_size-lto_EXTRA) -Wl,--gc-sections -o $@ $(SIZE_size-lto_OBJS) -Lprofiling/build/slim/curl/lib -Wl,-rpath,'$$ORIGIN/curl/lib' $(LIBS)
 
 .PHONY: build-size build-size-lto build-slim profile-build-size profile-build-size-lto profile-build-slim profile-size-benchmark
-build-size profile-build-size: profiling/build/size/nebula
-build-size-lto profile-build-size-lto: profiling/build/size-lto/nebula
-build-slim profile-build-slim: profiling/build/slim/nebula
-profile-size-benchmark: nebula build-size build-size-lto build-slim
-	$(PROFILE_PYTHON) profiling/size_benchmark.py --binary normal=./nebula --binary size=profiling/build/size/nebula --binary lto=profiling/build/size-lto/nebula --binary slim=profiling/build/slim/nebula $(PROFILE_ARGS)
+build-size profile-build-size: profiling/build/size/nubols
+build-size-lto profile-build-size-lto: profiling/build/size-lto/nubols
+build-slim profile-build-slim: profiling/build/slim/nubols
+profile-size-benchmark: nubols build-size build-size-lto build-slim
+	$(PROFILE_PYTHON) profiling/size_benchmark.py --binary normal=./nubols --binary size=profiling/build/size/nubols --binary lto=profiling/build/size-lto/nubols --binary slim=profiling/build/slim/nubols $(PROFILE_ARGS)
 
 profiling/build/curl-system-probe: profiling/curl_probe.cc
 	@mkdir -p $(dir $@)

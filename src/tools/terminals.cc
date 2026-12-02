@@ -209,7 +209,7 @@ void prune_finished(const std::string& chat) {
 // ── Full log ─────────────────────────────────────────────────────────────────
 
 // The cleaned full output, kept beside the session so the agent can search
-// it. NEBULA_COMMAND_LOGS=0 turns logs off.
+// it. NUBOLS_COMMAND_LOGS=0 turns logs off.
 struct Terminal::Log {
     int fd = -1;
     std::string path;
@@ -217,7 +217,7 @@ struct Terminal::Log {
     bool full = false;
 
     Log() {
-        const char* setting = std::getenv("NEBULA_COMMAND_LOGS");
+        const char* setting = std::getenv("NUBOLS_COMMAND_LOGS");
         if (setting && std::string(setting) == "0")
             return;
         static std::once_flag swept;

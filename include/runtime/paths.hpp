@@ -11,7 +11,7 @@ struct PathOverrides {
     std::string nebula_dir;
 };
 
-// Resolves explicit arguments, then NEBULA_* environment variables, then
+// Resolves explicit arguments, then NUBOLS_* environment variables, then
 // standalone-compatible defaults. Relative overrides are resolved against the
 // process CWD before the workspace root is installed as the process CWD.
 void configure_paths(const PathOverrides& overrides = {});

@@ -1,13 +1,13 @@
 # Releases
 
-This page is for maintainers. It explains how a Nebula Agent release is built,
-published and delivered to `install.sh` and `nebula update`.
+This page is for maintainers. It explains how a Nubols Agent release is built,
+published and delivered to `install.sh` and `nubols update`.
 
 ## Where releases live
 
 Release files are attached to GitHub releases of this repository. Users never
 see GitHub addresses: `https://nubols.com` redirects stable paths there
-(`deploy/nginx/nubols.conf` in Nebula Cloud):
+(`deploy/nginx/nubols.conf` in Nubols Cloud):
 
 | Address | Redirects to |
 | --- | --- |
@@ -21,9 +21,9 @@ Each release holds:
 install.sh
 latest.txt                       the version, for example 0.2.0
 SHA256SUMS                       one line per archive
-nebula-linux-x86_64.tar.gz       built on Ubuntu 22.04, runs on 22.04 and newer
-nebula-darwin-arm64.tar.gz       macOS 13+, OpenSSL linked in (experimental)
-nebula-darwin-x86_64.tar.gz      the same for Intel Macs (experimental)
+nubols-linux-x86_64.tar.gz       built on Ubuntu 22.04, runs on 22.04 and newer
+nubols-darwin-arm64.tar.gz       macOS 13+, OpenSSL linked in (experimental)
+nubols-darwin-x86_64.tar.gz      the same for Intel Macs (experimental)
 ```
 
 "Latest" is GitHub's latest release: the newest published release that is not a
@@ -37,8 +37,8 @@ The coordinator builds Linux x86_64 candidates using the existing pinned
 Ubuntu builder. It never starts hosted CI. Run from the Agent repository:
 
 ```sh
-python3 scripts/release.py prepare --output /tmp/nebula-candidate
-python3 scripts/release.py rehearse --candidate /tmp/nebula-candidate
+python3 scripts/release.py prepare --output /tmp/nubols-candidate
+python3 scripts/release.py rehearse --candidate /tmp/nubols-candidate
 ```
 
 Preparation runs tests, formatting and lint, then builds the candidate and an
@@ -51,7 +51,7 @@ For a clean, qualified Linux release, push the exact source revision and its
 immutable tag to the intended public repository, then explicitly upload a draft:
 
 ```sh
-python3 scripts/release.py draft --candidate /tmp/nebula-candidate \
+python3 scripts/release.py draft --candidate /tmp/nubols-candidate \
   --repository OWNER/REPO --notes-file /path/to/release-notes.md
 ```
 
@@ -72,37 +72,37 @@ a draft and testing through the real hosting remain separate release steps.
    binary links only system libraries, and creates a **draft** release
    `v<version>` with every file above.
 4. Review the draft, then publish it. From then on new installs get it, and
-   `nebula update` offers it.
+   `nubols update` offers it.
 
 To withdraw a bad release, mark it as a pre-release or delete it: "latest" falls
-back to the previous release, and `nebula update --rollback` returns users to
+back to the previous release, and `nubols update --rollback` returns users to
 the version they had.
 
 ## Check a candidate locally
 
 ```sh
-python3 scripts/release-linux.py --with-upgrade-fixture --output /tmp/nebula-candidate
-python3 tests/compatibility/install_test.py --release /tmp/nebula-candidate \
-  --previous /tmp/nebula-candidate/upgrade-fixture
+python3 scripts/release-linux.py --with-upgrade-fixture --output /tmp/nubols-candidate
+python3 tests/compatibility/install_test.py --release /tmp/nubols-candidate \
+  --previous /tmp/nubols-candidate/upgrade-fixture
 ```
 
 The test serves the candidate over loopback HTTP and checks a clean install,
-reinstall, corrupt and interrupted downloads, `nebula update --check`, an update
+reinstall, corrupt and interrupted downloads, `nubols update --check`, an update
 from the fixture version, rollback and uninstall, all without touching your own
 installation. To try the candidate by hand:
 
 ```sh
-cd /tmp/nebula-candidate && python3 -m http.server 8765 --bind 127.0.0.1 &
-sh scripts/install.sh --base-url http://127.0.0.1:8765 --prefix /tmp/nebula-try
-/tmp/nebula-try/bin/nebula update --check
+cd /tmp/nubols-candidate && python3 -m http.server 8765 --bind 127.0.0.1 &
+sh scripts/install.sh --base-url http://127.0.0.1:8765 --prefix /tmp/nubols-try
+/tmp/nubols-try/bin/nubols update --check
 ```
 
-## How `nebula update` works
+## How `nubols update` works
 
-The binary embeds the `install.sh` it was released with. `nebula update` finds
-its installation from its own path (`<prefix>/lib/nebula/versions/<version>/nebula`)
+The binary embeds the `install.sh` it was released with. `nubols update` finds
+its installation from its own path (`<prefix>/lib/nubols/versions/<version>/nubols`)
 and runs that script with the same prefix. The installation records how it was
 made (`install-method`, `release-base`, `source-repo`, `source-ref` in
-`<prefix>/lib/nebula`), so an update uses the same hosting, or rebuilds the same
+`<prefix>/lib/nubols`), so an update uses the same hosting, or rebuilds the same
 branch for a `--from-source` installation. Binaries that the installer did not
 install refuse to update and say how to install a managed copy.

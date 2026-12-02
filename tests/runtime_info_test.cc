@@ -17,7 +17,7 @@ void require(bool condition, const std::string& message) {
 
 int main() {
     const json version = nebula::runtime::version_json();
-    require(version.at("name") == "nebula", "version identifies Nebula");
+    require(version.at("name") == "nubols", "version identifies Nubols");
     require(version.at("version").is_string() && !version.at("version").get<std::string>().empty(), "runtime version is present");
     require(version.at("api_version") == "1", "API version is stable");
 
@@ -34,15 +34,15 @@ int main() {
     require(features.at("provider_device_auth") == true, "headless provider authentication is discoverable");
     require(features.at("session_cwd") == true, "session CWD is discoverable");
 
-    require(setenv("NEBULA_RUNTIME_METADATA", R"({"kind":"managed_workspace","resources":{"memory_limit_bytes":2147483648}})", 1) == 0,
+    require(setenv("NUBOLS_RUNTIME_METADATA", R"({"kind":"managed_workspace","resources":{"memory_limit_bytes":2147483648}})", 1) == 0,
             "set external runtime metadata");
     const json managed_capabilities = nebula::runtime::capabilities_json();
     require(managed_capabilities.at("runtime_metadata").at("kind") == "managed_workspace" &&
                 managed_capabilities.at("runtime_metadata").at("resources").at("memory_limit_bytes") == 2147483648LL,
             "opaque host metadata is exposed without runtime interpretation");
-    require(setenv("NEBULA_RUNTIME_METADATA", "not-json", 1) == 0, "set malformed external runtime metadata");
+    require(setenv("NUBOLS_RUNTIME_METADATA", "not-json", 1) == 0, "set malformed external runtime metadata");
     require(!nebula::runtime::capabilities_json().contains("runtime_metadata"), "malformed host metadata is ignored");
-    unsetenv("NEBULA_RUNTIME_METADATA");
+    unsetenv("NUBOLS_RUNTIME_METADATA");
 
     nebula::runtime::set_ready(false);
     require(nebula::runtime::liveness_json().at("live") == true, "liveness is independent from readiness");

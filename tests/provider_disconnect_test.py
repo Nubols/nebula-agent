@@ -46,12 +46,12 @@ class Provider(http.server.BaseHTTPRequestHandler):
 provider = http.server.ThreadingHTTPServer(("127.0.0.1",0),Provider)
 threading.Thread(target=provider.serve_forever,daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix="nebula-provider-drop-") as directory:
+    with tempfile.TemporaryDirectory(prefix="nubols-provider-drop-") as directory:
         root = Path(directory); state = root/"state"; state.mkdir()
-        env = {k:v for k,v in os.environ.items() if not k.startswith("NEBULA_")}; env["HOME"] = directory
+        env = {k:v for k,v in os.environ.items() if not k.startswith("NUBOLS_")}; env["HOME"] = directory
         binary = str(Path(sys.argv[1]).resolve())
         def batch(prompt):
-            return subprocess.run([binary,"--batch",prompt,"--max-requests","2","--timeout","8","--workspace",directory,"--nebula-dir",str(state)],env=env,text=True,capture_output=True,timeout=12)
+            return subprocess.run([binary,"--batch",prompt,"--max-requests","2","--timeout","8","--workspace",directory,"--nubols-dir",str(state)],env=env,text=True,capture_output=True,timeout=12)
         for protocol in ("openai_chat_completions","anthropic_messages","openai_responses","internal_sse"):
             (state/"config.json").write_text(json.dumps({"provider":"fixture","protocol":protocol,"model":"fixture","api_key":"test-only","url":f"http://127.0.0.1:{provider.server_port}/{protocol}","auto_summarize":False}))
             for prompt in ("DROP","TRUNCATED","CLEAN_EOF"):

@@ -1,15 +1,15 @@
-# Learn Nebula
+# Learn Nubols
 
 Start with a small task and add capabilities when needed.
 
 ## Start here
 
 0. In a hurry? [Quick start](quickstart.md): build, connect a model and run a task in five minutes.
-1. [Understand Nebula](overview.md).
+1. [Understand Nubols](overview.md).
 2. [Install and verify the binary](installation.md).
 3. [Connect a model](models.md).
 
-## Use Nebula
+## Use Nubols
 
 1. [Complete a terminal task](tui.md).
 2. [Start and resume sessions](sessions.md).

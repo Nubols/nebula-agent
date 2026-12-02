@@ -368,7 +368,7 @@ TurnResult run_turn(TurnRequest turn) {
                 const auto base = estimate_request_tokens(json::array(), live_system, live_tools);
                 if (base > available)
                     return fail("context_budget",
-                                "This model's context window is too small for Nebula: instructions and tools need about " +
+                                "This model's context window is too small for Nubols: instructions and tools need about " +
                                     std::to_string(base) + " tokens, but only " + std::to_string(available) +
                                     " fit. Use a model with a larger window, raise Ollama's num_ctx or "
                                     "OLLAMA_CONTEXT_LENGTH, or set model_context_limits if the window is wrong.");

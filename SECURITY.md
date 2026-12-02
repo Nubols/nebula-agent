@@ -25,8 +25,8 @@ temporary directories and any configured package-cache root may be writable.
 Reads and network access remain possible. Do not treat it as a complete sandbox
 for hostile code. In particular, a model steered by hostile content (a web page,
 a file, an MCP result) can read files the OS user can read, including keys
-saved in `<nebula-dir>/oauth`, and send them over the network. Keep saved keys
-in an OS keychain with `NEBULA_CREDENTIAL_HELPER` (see `docs/environment.md`)
+saved in `<nubols-dir>/oauth`, and send them over the network. Keep saved keys
+in an OS keychain with `NUBOLS_CREDENTIAL_HELPER` (see `docs/environment.md`)
 and use a container or VM for untrusted repositories. If Landlock cannot be applied, the shell command fails rather
 than silently running without the configured restriction.
 
@@ -47,7 +47,7 @@ Configuration, OAuth tokens, session histories and full command logs are private
 local data. A history or tool result may contain secrets read from files. Debug
 logging redacts sensitive field names, but redaction is not a guarantee that
 arbitrary content contains no secrets. Protect backups and review reports before
-sharing them. Do not commit `.nebula`, `.env`, credentials or command logs.
+sharing them. Do not commit `.nubols`, `.env`, credentials or command logs.
 
 ## Cancellation and failure
 

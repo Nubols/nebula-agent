@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("release", ROOT / "scripts/release.py")
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
-with tempfile.TemporaryDirectory(prefix="nebula-release-coordinator-") as directory:
+with tempfile.TemporaryDirectory(prefix="nubols-release-coordinator-") as directory:
     root = Path(directory)
     version = "0.2.0"
     payload = root / ("v" + version)
     payload.mkdir()
-    archive = payload / "nebula-linux-x86_64.tar.gz"
+    archive = payload / "nubols-linux-x86_64.tar.gz"
     archive.write_bytes(b"fixture archive")
     installer = root / "install.sh"
     installer.write_text("# fixture installer\n")

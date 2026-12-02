@@ -2,7 +2,7 @@
 
 This is the portable Agent release contract, not the requirements of every local
 build. Desktop adds GTK/WebKitGTK and native integration and has its own gate in
-nebula-tauri. Public artifact hosting is a separate publication step.
+nubols-desktop. Public artifact hosting is a separate publication step.
 
 ## Linux release baseline
 
@@ -50,20 +50,20 @@ users. Run as a normal user, not root. Use a Docker Engine on the Linux test hos
 because fixtures use its loopback network namespace.
 
 ```sh
-python3 scripts/release-linux.py --with-upgrade-fixture --output /tmp/nebula-release-candidate
+python3 scripts/release-linux.py --with-upgrade-fixture --output /tmp/nubols-release-candidate
 python3 tests/compatibility/run.py \
-  --artifact /tmp/nebula-release-candidate/artifact \
-  --release /tmp/nebula-release-candidate \
-  --output /tmp/nebula-userlands
-docker build -f tests/compatibility/containers/vm.Dockerfile -t nebula-compat-vm:dev .
+  --artifact /tmp/nubols-release-candidate/artifact \
+  --release /tmp/nubols-release-candidate \
+  --output /tmp/nubols-userlands
+docker build -f tests/compatibility/containers/vm.Dockerfile -t nubols-compat-vm:dev .
 python3 tests/compatibility/vm.py \
-  --artifact /tmp/nebula-release-candidate/artifact --output /tmp/nebula-kernels
-python3 tests/compatibility/install_test.py --release /tmp/nebula-release-candidate \
-  --previous /tmp/nebula-release-candidate/upgrade-fixture \
-  --output /tmp/nebula-installer.json
-python3 tests/compatibility/certify.py --release /tmp/nebula-release-candidate \
-  --userlands /tmp/nebula-userlands/results.json --kernels /tmp/nebula-kernels/results.json \
-  --installer /tmp/nebula-installer.json --output /tmp/nebula-qualification.json
+  --artifact /tmp/nubols-release-candidate/artifact --output /tmp/nubols-kernels
+python3 tests/compatibility/install_test.py --release /tmp/nubols-release-candidate \
+  --previous /tmp/nubols-release-candidate/upgrade-fixture \
+  --output /tmp/nubols-installer.json
+python3 tests/compatibility/certify.py --release /tmp/nubols-release-candidate \
+  --userlands /tmp/nubols-userlands/results.json --kernels /tmp/nubols-kernels/results.json \
+  --installer /tmp/nubols-installer.json --output /tmp/nubols-qualification.json
 ```
 
 Output directories must be new and outside the checkout. A clean source revision
@@ -84,7 +84,7 @@ functionality. It accepts `--version`, `--prefix`, `--rollback` and `--uninstall
 The default prefix is `~/.local`; user state remains separate and untouched.
 
 Hosting must provide `latest.txt` and immutable
-`vVERSION/nebula-linux-x86_64.tar.gz` plus `vVERSION/SHA256SUMS`. Checksums are
+`vVERSION/nubols-linux-x86_64.tar.gz` plus `vVERSION/SHA256SUMS`. Checksums are
 trusted through the release host's HTTPS connection; they are not independent
 publisher signatures. Loopback HTTP is allowed only for local fixture hosting.
 

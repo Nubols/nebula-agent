@@ -119,7 +119,7 @@ HttpResponse http_get_json(const std::string& url, const std::string& bearer) {
 
     struct curl_slist* headers = nullptr;
     headers = curl_slist_append(headers, "Accept: application/json");
-    headers = curl_slist_append(headers, "User-Agent: nebula/0.1");
+    headers = curl_slist_append(headers, "User-Agent: nubols/0.1");
     if (!bearer.empty())
         headers = curl_slist_append(headers, ("Authorization: Bearer " + bearer).c_str());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
@@ -370,7 +370,7 @@ CodexAuthResult run_chatgpt_login(const std::function<void(const std::string&)>&
                     stop.client = req.get_param_value("client_id");
                 }
             }
-            res.set_content("Return to Nebula to see the sign-in result.", "text/plain");
+            res.set_content("Return to Nubols to see the sign-in result.", "text/plain");
             stop.changed.notify_one();
         });
         const auto port = server.bind_to_any_port("127.0.0.1");
@@ -397,7 +397,7 @@ CodexAuthResult run_chatgpt_login(const std::function<void(const std::string&)>&
             {"code_challenge", pkce_challenge(verifier)},
             {"code_challenge_method", "S256"}};
         if (existing_client.empty())
-            fields.emplace_back("agent_name_hint", "Nebula Agent");
+            fields.emplace_back("agent_name_hint", "Nubols Agent");
         if (!existing_client.empty() && !plan_scope(previous))
             fields.emplace_back("prompt", "consent");
         const auto authorize = std::string(kChatGptIssuer) + "/api/accounts/authorize?" + form_encode(fields);

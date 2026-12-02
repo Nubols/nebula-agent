@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 
-with tempfile.TemporaryDirectory(prefix='nebula-search-http-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-search-http-') as directory:
     root = Path(directory)
     state = root / 'state'
     chats = state / 'chats'
@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-search-http-') as directory:
         port = sock.getsockname()[1]
     (state / 'config.json').write_text(json.dumps({'port': port, 'http_token': 'search-test'}))
     (chats / 'redis.json').write_text(json.dumps([{'role': 'assistant', 'content': 'Cache ready at localhost:6379'}]))
-    env = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+    env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
     base = f'http://127.0.0.1:{port}'
     def request(path, authenticated=True, data=None, method=None):
         headers = {'Authorization': 'Bearer search-test'} if authenticated else {}
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-search-http-') as directory:
         ), timeout=5) as response:
             return response.read().decode()
     with (root / 'runtime.log').open('w') as log:
-        process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nebula-dir', str(state)], env=env, stdout=log, stderr=log)
+        process = subprocess.Popen([str(Path(sys.argv[1]).resolve()), '--serve', '--workspace', directory, '--nubols-dir', str(state)], env=env, stdout=log, stderr=log)
         try:
             for _ in range(100):
                 try:

@@ -23,12 +23,12 @@ void require(bool condition, const std::string& message) {
 } // namespace
 
 int main() {
-    // Isolate stored credentials from the developer's real Nebula directory.
-    char scratch[] = "/tmp/nebula-web-search-test-XXXXXX";
-    require(mkdtemp(scratch) != nullptr, "temporary Nebula directory");
+    // Isolate stored credentials from the developer's real Nubols directory.
+    char scratch[] = "/tmp/nubols-web-search-test-XXXXXX";
+    require(mkdtemp(scratch) != nullptr, "temporary Nubols directory");
     const std::string root = scratch;
-    std::filesystem::create_directories(root + "/workspace/.nebula/oauth");
-    nebula::runtime::configure_paths({root + "/workspace", root + "/workspace/.nebula"});
+    std::filesystem::create_directories(root + "/workspace/.nubols/oauth");
+    nebula::runtime::configure_paths({root + "/workspace", root + "/workspace/.nubols"});
 
     const nlohmann::json fixture = {
         {"success", true},
@@ -63,8 +63,8 @@ int main() {
       "creditsUsed": 2,
       "id": "search-request"
     })JSON");
-    ::setenv("NEBULA_FIRECRAWL_API_URL", server.base_url().c_str(), 1);
-    ::unsetenv("NEBULA_FIRECRAWL_API_KEY");
+    ::setenv("NUBOLS_FIRECRAWL_API_URL", server.base_url().c_str(), 1);
+    ::unsetenv("NUBOLS_FIRECRAWL_API_KEY");
     ::setenv("FIRECRAWL_API_KEY", "unrelated-program-key", 1);
 
     const nlohmann::json response = web_search("test query", 2);
@@ -87,7 +87,7 @@ int main() {
     {
         // A refused keyless request tells the agent how the user can add a key.
         FirecrawlTestServer limited(R"JSON({"success":false,"error":"Rate limit exceeded"})JSON", "429 Too Many Requests");
-        ::setenv("NEBULA_FIRECRAWL_API_URL", limited.base_url().c_str(), 1);
+        ::setenv("NUBOLS_FIRECRAWL_API_URL", limited.base_url().c_str(), 1);
         const auto refused = web_search("rate limited", 1);
         require(!refused.value("ok", true) && refused.value("error", "").find("/auth firecrawl") != std::string::npos,
                 "keyless refusal suggests /auth firecrawl: " + refused.value("error", ""));
@@ -96,7 +96,7 @@ int main() {
         // A key saved by /auth firecrawl is sent and replaces the keyless hint.
         require(firecrawl_save_api_key("fc-stored-test"), "Firecrawl key is stored");
         FirecrawlTestServer limited(R"JSON({"success":false,"error":"Rate limit exceeded"})JSON", "429 Too Many Requests");
-        ::setenv("NEBULA_FIRECRAWL_API_URL", limited.base_url().c_str(), 1);
+        ::setenv("NUBOLS_FIRECRAWL_API_URL", limited.base_url().c_str(), 1);
         const auto refused = web_search("rate limited", 1);
         require(refused.value("error", "").find("/auth firecrawl") == std::string::npos,
                 "configured keys get the plain provider error");
@@ -107,9 +107,9 @@ int main() {
     }
     std::filesystem::remove_all(root);
 
-    ::unsetenv("NEBULA_FIRECRAWL_API_URL");
+    ::unsetenv("NUBOLS_FIRECRAWL_API_URL");
     ::unsetenv("FIRECRAWL_API_KEY");
-    if (const char* live = std::getenv("NEBULA_LIVE_SEARCH_TEST"); live && std::string(live) == "1") {
+    if (const char* live = std::getenv("NUBOLS_LIVE_SEARCH_TEST"); live && std::string(live) == "1") {
         const nlohmann::json live_response = web_search("Firecrawl API documentation", 1);
         require(live_response.value("ok", false), "live keyless Firecrawl search succeeds: " + live_response.value("error", ""));
         require(live_response["untrusted_search_results"]["results"].size() == 1, "live keyless search returns one result");

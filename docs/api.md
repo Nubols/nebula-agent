@@ -6,15 +6,15 @@ bind address are configurable with `port` and `http_bind` in `config.json`.
 All responses are JSON unless noted. Except for `GET /`, `GET /health`, and the
 explicit liveness/readiness probes, every endpoint requires
 `Authorization: Bearer <token>`. Set the token with
-`NEBULA_HTTP_TOKEN` or `http_token`; otherwise Nebula creates an owner-only token
-at `~/.nebula/http-token`.
+`NUBOLS_HTTP_TOKEN` or `http_token`; otherwise Nubols creates an owner-only token
+at `~/.nubols/http-token`.
 
 CORS is disabled unless exact origins are listed in `http_allowed_origins` or
-`NEBULA_HTTP_ALLOWED_ORIGINS`. Wildcard origins are rejected. To expose the API
+`NUBOLS_HTTP_ALLOWED_ORIGINS`. Wildcard origins are rejected. To expose the API
 on another interface, set `http_bind` explicitly; authentication remains required.
 
 ```bash
-export NEBULA_HTTP_TOKEN="$(cat ~/.nebula/http-token)"
+export NUBOLS_HTTP_TOKEN="$(cat ~/.nubols/http-token)"
 ```
 
 ---
@@ -64,7 +64,7 @@ process is alive; it does not guarantee initialization is complete.
 ### `GET /health/ready`
 
 Unauthenticated readiness probe for local launchers and managed workspace
-hosts. It returns `503` while Nebula is initializing or shutting down and `200`
+hosts. It returns `503` while Nubols is initializing or shutting down and `200`
 when the runtime can accept work.
 
 ```json
@@ -76,7 +76,7 @@ when the runtime can accept work.
 Authenticated runtime and protocol version discovery.
 
 ```json
-{"api_version":"1","name":"nebula","version":"0.1.0"}
+{"api_version":"1","name":"nubols","version":"0.1.0"}
 ```
 
 ### `GET /runtime/capabilities`
@@ -87,7 +87,7 @@ available in the running runtime.
 
 ```json
 {
-  "name":"nebula",
+  "name":"nubols",
   "version":"0.1.0",
   "api_version":"1",
   "features":{
@@ -121,7 +121,7 @@ write boundary for that session.
 
 The response is the updated session state, including `workspace_root`, `cwd`,
 and `cwd_updated_at_ms`. When an existing chat moves to a different directory,
-Nebula appends a passive `cwd_changed` event to its history. This informs the
+Nubols appends a passive `cwd_changed` event to its history. This informs the
 model on the next user turn without starting a turn by itself.
 
 ### `GET /sessions`
@@ -207,7 +207,7 @@ as `failed` and never silently fall back to stale tools.
 
 ### `PUT /agents/:name`
 
-Saves an agent Markdown document in the nearest workspace `.nebula/agents/`
+Saves an agent Markdown document in the nearest workspace `.nubols/agents/`
 directory. The request body is `{"agent_md":"---\n..."}`.
 
 ### `GET /chat/:name`
@@ -245,7 +245,7 @@ Retrieve full message history for a chat. Tool calls and their results are colla
 
 `created_at_ms` and `completed_at_ms` are Unix epoch timestamps used by clients
 for presentation and turn-duration reporting. They are session metadata only:
-Nebula removes them when projecting stored messages into model context, so the
+Nubols removes them when projecting stored messages into model context, so the
 LLM never receives them. Older messages written before these fields existed may
 omit either timestamp.
 
@@ -273,7 +273,7 @@ has no active turn; this is an expected idle state, not an error.
 Subscribe to hook and background-turn SSE events. A new connection replays the
 current active turn, then follows live events. Load completed history with
 `GET /chat/:name`; old completed turns are not duplicated into a new subscription.
-`X-Nebula-Replay-Policy: active-turn` identifies this behavior.
+`X-Nubols-Replay-Policy: active-turn` identifies this behavior.
 
 The optional `?replay=tail` instead includes the retained completed tail, capped
 at 256 KiB or 256 events per bus. If earlier events were discarded, the stream
@@ -367,7 +367,7 @@ Send a message and receive a streaming response.
 | Field | Required | Description |
 |-------|----------|-------------|
 | `message` | yes | User message text |
-| `agent` | no | Name of a `.nebula/agents/<name>.md` file. Applied on session creation only. |
+| `agent` | no | Name of a `.nubols/agents/<name>.md` file. Applied on session creation only. |
 | `agent_md` | no | Inline raw agent.md markdown. Applied on session creation only. |
 
 `agent` and `agent_md` are ignored on subsequent requests to the same chat — use `PUT /chat/:name/agent` to change the agent after creation.
@@ -419,7 +419,7 @@ Set or replace the agent configuration for a session. Creates the session if it 
 
 ## Webhooks
 
-Webhook paths defined in `.nebula/hooks.json` are registered as `POST` routes on the same server.
+Webhook paths defined in `.nubols/hooks.json` are registered as `POST` routes on the same server.
 
 ```
 POST /webhook/github    ← example path from hooks.json
@@ -440,7 +440,7 @@ See [hooks.md](hooks.md) for configuration details.
 `requests`, `measuredRequests`, `missingUsageRequests`, `inputTokens`,
 `outputTokens`, `cachedTokens` and `totalTokens`. The token counts sum only
 requests with reported usage. Subscription usage is excluded from estimated
-API spend. These totals cover requests made through this Nebula runtime.
+API spend. These totals cover requests made through this Nubols runtime.
 Consult the provider's usage page for plan-wide usage and remaining limits.
 
 ## Cost sources
@@ -460,7 +460,7 @@ dashboard's `completeness` object has `reportedCostRequests`,
 
 ```bash
 curl -N -X POST http://localhost:7777/chat/main \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"message": "What files are in the src/ directory?"}' \
   | grep '^data:' | sed 's/^data: //'
@@ -470,7 +470,7 @@ curl -N -X POST http://localhost:7777/chat/main \
 
 ```bash
 curl -N -X POST http://localhost:7777/chat/review-session \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"message": "Review src/auth.cc", "agent": "reviewer"}'
 ```
@@ -479,7 +479,7 @@ curl -N -X POST http://localhost:7777/chat/review-session \
 
 ```bash
 curl -X PUT http://localhost:7777/chat/review-session/agent \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"agent": "build"}'
 ```
@@ -487,7 +487,7 @@ curl -X PUT http://localhost:7777/chat/review-session/agent \
 ### Get chat history
 
 ```bash
-curl -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
+curl -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN" \
   http://localhost:7777/chat/main | jq '.messages[] | {role, content}'
 ```
 
@@ -495,7 +495,7 @@ curl -H "Authorization: Bearer $NEBULA_HTTP_TOKEN" \
 
 ```bash
 curl -X DELETE http://localhost:7777/chat/old-session \
-  -H "Authorization: Bearer $NEBULA_HTTP_TOKEN"
+  -H "Authorization: Bearer $NUBOLS_HTTP_TOKEN"
 ```
 # Chat search
 
@@ -532,7 +532,7 @@ The chat client uploads on selection, deletes on removal, and appends
 Permission requests use zero-based choices: 0 = Yes, 1 = Yes and auto-accept
 for this turn, 2 = No. Turn approval expires when the run ends and never
 persists a safe-command rule. A refusal returns declined: true with
-“What should Nebula do instead?” and ends the turn.
+“What should Nubols do instead?” and ends the turn.
 
 command_result preserves runtime command data. /usage returns format
 usage with a daily snapshot; /config returns format config with effective
@@ -557,7 +557,7 @@ Reload or reconcile conflicting changes before retrying. Never fetch a fresh
 revision solely to bypass a conflict on an older draft.
 
 Packaged skills update their `SKILL.md` while preserving sibling files.
-Commands are saved as `.nebula/commands/<name>.md` prompt files and rules as `.nebula/rules/<name>.md`. Successful writes refresh the
+Commands are saved as `.nubols/commands/<name>.md` prompt files and rules as `.nubols/rules/<name>.md`. Successful writes refresh the
 runtime capability catalogue; agent edits also refresh loaded profiles.
 Existing `PUT /agents/:name` and `PUT /capabilities/{skills|rules|commands}/:name`
 delegate to the same service and also require `expected_revision` in their

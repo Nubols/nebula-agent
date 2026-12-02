@@ -43,7 +43,7 @@ int sandbox_child(const fs::path& workspace, const fs::path& readable, const fs:
 int main() {
     const char* home = std::getenv("HOME");
     require(home != nullptr && *home != '\0', "HOME is available");
-    std::string pattern = std::string(home) + "/.nebula-security-mode-test-XXXXXX";
+    std::string pattern = std::string(home) + "/.nubols-security-mode-test-XXXXXX";
     char* created = mkdtemp(pattern.data());
     require(created != nullptr, "create security test directory");
     fs::path root = created;
@@ -62,8 +62,8 @@ int main() {
     require(!sandbox_write_path_allowed(workspace, workspace / ".." / "outside.txt", &error),
             "parent traversal fails sandbox preflight");
     require(sandbox_write_path_allowed(workspace, "/dev/null", &error), "/dev/null passes sandbox preflight");
-    require(sandbox_write_path_allowed(workspace, "/tmp/nebula-sandbox-file", &error), "/tmp passes sandbox preflight");
-    require(sandbox_write_path_allowed(workspace, "/var/tmp/nebula-sandbox-file", &error), "/var/tmp passes sandbox preflight");
+    require(sandbox_write_path_allowed(workspace, "/tmp/nubols-sandbox-file", &error), "/tmp passes sandbox preflight");
+    require(sandbox_write_path_allowed(workspace, "/var/tmp/nubols-sandbox-file", &error), "/var/tmp passes sandbox preflight");
 
     require(sandbox_child(workspace, outside / "readable.txt", workspace / "written.txt", true) == 0,
             "Landlock allows outside reads and workspace writes");
@@ -71,7 +71,7 @@ int main() {
             "Landlock blocks child-process writes outside workspace");
     require(!fs::exists(outside / "blocked.txt"), "blocked Landlock write leaves no outside file");
     require(sandbox_child(workspace, outside / "readable.txt", "/dev/null", true) == 0, "Landlock allows writes to /dev/null");
-    const fs::path temporary_write = fs::path("/tmp") / ("nebula-security-mode-write-" + std::to_string(getpid()));
+    const fs::path temporary_write = fs::path("/tmp") / ("nubols-security-mode-write-" + std::to_string(getpid()));
     require(sandbox_child(workspace, outside / "readable.txt", temporary_write, true) == 0,
             "Landlock allows bounded writes below /tmp");
     fs::remove(temporary_write, ec);

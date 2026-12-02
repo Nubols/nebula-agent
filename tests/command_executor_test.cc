@@ -17,7 +17,7 @@ static void script(const fs::path& path, const std::string& text) {
     fs::permissions(path, fs::perms::owner_all);
 }
 int main() {
-    char temp[] = "/tmp/nebula-command-executor-XXXXXX";
+    char temp[] = "/tmp/nubols-command-executor-XXXXXX";
     const auto dir = mkdtemp(temp);
     check(dir, "mkdtemp");
     fs::path root(dir), executable = root / "script";

@@ -25,7 +25,7 @@ int main() {
         assert(usage_input_tokens(openai) == 900 && usage_cached_tokens(openai) == 40);
         assert(usage_input_tokens(json::object()) == -1);
     }
-    char temporary[] = "/tmp/nebula-usage-XXXXXX";
+    char temporary[] = "/tmp/nubols-usage-XXXXXX";
     const auto home = mkdtemp(temporary);
     assert(home);
     setenv("HOME", home, 1);

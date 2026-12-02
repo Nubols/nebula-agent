@@ -31,7 +31,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
 
 
 binary = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='nebula-tui-http-mode-') as directory:
+with tempfile.TemporaryDirectory(prefix='nubols-tui-http-mode-') as directory:
     root = Path(directory)
     state = root / 'state'
     (state / 'chats').mkdir(parents=True)
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-http-mode-') as directory:
     (state / 'hooks.json').write_text(json.dumps({'hooks': [
         {'event': 'file', 'path': str(watch), 'prompt': 'Local file changed'},
         {'event': 'webhook', 'name': 'inactive-webhook', 'path': '/event', 'prompt': 'Webhook'}]}))
-    environment = {k: v for k, v in os.environ.items() if not k.startswith('NEBULA_')}
+    environment = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
     environment.update(HOME=directory, TERM='xterm-256color')
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))
@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='nebula-tui-http-mode-') as directory:
     location = json.loads(location_path.read_text()) if location_path.exists() else {}
     location.update(cwd=directory, project_root=directory, workspace_root=directory)
     location_path.write_text(json.dumps(location))
-    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nebula-dir', str(state)],
+    process = subprocess.Popen([binary, '--continue', '--workspace', directory, '--nubols-dir', str(state)],
         stdin=slave, stdout=slave, stderr=slave, env=environment, start_new_session=True)
     os.close(slave)
     output = bytearray()

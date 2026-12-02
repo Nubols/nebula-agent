@@ -3,46 +3,46 @@
 For initial setup, start with [connect a model](models.md). For changes without hand-editing JSON, use [Configurer](configure-by-asking.md). This page covers file locations, precedence and fields.
 
 Desktop/runtime hosts can override the HTTP listening port for one process with
-`NEBULA_HTTP_PORT` (an integer from 1 to 65535). It takes precedence over the
-saved `port` setting when running `nebula --serve` and does not modify that setting.
+`NUBOLS_HTTP_PORT` (an integer from 1 to 65535). It takes precedence over the
+saved `port` setting when running `nubols --serve` and does not modify that setting.
 
 ## Runtime paths
 
-Nebula keeps configuration, sessions, local runtime state, capability files,
-and recorded workspace changes beneath one `.nebula/` directory. Standalone
+Nubols keeps configuration, sessions, local runtime state, capability files,
+and recorded workspace changes beneath one `.nubols/` directory. Standalone
 launches preserve the existing defaults: the workspace is the launch directory
-and the persistent directory is `~/.nebula`.
+and the persistent directory is `~/.nubols`.
 
 Launchers and workspace workers can select both boundaries explicitly:
 
 ```bash
-nebula --serve \
-  --workspace /home/nebula/workspace \
-  --nebula-dir /home/nebula/.nebula
+nubols --serve \
+  --workspace /home/nubols/workspace \
+  --nubols-dir /home/nubols/.nubols
 ```
 
-Equivalent environment variables are `NEBULA_WORKSPACE_ROOT` and `NEBULA_DIR`.
+Equivalent environment variables are `NUBOLS_WORKSPACE_ROOT` and `NUBOLS_DIR`.
 Command-line values take precedence. Relative paths are resolved against the
-launch directory before Nebula switches to the configured workspace.
+launch directory before Nubols switches to the configured workspace.
 
 These options are organization-neutral. Local use needs no Nubols account,
 but HTTP clients, including desktop hosts, still authenticate with the runtime
 bearer token. Cloud organization identity remains outside the binary.
 
-The agent is configured with `config.json` files placed inside `.nebula/` directories.
+The agent is configured with `config.json` files placed inside `.nubols/` directories.
 
 ## Where to put config.json
 
 The agent merges config files from multiple locations, with closer files winning:
 
 ```
-~/.nebula/config.json          ← global (your default for every project)
-/your/project/.nebula/config.json   ← project-level override
-/your/project/subdir/.nebula/config.json  ← subdirectory override
+~/.nubols/config.json          ← global (your default for every project)
+/your/project/.nubols/config.json   ← project-level override
+/your/project/subdir/.nubols/config.json  ← subdirectory override
 ```
 
 The agent walks from your current working directory up to your home directory,
-loading every `.nebula/config.json` it finds. Scalar values (strings, numbers,
+loading every `.nubols/config.json` it finds. Scalar values (strings, numbers,
 booleans) from inner directories override the outer ones. Arrays (like
 `safe_commands`) are concatenated.
 
@@ -61,7 +61,7 @@ through to the outer config.
 | `protocol` | string | inferred | Optional wire override: `responses`, `chat_completions`, or `messages` have runtime adapters today; `converse`, `invoke`, `interactions`, and `generate_content` are recognized but fail at request time until adapters ship. |
 | `url` | string | `"http://localhost:8000/agent"` | Full provider endpoint URL. |
 | `api_key` | string | `""` | API key sent as `Authorization: Bearer <key>`. Can be a literal value or a `"$ENV_VAR"` reference (e.g. `"$OPENAI_API_KEY"`). |
-| `opencode_go_api_key` | string | `""` | OpenCode Go key. `NEBULA_OPENCODE_GO_API_KEY` takes precedence; `api_key` remains the fallback. |
+| `opencode_go_api_key` | string | `""` | OpenCode Go key. `NUBOLS_OPENCODE_GO_API_KEY` takes precedence; `api_key` remains the fallback. |
 | `providers.<id>.api_key` | string | `""` | Provider-scoped personal key for custom provider packs. Environment references such as `"$MY_KEY"` are supported. |
 | `model` | string | `""` | Model identifier, passed as-is to the API (e.g. `"gpt-4o"`, `"claude-3-5-sonnet-20241022"`). |
 
@@ -88,7 +88,7 @@ step before they answer. These fields control that feature.
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `context_limit` | integer | provider-reported window, then the models.dev catalog, otherwise `300000` | Total context window override. Generation space and a safety margin are reserved before sending input. See [context windows](models.md#context-windows-and-prices). |
-| `model_registry_fetch` | boolean | `true` | Refresh the models.dev context-window catalog in the background at most daily, on model requests (TUI and `--serve` only). `NEBULA_MODELS_FETCH=0` also disables it. |
+| `model_registry_fetch` | boolean | `true` | Refresh the models.dev context-window catalog in the background at most daily, on model requests (TUI and `--serve` only). `NUBOLS_MODELS_FETCH=0` also disables it. |
 | `auto_summarize` | boolean | `true` | Compact before each request at the threshold described below. Original transcripts remain intact. |
 | `model_context_limits` | object | `{}` | Per-model context windows that override provider-reported and catalog windows, e.g. `{ "local-model": 32768 }`. |
 
@@ -99,9 +99,9 @@ Unknown model windows use a 300,000-token fallback and auto-compact at 250,000 t
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `port` | integer | `7777` | Port the HTTP API listens on. |
-| `http_bind` | string | `"127.0.0.1"` | Interface/address for the API and webhook server. Set explicitly for external access. Environment: `NEBULA_HTTP_BIND`. |
-| `http_token` | string | generated | Bearer token required by every non-health endpoint. Supports `$ENV_VAR`; `NEBULA_HTTP_TOKEN` takes priority. When absent, an owner-only token is created at `~/.nebula/http-token`. |
-| `http_allowed_origins` | array of strings | `[]` | Exact browser origins allowed by CORS. Wildcards are rejected. Environment: comma-separated `NEBULA_HTTP_ALLOWED_ORIGINS`. |
+| `http_bind` | string | `"127.0.0.1"` | Interface/address for the API and webhook server. Set explicitly for external access. Environment: `NUBOLS_HTTP_BIND`. |
+| `http_token` | string | generated | Bearer token required by every non-health endpoint. Supports `$ENV_VAR`; `NUBOLS_HTTP_TOKEN` takes priority. When absent, an owner-only token is created at `~/.nubols/http-token`. |
+| `http_allowed_origins` | array of strings | `[]` | Exact browser origins allowed by CORS. Wildcards are rejected. Environment: comma-separated `NUBOLS_HTTP_ALLOWED_ORIGINS`. |
 
 Thinking output is streamed to the active client for progress display, but is not
 stored in chat files and is never included in later provider requests.
@@ -116,7 +116,7 @@ command, pipeline, redirection, or command substitution automatically safe;
 those still require approval. Unsafe patterns are checked first and cannot be
 overridden by interactive approval or an agent-level `bash: allow`.
 Explicit safe patterns may approve commands that are conservatively classified
-as unsafe by Nebula's built-in defaults; explicit `unsafe_commands` still win.
+as unsafe by Nubols' built-in defaults; explicit `unsafe_commands` still win.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -151,12 +151,12 @@ catalog when available: it prevents a model from being sent to the wrong format.
 
 ### OpenCode Go
 
-The OpenCode Go `/v1/models` endpoint is public, so Nebula discovers its current
+The OpenCode Go `/v1/models` endpoint is public, so Nubols discovers its current
 model list even before a generation key is configured. Generation activates
 once the key is available:
 
 ```bash
-export NEBULA_OPENCODE_GO_API_KEY=your-opencode-go-key
+export NUBOLS_OPENCODE_GO_API_KEY=your-opencode-go-key
 ```
 
 Or reference it from personal config:
@@ -165,13 +165,13 @@ Or reference it from personal config:
 {
   "provider": "opencode-go",
   "model": "opencode-go/gpt-5.6-luna",
-  "opencode_go_api_key": "$NEBULA_OPENCODE_GO_API_KEY"
+  "opencode_go_api_key": "$NUBOLS_OPENCODE_GO_API_KEY"
 }
 ```
 
-Nebula strips the `opencode-go/` catalog prefix before sending the model ID.
+Nubols strips the `opencode-go/` catalog prefix before sending the model ID.
 OpenCode's model response currently identifies models but does not include the
-wire endpoint. Nebula therefore applies OpenCode Go's documented endpoint
+wire endpoint. Nubols therefore applies OpenCode Go's documented endpoint
 families: `gpt-*` uses Responses, `minimax-*` and `qwen*` use Messages, and the
 remaining models use Chat Completions. This keeps the list dynamic while
 avoiding one hardcoded entry per model.
@@ -319,7 +319,7 @@ python3 tests/fixtures/provider_server.py
 
 ## Layered override example
 
-Global default in `~/.nebula/config.json` — uses a cheap model for most work:
+Global default in `~/.nubols/config.json` — uses a cheap model for most work:
 
 ```json
 {
@@ -333,7 +333,7 @@ Global default in `~/.nebula/config.json` — uses a cheap model for most work:
 }
 ```
 
-Project override in `/your/project/.nebula/config.json` — switch to a more
+Project override in `/your/project/.nubols/config.json` — switch to a more
 capable model for this repo only:
 
 ```json
@@ -411,7 +411,7 @@ by `provider/model` (the provider prefix is included exactly once):
 }
 ```
 
-Nebula captures the provider, model, and rates at the start of each request.
+Nubols captures the provider, model, and rates at the start of each request.
 The usage log stores provider-reported token counts and the resulting API cost
 estimate. Changing configuration only affects future requests.
 
@@ -420,10 +420,10 @@ reports writes by lifetime, set `cache_write_5m_per_million` and
 `cache_write_1h_per_million`. To set higher-context rates, add a
 `context_tiers` array to the model entry. Each tier has an
 `above_input_tokens` threshold and a complete set of applicable rates.
-Nebula picks the highest threshold strictly below the total prompt size.
+Nubols picks the highest threshold strictly below the total prompt size.
 Prompt size includes uncached input, cache reads, and cache writes.
 
-When a provider reports what a request cost, Nebula records that amount
+When a provider reports what a request cost, Nubols records that amount
 instead of an estimate: Claude Code signed in with an API key reports
 `total_cost_usd`, and OpenRouter endpoints are asked for `usage.cost`. On a
 Claude subscription the reported figure is notional and is not counted.
@@ -437,7 +437,7 @@ may front a paid API; give a local proxy a `model_prices` entry if it charges.
 reported by the provider, a models.dev list price, your `model_prices` rates,
 or a local model.
 
-Without a `model_prices` entry, Nebula uses list prices from the
+Without a `model_prices` entry, Nubols uses list prices from the
 [models.dev catalog](models.md#context-windows-and-prices) for the Anthropic
 and OpenAI APIs (only at `api.anthropic.com` and `api.openai.com`; a gateway in
 front of them may charge differently), Claude Code with an API key, Azure
@@ -460,7 +460,7 @@ in `/config` enables the alternate-screen renderer between turns as well as duri
 runs. The mouse wheel and Page Up/Down scroll the conversation while idle.
 The input prompt scrolls with the conversation; editing the draft returns to the
 bottom. This also applies during turns with the option disabled. Native
-terminal scrollback returns when the option is disabled or Nebula exits. The
+terminal scrollback returns when the option is disabled or Nubols exits. The
 choice is saved per session and as the default for new sessions.
 `/config conversation-screen on|off` also sets it.
 Interactive `!` commands and external draft editors temporarily receive the
@@ -508,7 +508,7 @@ emitted. Missing or renamed chats are not recreated by stale metadata writers.
 
 All runtime adapters use shared configuration services. Writes hold a stable
 sidecar lock across the fresh read, validation, mutation and atomic replacement.
-Independent Nebula processes therefore preserve unrelated settings updates.
+Independent Nubols processes therefore preserve unrelated settings updates.
 Agent, skill, rule and command documents use content revisions; hook and MCP
 entries also protect shared fields and retain omitted credentials. HTTP saves
 require the revision captured when opening the editor: a stale save or delete

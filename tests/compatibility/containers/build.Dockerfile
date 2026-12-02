@@ -15,19 +15,19 @@ COPY profiling/ profiling/
 ARG BASE
 ARG REVISION
 ARG DIRTY
-ENV NEBULA_SOURCE_REVISION=${REVISION} NEBULA_SOURCE_DIRTY=${DIRTY} NEBULA_BUILD_BASE_IMAGE=${BASE}
-RUN make -j2 nebula \
+ENV NUBOLS_SOURCE_REVISION=${REVISION} NUBOLS_SOURCE_DIRTY=${DIRTY} NUBOLS_BUILD_BASE_IMAGE=${BASE}
+RUN make -j2 nubols \
     CXXFLAGS='-std=c++17 -Wall -Wextra -Werror -Iinclude -MMD -MP -O2 -march=x86-64 -mtune=generic' \
     CFLAGS='-Iinclude -O2 -march=x86-64 -mtune=generic'
-RUN mkdir /out && cp nebula /out/nebula && \
-    python3 tests/compatibility/artifact.py nebula /out/manifest.json && \
+RUN mkdir /out && cp nubols /out/nubols && \
+    python3 tests/compatibility/artifact.py nubols /out/manifest.json && \
     dpkg-query -W > /out/build-packages.txt
 FROM build AS upgrade-fixture
 # Test-only second version: never a historical release or a publication candidate.
-RUN printf '0.0.0-fixture\n' > VERSION && NEBULA_SOURCE_DIRTY=true make -j2 nebula \
+RUN printf '0.0.0-fixture\n' > VERSION && NUBOLS_SOURCE_DIRTY=true make -j2 nubols \
     CXXFLAGS='-std=c++17 -Wall -Wextra -Werror -Iinclude -MMD -MP -O2 -march=x86-64 -mtune=generic' \
     CFLAGS='-Iinclude -O2 -march=x86-64 -mtune=generic' && \
-    cp nebula /out/nebula && NEBULA_SOURCE_DIRTY=true python3 tests/compatibility/artifact.py nebula /out/manifest.json
+    cp nubols /out/nubols && NUBOLS_SOURCE_DIRTY=true python3 tests/compatibility/artifact.py nubols /out/manifest.json
 FROM scratch AS artifact
 COPY --from=build /out/ /
 

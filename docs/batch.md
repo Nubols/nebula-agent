@@ -7,21 +7,21 @@ Use batch for one request without a TUI. [Configure a provider](models.md) first
 Start with inspection:
 
 ```sh
-nebula --batch "Inspect this project and explain how to run its tests"
+nubols --batch "Inspect this project and explain how to run its tests"
 ```
 
 Pass `-` to read the request from stdin:
 
 ```sh
-cat task.md | nebula --batch - --output json
+cat task.md | nubols --batch - --output json
 ```
 
 Required approvals stop the job unless `--yes` is supplied. Explicit denials and sandbox restrictions still apply. For editing, choose scope and permissions deliberately:
 
 
 ```sh
-nebula --batch "Fix the failing test and verify it" --security sandbox --yes --output json
-nebula --batch "Inspect this project" --output jsonl
+nubols --batch "Fix the failing test and verify it" --security sandbox --yes --output json
+nubols --batch "Inspect this project" --output jsonl
 ```
 
 Plain `--output text` streams assistant text to stdout. Progress and diagnostics

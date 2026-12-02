@@ -9,7 +9,7 @@ struct McpState;
 
 using json = nlohmann::json;
 
-// Loads mcp.json from every .nebula/ directory in the hierarchy
+// Loads mcp.json from every .nubols/ directory in the hierarchy
 // (global → workspace, workspace name wins) into an in-memory catalog.
 // MCP servers are not spawned until ensure_mcp_server() or load_mcp tool.
 //
@@ -19,7 +19,7 @@ using json = nlohmann::json;
 //   "servers": [
 //     { "name": "example",
 //       "description": "Optional human-readable summary",
-//       "command": ["python3", ".nebula/servers/example_mcp.py"] },
+//       "command": ["python3", ".nubols/servers/example_mcp.py"] },
 //     { "name": "github",
 //       "url": "https://api.githubcopilot.com/mcp/",
 //       "headers": { "Authorization": "Bearer $GITHUB_TOKEN" },

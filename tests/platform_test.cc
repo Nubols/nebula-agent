@@ -61,7 +61,7 @@ int main() {
 
     require(sandbox_supported() == (std::string(os_name()) == "linux"), "sandbox mode is enforced on Linux only");
 
-    char pattern[] = "/tmp/nebula-platform-XXXXXX";
+    char pattern[] = "/tmp/nubols-platform-XXXXXX";
     const fs::path root = mkdtemp(pattern);
     fs::create_directories(root / "native");
     fs::create_directories(root / "polling");
