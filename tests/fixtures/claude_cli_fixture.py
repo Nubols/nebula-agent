@@ -11,8 +11,14 @@ CLAUDE_SESSION_LOG (a file where each process notes the turns it served).
 """
 import json
 import os
+import stat
 import sys
 import time
+
+# Claude Code 2.1.333 exits successfully without output when stdout is a
+# regular file, so Nubols must read it through a pipe.
+if stat.S_ISREG(os.fstat(1).st_mode):
+    sys.exit(0)
 
 method = os.environ.get("CLAUDE_AUTH_FIXTURE", "claude.ai")
 args = sys.argv[1:]
