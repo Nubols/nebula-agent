@@ -1500,7 +1500,8 @@ void register_builtin_commands() {
                  row.suffix = provider_name(choice.provider);
                  choice.efforts = reasoning_efforts_for(choice.model);
                  const auto selected_session = SessionManager::instance().get(chat);
-                 choice.effort = selected_session ? selected_session->effective_reasoning_effort() : cfg.value("reasoning_effort", "medium");
+                 choice.effort =
+                     selected_session ? selected_session->effective_reasoning_effort() : cfg.value("reasoning_effort", "medium");
                  if (!choice.efforts.empty()) {
                      if (std::find(choice.efforts.begin(), choice.efforts.end(), choice.effort) == choice.efforts.end())
                          choice.effort = choice.efforts.front();
@@ -1658,7 +1659,10 @@ void register_builtin_commands() {
                               std::string saved;
                               const auto result = tui::live_select_rows(
                                   "Effort (↕) [Enter select · Ctrl+D set default · Esc to exit]:",
-                                  [&] { return rows; }, 120, 0, false, {},
+                                  [&] {
+                                      return rows;
+                                  },
+                                  120, 0, false, {},
                                   [&](int index, char action) {
                                       if (action != 'd' || index <= 0 || index >= static_cast<int>(values.size()))
                                           return;
@@ -1669,7 +1673,8 @@ void register_builtin_commands() {
                                       }
                                       rows[0].suffix = "  " + values[index];
                                       saved = "Default effort: " + values[index];
-                                  }, {true, "", {}});
+                                  },
+                                  {true, "", {}});
                               if (!saved.empty())
                                   std::cout << saved << "\n";
                               if (result.index < 0 || result.action != '\n')

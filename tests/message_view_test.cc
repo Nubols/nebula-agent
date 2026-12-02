@@ -70,7 +70,8 @@ int main() {
     require(legacy[1].value("role", "") == "command" && legacy[1].value("content", "") == "Context",
             "previous terminal-formatted command replies render as clean command results");
 
-    const json reasoning = json::array({{{"role", "thinking"}, {"content", "Let me think"}}, {{"role", "assistant"}, {"content", "Answer"}}});
+    const json reasoning =
+        json::array({{{"role", "thinking"}, {"content", "Let me think"}}, {{"role", "assistant"}, {"content", "Answer"}}});
     require(collapse_messages_for_api(reasoning).size() == 2 && collapse_messages_for_api(reasoning, true).size() == 1 &&
                 collapse_messages_for_api(reasoning, true)[0]["role"] == "assistant",
             "hidden thinking is left out of the chat history");

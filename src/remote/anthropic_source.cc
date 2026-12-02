@@ -175,9 +175,9 @@ public:
                 } else if (status >= 400) {
                     // The chat shows the provider's own JSON error when there is one.
                     const bool json_body = json::parse(raw_body, nullptr, false).is_object();
-                    events.push(Event::error_event("HTTP " + std::to_string(status) + ": " + (json_body ? raw_body : error_detail(raw_body)),
-                                                   retryable_status(status), std::max(0L, retry_after_seconds) * 1000LL,
-                                                   static_cast<int>(status)));
+                    events.push(Event::error_event(
+                        "HTTP " + std::to_string(status) + ": " + (json_body ? raw_body : error_detail(raw_body)),
+                        retryable_status(status), std::max(0L, retry_after_seconds) * 1000LL, static_cast<int>(status)));
                 } else {
                     for (auto& event : parser.finalize())
                         events.push(std::move(event));
@@ -306,8 +306,7 @@ json build_anthropic_messages_request(const json& agent_request, const json& set
         // Tool results and user text are cacheable; never annotate signed thinking blocks.
         if (!request["messages"].empty()) {
             auto& tail = request["messages"].back()["content"];
-            if (!tail.empty() && tail.back().value("type", "") != "thinking" &&
-                tail.back().value("type", "") != "redacted_thinking")
+            if (!tail.empty() && tail.back().value("type", "") != "thinking" && tail.back().value("type", "") != "redacted_thinking")
                 tail.back()["cache_control"] = cache;
         }
     }

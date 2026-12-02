@@ -687,8 +687,13 @@ LiveSelectResult live_select_rows(const std::string& prompt, const std::function
         const bool changed_scope = k == LiveKey::Scope && toggle_scope && on_scope;
         if (changed_scope)
             current_prompt = on_scope();
-        if (on_action && selectable(selected) && (k == LiveKey::Hooks || k == LiveKey::Stop || k == LiveKey::Default || k == LiveKey::Left || k == LiveKey::Right))
-            on_action(selected, k == LiveKey::Hooks ? 's' : k == LiveKey::Stop ? 'x' : k == LiveKey::Left ? '<' : k == LiveKey::Right ? '>' : 'd');
+        if (on_action && selectable(selected) &&
+            (k == LiveKey::Hooks || k == LiveKey::Stop || k == LiveKey::Default || k == LiveKey::Left || k == LiveKey::Right))
+            on_action(selected, k == LiveKey::Hooks   ? 's'
+                                : k == LiveKey::Stop  ? 'x'
+                                : k == LiveKey::Left  ? '<'
+                                : k == LiveKey::Right ? '>'
+                                                      : 'd');
         auto next_rows = rows_fn();
         if (next_rows.empty()) {
             selected = -1;
