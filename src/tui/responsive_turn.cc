@@ -4,7 +4,9 @@
 #include "runtime/execution/event_callbacks.hpp"
 #include "runtime/execution/run_registry.hpp"
 #include "runtime/execution/run_service.hpp"
+#include "runtime/execution/steering.hpp"
 #include "runtime/execution/task_supervisor.hpp"
+#include "runtime/harness_messages.hpp"
 #include "session/session.hpp"
 #include "tools/presentation.hpp"
 #include "tui/background_view.hpp"
@@ -130,14 +132,56 @@ std::string queue_preview(const std::string& text, size_t columns) {
     return result;
 }
 
+// Ctrl+S hands a message to the chat's running turn, which takes it before
+// its next model request (runtime/execution/steering). One it never takes
+// comes back when the turn ends.
+std::mutex steer_mutex;
+std::map<std::string, std::vector<std::string>> steered_messages;
+
+std::vector<json> take_steered(const std::string& chat) {
+    std::vector<json> out;
+    std::lock_guard<std::mutex> lock(steer_mutex);
+    const auto found = steered_messages.find(chat);
+    if (found == steered_messages.end())
+        return out;
+    for (const auto& text : found->second)
+        out.push_back({{"role", "user"},
+                       {"content", text},
+                       {"harness", nebula::harness::steering_note()},
+                       {"steered", true},
+                       {"created_at_ms", message_timestamp_ms()}});
+    steered_messages.erase(found);
+    return out;
+}
+
+void hand_to_running_turn(const std::string& chat, const std::string& text) {
+    static std::once_flag registered;
+    std::call_once(registered, [] {
+        nebula::runtime::add_steering_source(take_steered);
+    });
+    {
+        std::lock_guard<std::mutex> lock(steer_mutex);
+        steered_messages[chat].push_back(text);
+    }
+    nebula::runtime::announce_steering(chat);
+}
+
+std::vector<std::string> take_back_from_running_turn(const std::string& chat) {
+    std::lock_guard<std::mutex> lock(steer_mutex);
+    const auto found = steered_messages.find(chat);
+    if (found == steered_messages.end())
+        return {};
+    auto texts = std::move(found->second);
+    steered_messages.erase(found);
+    return texts;
+}
+
 } // namespace
 void save_queued_input(const std::string& chat, const std::deque<QueuedInput>& queued) {
     json pending = json::array();
     for (const auto& input : queued) {
         if (input.is_hook())
             pending.push_back({{"event", input.event}});
-        else if (input.steer)
-            pending.push_back({{"text", input.text}, {"steer", true}});
         else
             pending.push_back(input.text);
     }
@@ -149,9 +193,9 @@ std::deque<QueuedInput> load_queued_input(const std::string& chat) {
         if (entry.is_object() && entry.contains("event") && entry["event"].is_object())
             result.push_back(QueuedInput::hook(entry["event"]));
         else if (entry.is_string())
-            result.push_back({entry.get<std::string>(), false});
+            result.push_back({entry.get<std::string>()});
         else if (entry.is_object() && entry.contains("text") && entry["text"].is_string())
-            result.push_back({entry["text"].get<std::string>(), entry.value("steer", false)});
+            result.push_back({entry["text"].get<std::string>()}); // older files marked steered messages
     }
     return result;
 }
@@ -380,6 +424,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                          std::string& history_revision, bool attached) {
     // One owner of terminal output; the worker publishes presentation callbacks.
     std::mutex event_mutex, input_mutex;
+    std::vector<std::string> sending_steers; // steered, not yet shown in the transcript (input_mutex)
     struct RenderEvent {
         std::function<void()> render;
         std::string text;
@@ -428,11 +473,14 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 thinking_label += " — transport timed out";
         });
     };
+    // Set when a steer echo closed the answer's line before the cut request ended.
+    bool steer_closed_line = false;
     callbacks.on_request_end = [&](bool, const std::string& text) {
         publish([&, text] {
             thinking = false;
             thinking_label = "Thinking";
-            renderer.finish(false, text);
+            renderer.finish(false, steer_closed_line ? "\n" : text);
+            steer_closed_line = false;
         });
     };
     auto publish_text = [&](std::string text, bool reasoning) {
@@ -521,9 +569,42 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             render_notice_message(message);
         });
     };
+    // Ctrl+S echoes a steered message at once; when the turn takes it, the
+    // steered event finds it already shown.
+    std::deque<std::string> echoed_steers;
+    // Sent while a tool runs: shown under its finished row, which the live
+    // area is still drawing (a steered bash command moves aside within ms).
+    std::vector<std::string> steers_after_tool;
+    auto echo_steer = [&](const std::string& text) {
+        {
+            std::lock_guard<std::mutex> lock(input_mutex);
+            const auto sending = std::find(sending_steers.begin(), sending_steers.end(), text);
+            if (sending != sending_steers.end())
+                sending_steers.erase(sending);
+        }
+        renderer.finish(false, "");
+        std::cout << "\r\n";
+        render_user_message(text);
+        dirty = true;
+    };
+    callbacks.on_steer = [&](const json& message) {
+        publish([&, message] {
+            const std::string text = message.value("content", "");
+            steer_closed_line = false; // the turn took it: later requests close their own lines
+            const auto shown = std::find(echoed_steers.begin(), echoed_steers.end(), text);
+            if (shown != echoed_steers.end()) {
+                echoed_steers.erase(shown);
+                return;
+            }
+            echo_steer(text);
+        });
+    };
     callbacks.on_tool_result_event = [&](const ToolCallbackEvent& call) {
         publish([&, call] {
             render_tool_call_result(call.name, call.args, call.result, false, tool_approval, previewed_edits[call.id]);
+            for (const auto& text : steers_after_tool)
+                echo_steer(text);
+            steers_after_tool.clear();
             tool_approval.clear();
             previewed_edits.erase(call.id);
             pending_tool.reset();
@@ -587,11 +668,17 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
         std::vector<std::string> lines;
         const auto [cols, rows] = dimensions();
         std::lock_guard<std::mutex> lock(input_mutex);
-        if (queued.empty())
+        if (queued.empty() && sending_steers.empty())
             return lines;
         const size_t capacity = std::max(1, std::min(5, rows / 3 + 1));
-        lines.push_back(
-            queue_preview("[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " + std::to_string(queued.size()) + " queued", cols - 2));
+        lines.push_back(queue_preview(queued.empty() ? std::string("Sending into the running turn…")
+                                                     : "[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " + std::to_string(queued.size()) +
+                                                           " queued",
+                                      cols - 2));
+        // A steered message keeps its row until it shows in the transcript, so
+        // the screen does not drop and rise again around it.
+        for (size_t i = 0; i < sending_steers.size() && lines.size() < capacity; ++i)
+            lines.push_back(queue_preview("  ↳ sending: " + sending_steers[i], cols - 2));
         for (size_t i = 0; i < queued.size() && lines.size() < capacity; ++i)
             lines.push_back(queue_preview("  " + std::to_string(i + 1) + ". " + queued[i].text, cols - 2));
         if (queued.size() + 1 > capacity && capacity > 2)
@@ -728,6 +815,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     auto previous_dimensions = dimensions();
     int spinner_frame = -2;
     std::deque<RenderEvent> presentation;
+    bool flush_backlog = false; // reveal received text at once (a steer echo follows it)
     size_t backlog = 0;
     StreamPacer pacer;
     auto previous_tick = std::chrono::steady_clock::now();
@@ -778,6 +866,8 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 compaction_started();
             else if (type == "notice")
                 callbacks.on_notice(data.at("message"));
+            else if (type == "steered")
+                callbacks.on_steer(data.at("message"));
             else if (type == "tool_output")
                 callbacks.on_tool_output(data.value("name", ""), data.value("id", ""), data.value("content", ""));
             else if (type == "tool_call" || type == "tool_result") {
@@ -827,7 +917,8 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             dirty = true;
         const double seconds = std::chrono::duration<double>(now - previous_tick).count();
         previous_tick = now;
-        size_t characters = cancel_requested ? backlog : pacer.advance(backlog, seconds);
+        size_t characters = cancel_requested || flush_backlog ? backlog : pacer.advance(backlog, seconds);
+        flush_backlog = false;
         const auto output = capture_output([&] {
             while (!presentation.empty()) {
                 auto& event = presentation.front();
@@ -1018,17 +1109,30 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
         if (next == 19 && !editor.bracketed_paste) {
             viewport.follow();
             std::lock_guard<std::mutex> lock(input_mutex);
-            // Steering uses the user's first queued message, ahead of any hooks.
+            // Steering hands the user's first queued message to the running
+            // turn, as Steer does on the web: nothing is stopped.
             const auto own = std::find_if(queued.begin(), queued.end(), [](const QueuedInput& item) {
-                return !item.is_hook() && (item.text.empty() || item.text[0] != '/');
+                // Local commands (/…) and shell input (!…) run after the turn.
+                return !item.is_hook() && !item.text.empty() && item.text[0] != '/' && item.text[0] != '!';
             });
-            if (own != queued.end() && !own->steer) {
-                QueuedInput steer = std::move(*own);
+            if (own != queued.end()) {
+                const std::string text = own->text;
                 queued.erase(own);
-                steer.steer = true;
-                queued.push_front(std::move(steer));
+                sending_steers.push_back(text);
                 persist_input();
-                request_cancel();
+                // Shown now, after the text already received; the turn cuts its
+                // answer or moves a running command aside to take it.
+                flush_backlog = true;
+                publish([&, text] {
+                    echoed_steers.push_back(text);
+                    if (pending_tool) {
+                        steers_after_tool.push_back(text);
+                        return;
+                    }
+                    echo_steer(text);
+                    steer_closed_line = true;
+                });
+                hand_to_running_turn(session.chat_name, text);
             }
             dirty = true;
             continue;
@@ -1105,7 +1209,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 screen.enter();
             } else {
                 std::lock_guard<std::mutex> lock(input_mutex);
-                queued.push_back({input_text, false});
+                queued.push_back({input_text});
                 persist_input();
                 input_hint = "Command deferred until this turn finishes.";
                 hint_until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -1119,7 +1223,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             if (input_text == "/stop" && !finished_result)
                 request_cancel();
             else if (!input_text.empty()) {
-                queued.push_back({input_text.rfind("/queue ", 0) == 0 ? input_text.substr(7) : input_text, false});
+                queued.push_back({input_text.rfind("/queue ", 0) == 0 ? input_text.substr(7) : input_text});
                 persist_input();
             }
         }
@@ -1130,18 +1234,25 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     if (persistent_screen)
         conversation_viewport = viewport;
     const auto result = finished_result ? *finished_result : outcome;
+    // Steered messages the turn ended before taking run next as plain
+    // messages; after leaving the chat, the runtime queue hands them on.
+    const auto unclaimed = take_back_from_running_turn(session.chat_name);
     if (!detached) {
+        for (auto it = unclaimed.rbegin(); it != unclaimed.rend(); ++it)
+            queued.push_front({*it});
+        if (!unclaimed.empty())
+            persist_input();
         auto snapshot = load_chat_snapshot(session.chat_name);
         messages = std::move(snapshot.messages);
         history_revision = std::move(snapshot.revision);
     } else {
+        for (const auto& text : unclaimed)
+            steer_queued_message(session.chat_name, enqueue_user_message(session.chat_name, text));
         // User messages continue in the runtime queue after we leave. Deferred
         // local commands stay persisted until this chat is viewed again.
         for (auto it = queued.begin(); it != queued.end();) {
             if (!it->is_hook() && !it->text.empty() && it->text[0] != '/') {
-                const auto id = enqueue_user_message(session.chat_name, it->text);
-                if (it->steer)
-                    steer_queued_message(session.chat_name, id);
+                enqueue_user_message(session.chat_name, it->text);
                 it = queued.erase(it);
             } else
                 ++it;

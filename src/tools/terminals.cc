@@ -397,7 +397,10 @@ std::string Terminal::notice_text() const {
                       std::to_string(whole_->lines()) + " lines of output.";
     if (!command_.empty())
         out += "\nCommand: " + command_;
-    out += "\nLast lines:\n" + tail.preview("");
+    std::string lines = tail.preview("");
+    while (!lines.empty() && (lines.back() == '\n' || lines.back() == '\r'))
+        lines.pop_back();
+    out += "\nLast lines:\n" + lines;
     out += "\nRead more with terminal read (it shows output you have not read yet)";
     if (!log_->path.empty())
         out += " or search the full log: " + log_->path;

@@ -16,6 +16,9 @@ void install_background_view(bool terminal_runs);
 void set_background_conversation_screen(bool enabled);
 void bg_print(const std::string& message);
 void flush_background_messages(linenoiseState* editor);
+// True once a status line printed since the last call: the composer's blank
+// row is then above that line, not right above the composer.
+bool take_background_lines_printed();
 void push_hook_render_suppression();
 void pop_hook_render_suppression();
 void flush_pending_hook_renders(const std::string& chat);

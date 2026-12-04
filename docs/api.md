@@ -297,9 +297,12 @@ model request.)
   returns `202` with its `id`.
 - `DELETE /chat/:name/queue/:id` takes back one of the user's messages. Hooks
   cannot be removed (`404`); pause hooks to stop them.
-- `POST /chat/:name/queue/:id/steer` hands that message to the running turn.
-  Nothing is stopped: the turn takes it before its next model request (or,
-  if the model was finishing, instead of ending) and streams
+- `POST /chat/:name/queue/:id/steer` hands that message to the running turn
+  at once. Nothing is stopped. An answer still streaming is cut, and its text
+  so far is kept. A `bash` command still running moves to a background
+  terminal; its result says so, names the terminal, and its exit notice
+  arrives later. Other tool calls finish first. The turn then takes the
+  message before its next model request (or instead of ending) and streams
   `{"type":"steered","message":{...}}` on the turn's stream. The stored user
   message has `"steered": true` and keeps the user's text in `content`; the
   steering note is in `harness` and reaches the model as a

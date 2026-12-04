@@ -307,6 +307,7 @@ static bool read_tui_input(std::string& input, bool& gap_ready, SecurityMode mod
         std::cout << "\r\n" << std::flush;
     gap_ready = true;
     const std::string marker = tui::prompt_marker();
+    tui::take_background_lines_printed();
     char* raw = tui::conversation_screen_enabled() ? tui::read_conversation_input() : linenoise(marker.c_str());
     if (raw == linenoiseInterrupted) {
         // A hook or notice arrived for this chat: it runs first, and the
@@ -314,7 +315,10 @@ static bool read_tui_input(std::string& input, bool& gap_ready, SecurityMode mod
         if (!tui::conversation_screen_enabled())
             linenoiseSetInitialText(linenoiseInterruptedDraft());
         input.clear();
-        gap_ready = false;
+        // The blank row stays above the cleared composer row, where the
+        // cursor waits: what runs next writes there without another gap,
+        // unless status lines were printed below that blank row.
+        gap_ready = !tui::take_background_lines_printed();
         return true;
     }
     if (!raw)
@@ -656,8 +660,9 @@ void run_tui(AppState& app) {
                 json event = app.pending_input.front().event;
                 app.pending_input.pop_front();
                 tui::save_queued_input(app.chat_name, app.pending_input);
-                std::cout << "\r\n";
-                tui::render_event(event);
+                // The idle composer's blank row may already be above us; a
+                // queued hook gets one like a user message does.
+                tui::render_event(event, !app.composer_gap_ready);
                 std::cout << std::flush;
                 app.messages.push_back(std::move(event));
                 app.composer_gap_ready = false;
@@ -671,7 +676,7 @@ void run_tui(AppState& app) {
                 pending = app.pending_input.front();
                 app.pending_input.pop_front();
                 input = pending->text;
-                std::cout << "\r\n";
+                std::cout << (app.composer_gap_ready ? "\r\033[2K" : "\r\n");
                 tui::render_user_message(input);
                 std::cout << std::flush;
                 tui::save_queued_input(app.chat_name, app.pending_input);
@@ -705,10 +710,7 @@ void run_tui(AppState& app) {
                     continue;
                 run_agent = true;
             } else { // Normal user input
-                json message = {{"role", "user"}, {"content", pending ? pending->text : input}};
-                if (pending && pending->steer)
-                    message["harness"] = pending->harness_note();
-                app.messages.push_back(std::move(message));
+                app.messages.push_back({{"role", "user"}, {"content", pending ? pending->text : input}});
                 if (pending)
                     save_chat_session_state(app);
                 run_agent = true;

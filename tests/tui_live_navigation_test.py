@@ -150,7 +150,7 @@ try:
             see('1 queued')
             send(b'\x13')
             see('CHILD_STEERED')
-            wait(child_disconnected.is_set)
+            wait(child_disconnected.is_set)  # steering cuts the child's streaming answer
             assert not parent_disconnected.is_set(), 'steering the child must leave its parent running'
             send('/chats parent\r')
             time.sleep(.15)

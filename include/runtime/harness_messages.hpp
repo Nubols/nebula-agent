@@ -16,15 +16,10 @@ namespace nebula::harness {
 // A message the user sent while a turn was running, delivered into that turn
 // before its next model request. Nothing was stopped.
 inline std::string steering_note() {
-    return "The user sent this message while you were working; nothing was stopped and your tools kept running. "
+    return "The user sent this message while you were working; nothing was stopped. To deliver it, your answer in "
+           "progress may have been cut short, and a command still running was moved to a background terminal. "
            "Answer or act on it, then continue the earlier work. Change course only if the message asks you to "
            "stop, replaces the earlier request, or makes it unnecessary.";
-}
-
-// A message the user sent by interrupting (stopping) the previous response.
-inline std::string interruption_note() {
-    return "The user stopped your previous response to send this message. If they do not ask you to stop or change "
-           "direction, answer them and then continue the earlier work.";
 }
 
 // Prefix for automatic notices: a background terminal or subagent finished.

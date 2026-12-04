@@ -24,8 +24,7 @@ words live in `include/runtime/harness_messages.hpp`.
 
 | Text | Where it is written | Stored as | When it fires |
 | --- | --- | --- | --- |
-| Steering note: "The user sent this message while you were working…" | `harness::steering_note` | `harness` on a `user` message with `steered: true` | A message is steered (Web/API `POST /chat/:name/queue/:id/steer`). The running turn takes it before its next model request, or instead of ending. Nothing is stopped. |
-| Interruption note: "The user stopped your previous response…" | `harness::interruption_note` | `harness` on a `user` message | The TUI steers (Ctrl+S): the TUI stops the turn and sends the queued message next. |
+| Steering note: "The user sent this message while you were working…" | `harness::steering_note` | `harness` on a `user` message with `steered: true` | A message is steered: **Steer** on the web, `POST /chat/:name/queue/:id/steer`, or Ctrl+S in the TUI. The running turn takes it at once: a streaming answer is cut (its text kept), a running `bash` command moves to a background terminal, other tools finish first. Nothing is stopped. |
 | "Automatic notice from Nubols, not from the user." | `harness::automatic_notice_prefix` | prefix added at projection to `event` messages (`event: terminal` or `subagent`) | A background terminal or subagent finishes. It joins the running turn before the next request, or starts a turn in an idle chat. |
 | Terminal notice body (exit code, last lines) | `terminals.cc` `notice_text` | `event` content | Same as above, for terminals. |
 | Subagent completion body | `subagent.cc` `subagent_terminal_prompt` | `event` content | Same as above, for subagents. |
@@ -36,7 +35,7 @@ words live in `include/runtime/harness_messages.hpp`.
 | "Conversation memory summary replacing original messages a-b." | `context.cc` `effective_messages_for_session` | added at projection only | A compaction summary replaces older messages. |
 | Subagent task framing: "You are a subagent created by a parent agent…" | `subagent.cc` `build_subagent_initial_messages` | the child chat's first `user` message | `create_subagent` starts a child. |
 | "Write the final report from this subagent to its parent chat…" | `subagent_service.cc` | one-off request, not stored | A subagent finishes and its report is generated. |
-| Background-run note on a `bash` result ("Do not wait for it…") | `bash.cc` | `note` field of a tool result | A command outlives its timeout, or starts with `background: true`. |
+| Background-run note on a `bash` result ("Do not wait for it…") | `bash.cc` | `note` field of a tool result | A command outlives its timeout, starts with `background: true`, or is moved aside by a steered message ("The user sent a message while this ran…"). |
 | "[Old output cleared to save context…]" | `context.cc` `pruned_command_result` | replaces a tool result at projection | Old long command outputs once the context grows. |
 
 ### Not conversation text
