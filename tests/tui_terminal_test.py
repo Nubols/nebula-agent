@@ -2,7 +2,7 @@
 """Real PTY: the agent opens a REPL terminal, the user takes it over with
 /terminal, types into it, and Ctrl-Q returns to Nubols. Hooks and notices
 for the open chat run as its turns: [hook] header, streaming, approvals."""
-import fcntl, http.server, json, os, pty, select, struct, subprocess, sys, tempfile, termios, threading, time
+import re, fcntl, http.server, json, os, pty, select, struct, subprocess, sys, tempfile, termios, threading, time
 from pathlib import Path
 
 REPL = "while printf 'calc> '; read line; do echo \"= $((line))\"; done"
@@ -204,9 +204,14 @@ with tempfile.TemporaryDirectory(prefix='nubols-terminal-') as directory:
         send('steer now\r'); wait(lambda: b'1 queued' in raw[begin:], 'the message queues')
         mark = len(raw); send(b'\x13')
         wait(lambda: b'STEER_TAKEN' in raw[mark:] and idle(), 'the turn takes the steered message')
+        # Until it shows in the transcript the message keeps its queue row, so
+        # the screen does not drop and rise again around it.
+        first = bytes(raw[mark:]).split(b'\x1b[?2026h')[1]
+        assert b'Running in terminal' in first or b'sending: steer now' in first, ('the queue row is held', first[-600:])
         after = bytes(raw[mark:])
         assert b"Running in terminal" in after, after[-2000:]
-        assert after.find(b"Running in terminal") < after.find(b'steer now') < after.find(b'STEER_TAKEN'), \
+        echoed = re.search(rb'(?<!sending: )steer now', after).start()
+        assert after.find(b"Running in terminal") < echoed < after.find(b'STEER_TAKEN'), \
             ('the tool row stays above the steered message', after[-2000:])
 
         begin = len(raw); send('/terminal nope\r')

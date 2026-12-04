@@ -424,6 +424,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                          std::string& history_revision, bool attached) {
     // One owner of terminal output; the worker publishes presentation callbacks.
     std::mutex event_mutex, input_mutex;
+    std::vector<std::string> sending_steers; // steered, not yet shown in the transcript (input_mutex)
     struct RenderEvent {
         std::function<void()> render;
         std::string text;
@@ -575,6 +576,12 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     // area is still drawing (a steered bash command moves aside within ms).
     std::vector<std::string> steers_after_tool;
     auto echo_steer = [&](const std::string& text) {
+        {
+            std::lock_guard<std::mutex> lock(input_mutex);
+            const auto sending = std::find(sending_steers.begin(), sending_steers.end(), text);
+            if (sending != sending_steers.end())
+                sending_steers.erase(sending);
+        }
         renderer.finish(false, "");
         std::cout << "\r\n";
         render_user_message(text);
@@ -661,11 +668,17 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
         std::vector<std::string> lines;
         const auto [cols, rows] = dimensions();
         std::lock_guard<std::mutex> lock(input_mutex);
-        if (queued.empty())
+        if (queued.empty() && sending_steers.empty())
             return lines;
         const size_t capacity = std::max(1, std::min(5, rows / 3 + 1));
-        lines.push_back(
-            queue_preview("[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " + std::to_string(queued.size()) + " queued", cols - 2));
+        lines.push_back(queue_preview(queued.empty() ? std::string("Sending into the running turn…")
+                                                     : "[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " + std::to_string(queued.size()) +
+                                                           " queued",
+                                      cols - 2));
+        // A steered message keeps its row until it shows in the transcript, so
+        // the screen does not drop and rise again around it.
+        for (size_t i = 0; i < sending_steers.size() && lines.size() < capacity; ++i)
+            lines.push_back(queue_preview("  ↳ sending: " + sending_steers[i], cols - 2));
         for (size_t i = 0; i < queued.size() && lines.size() < capacity; ++i)
             lines.push_back(queue_preview("  " + std::to_string(i + 1) + ". " + queued[i].text, cols - 2));
         if (queued.size() + 1 > capacity && capacity > 2)
@@ -1105,6 +1118,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             if (own != queued.end()) {
                 const std::string text = own->text;
                 queued.erase(own);
+                sending_steers.push_back(text);
                 persist_input();
                 // Shown now, after the text already received; the turn cuts its
                 // answer or moves a running command aside to take it.
