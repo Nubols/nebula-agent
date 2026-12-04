@@ -490,7 +490,7 @@ static void render_event_input(const std::string& text) {
         render_event_output(text.substr(start));
 }
 
-void render_event_message(const std::string& hook, const std::string& source, const std::string& text) {
+void render_event_message(const std::string& hook, const std::string& source, const std::string& text, bool blank_row) {
     const std::string label = hook.empty() ? source : hook;
     const auto newline = text.find_first_of("\r\n");
     std::string headline = text.substr(0, newline);
@@ -513,23 +513,23 @@ void render_event_message(const std::string& hook, const std::string& source, co
     const std::size_t width = size.ws_col ? size.ws_col : 100;
     // Reserve the prefix and one terminal cell to prevent automatic wrapping.
     const auto budget = width > 8 ? width - 8 : 1;
-    std::cout << "\r\n"
+    std::cout << (blank_row ? "\r\n" : "\r\033[2K")
               << c(kCyan) << "[hook]" << c(kReset) << " " << c(kWhite) << clip_cells(headline, budget) << c(kReset) << "\r\n";
     render_event_input(input);
 }
 
-void render_notice_message(const json& message) {
+void render_notice_message(const json& message, bool blank_row) {
     // A finished terminal or subagent is a hook like any other: its headline
     // in the header, then what Nubols told the agent.
-    render_event_message("", "", message.value("content", ""));
+    render_event_message("", "", message.value("content", ""), blank_row);
 }
 
-void render_event(const json& message) {
+void render_event(const json& message, bool blank_row) {
     const std::string kind = message.value("event", "");
     if (kind == "terminal" || kind == "subagent")
-        render_notice_message(message);
+        render_notice_message(message, blank_row);
     else
-        render_event_message(message.value("hook", ""), message.value("source", ""), message.value("content", ""));
+        render_event_message(message.value("hook", ""), message.value("source", ""), message.value("content", ""), blank_row);
 }
 
 void render_event_output(const std::string& text) {

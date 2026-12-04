@@ -571,6 +571,9 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     // Ctrl+S echoes a steered message at once; when the turn takes it, the
     // steered event finds it already shown.
     std::deque<std::string> echoed_steers;
+    // Sent while a tool runs: shown under its finished row, which the live
+    // area is still drawing (a steered bash command moves aside within ms).
+    std::vector<std::string> steers_after_tool;
     auto echo_steer = [&](const std::string& text) {
         renderer.finish(false, "");
         std::cout << "\r\n";
@@ -592,6 +595,9 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     callbacks.on_tool_result_event = [&](const ToolCallbackEvent& call) {
         publish([&, call] {
             render_tool_call_result(call.name, call.args, call.result, false, tool_approval, previewed_edits[call.id]);
+            for (const auto& text : steers_after_tool)
+                echo_steer(text);
+            steers_after_tool.clear();
             tool_approval.clear();
             previewed_edits.erase(call.id);
             pending_tool.reset();
@@ -1105,6 +1111,10 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 flush_backlog = true;
                 publish([&, text] {
                     echoed_steers.push_back(text);
+                    if (pending_tool) {
+                        steers_after_tool.push_back(text);
+                        return;
+                    }
                     echo_steer(text);
                     steer_closed_line = true;
                 });

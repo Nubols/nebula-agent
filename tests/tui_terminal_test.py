@@ -31,6 +31,10 @@ class Provider(http.server.BaseHTTPRequestHandler):
                       {'type': 'tool', 'name': 'list_files', 'args': {'path': '.'}}]
         elif last.get('role') == 'tool_result' and any(m.get('role') == 'event' for m in history[-3:]):
             events = [{'type': 'text', 'content': ''.join(f'NOTICE_LINE_{i}\n\n' for i in range(1, 8))}]
+        elif user == 'steer bash' and last.get('role') == 'user':
+            events = [{'type': 'tool', 'name': 'bash', 'args': {'cmd': 'sleep 4; echo LATE_DONE'}}]
+        elif user.endswith('steer now') and last.get('role') == 'user':
+            events = [{'type': 'text', 'content': 'STEER_TAKEN\n'}]
         elif user == 'slow turn' and last.get('role') == 'user':
             time.sleep(4)
             events = [{'type': 'text', 'content': 'SLOW_DONE\n'}]
@@ -167,6 +171,10 @@ with tempfile.TemporaryDirectory(prefix='nubols-terminal-') as directory:
         shown = bytes(raw[begin:])
         assert b'[hook]' in shown and b"finished: exit 0" in shown, shown[-1500:]
         assert b'BG_DONE' in shown, 'the hook shows what it told the agent (the last lines)'
+        header = shown.find(b"Terminal 'bash-1' finished")
+        # The idle composer already left a blank row: the header takes the
+        # composer's row instead of opening a second blank one.
+        assert shown.rfind(b'\x1b[2K', 0, header) > shown.rfind(b'\r\n', 0, header), ('one blank row above the hook', shown[header - 120:header])
         wait(lambda: b'Allow ListFiles?' in raw[begin:] and raw.endswith(b'\x1b[J'), 'the hook turn asks for approval in the TUI')
         send('\r')
         wait(lambda: b'NOTICE_LINE_7' in raw[begin:] and idle(), 'the reply to the hook is shown in full')
@@ -188,6 +196,18 @@ with tempfile.TemporaryDirectory(prefix='nubols-terminal-') as directory:
         assert tail == ['slow turn', 'queued message', 'watch-trigger'], ('arrival order, and one hook per file change', tail)
         begin = len(raw); send('after hook\r')
         wait(lambda: b'AFTER_OK' in raw[begin:] and idle(), 'the user can keep writing after a hook turn')
+
+        # Steering while a command runs moves it to a background terminal; the
+        # tool row stays above the steered message.
+        begin = len(raw); send('steer bash\r')
+        wait(lambda: b'Running' in raw[begin:], 'the command runs')
+        send('steer now\r'); wait(lambda: b'1 queued' in raw[begin:], 'the message queues')
+        mark = len(raw); send(b'\x13')
+        wait(lambda: b'STEER_TAKEN' in raw[mark:] and idle(), 'the turn takes the steered message')
+        after = bytes(raw[mark:])
+        assert b"Running in terminal" in after, after[-2000:]
+        assert after.find(b"Running in terminal") < after.find(b'steer now') < after.find(b'STEER_TAKEN'), \
+            ('the tool row stays above the steered message', after[-2000:])
 
         begin = len(raw); send('/terminal nope\r')
         wait(lambda: b"No terminal named 'nope'" in raw[begin:] and idle(), 'unknown names are reported')

@@ -7,6 +7,7 @@
 #include "tui/display_lock.hpp"
 #include "tui/transcript.hpp"
 #include <algorithm>
+#include <atomic>
 #include <deque>
 #include <iostream>
 #include <mutex>
@@ -37,6 +38,12 @@ static bool queue_terminal_messages = false;
 static std::mutex message_mutex;
 static std::deque<std::string> pending_messages;
 
+static std::atomic<bool> background_lines_printed{false};
+
+bool take_background_lines_printed() {
+    return background_lines_printed.exchange(false);
+}
+
 void bg_print(const std::string& msg) {
     if (queue_terminal_messages) {
         std::lock_guard<std::mutex> lock(message_mutex);
@@ -47,6 +54,7 @@ void bg_print(const std::string& msg) {
     }
     std::lock_guard<std::recursive_mutex> lock(tui::display_mutex());
     std::cout << msg << "\n" << std::flush;
+    background_lines_printed = true;
 }
 
 void flush_background_messages(linenoiseState* editor) {
@@ -63,6 +71,7 @@ void flush_background_messages(linenoiseState* editor) {
     for (const auto& message : messages)
         std::cout << message << "\r\n";
     std::cout << std::flush;
+    background_lines_printed = true;
     if (editor) {
         editor->oldrows = 0;
         editor->oldrpos = 1;

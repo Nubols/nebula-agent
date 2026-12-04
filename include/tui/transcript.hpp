@@ -31,11 +31,12 @@ void render_assistant_message(const std::string& text);
 void render_thinking_message(const std::string& text);
 // /config "Hide thinking": saved thinking is not shown either.
 void set_thinking_hidden(bool hidden);
-void render_event_message(const std::string& hook, const std::string& source, const std::string& text);
+// The blank row above the header is left out when one is already there.
+void render_event_message(const std::string& hook, const std::string& source, const std::string& text, bool blank_row = true);
 // A notice (a background terminal or subagent finished), shown like a hook.
-void render_notice_message(const json& message);
+void render_notice_message(const json& message, bool blank_row = true);
 // Any event message: the [hook] header and, in gray, what it told the agent.
-void render_event(const json& message);
+void render_event(const json& message, bool blank_row = true);
 void render_tool_call_pending(const std::string& name, const json& args, const std::string& status = "");
 void render_tool_call_result(const std::string& name, const json& args, const json& result, bool clear_line = false,
                              const std::string& approval_context = "", bool edit_previewed = false);
