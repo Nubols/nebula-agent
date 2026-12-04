@@ -21,12 +21,6 @@ inline std::string steering_note() {
            "stop, replaces the earlier request, or makes it unnecessary.";
 }
 
-// A message the user sent by interrupting (stopping) the previous response.
-inline std::string interruption_note() {
-    return "The user stopped your previous response to send this message. If they do not ask you to stop or change "
-           "direction, answer them and then continue the earlier work.";
-}
-
 // Prefix for automatic notices: a background terminal or subagent finished.
 inline std::string automatic_notice_prefix() {
     return "Automatic notice from Nubols, not from the user.";

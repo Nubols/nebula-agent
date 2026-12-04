@@ -55,9 +55,9 @@ class Provider(http.server.BaseHTTPRequestHandler):
                 for text in ['a' * 95, 'π' * 10, ' END']:
                     self.event({'type': 'text', 'content': text}); time.sleep(.2)
             elif user == 'STEER_RUN':
-                self.event({'type': 'text', 'content': 'Interrupted partial answer'})
+                self.event({'type': 'text', 'content': 'First answer keeps going'})
                 steer_started.set(); steer_finish.wait(15)
-                self.event({'type': 'text', 'content': 'UNWANTED_OLD_CONTINUATION'})
+                self.event({'type': 'text', 'content': ' to the end\n'})
             elif user.startswith('<system-reminder>') and user.endswith('</system-reminder>\n\nSTEERED'):
                 self.event({'type': 'text', 'content': 'STEER_DONE\n'})
             elif user == 'LIST_RUN' and not result:
@@ -272,7 +272,7 @@ with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
         until(lambda: visible(' END'), pump); until(idle, pump)
         assert 'a' * 95 + 'π' * 10 + ' END' in ''.join(terminal_lines(output())), 'streaming preserves Unicode through terminal wrapping'
         send('STEER_RUN\r'); until(steer_started.is_set, pump)
-        until(lambda: visible('Interrupted partial answer'), pump)
+        until(lambda: visible('First answer keeps going'), pump)
         send('STEERED\r'); until(lambda: visible('[Ctrl + S] to steer'), pump)
         lines = terminal_lines(output())
         queue_row = next(i for i, line in enumerate(lines) if '[Ctrl + S] to steer' in line)
@@ -280,18 +280,21 @@ with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
         send('steering-draft')
         stopped = output().count('[Stopped')
         send(b'\x13')
-        until(lambda: visible('STEER_DONE') and visible('> steering-draft'), pump, timeout=5)
-        assert output().count('[Stopped') > stopped, 'steering stops and saves the active response'
-        assert not steer_finish.is_set(), 'steering starts a new request before the old provider finishes'
+        until(lambda: not visible('[Ctrl + S] to steer'), pump)
+        assert not any(r['messages'][-1].get('content', '').endswith('STEERED') for r in requests), 'the message waits for the next model request'
+        steer_finish.set()
+        until(lambda: visible('STEER_DONE') and visible('> steering-draft'), pump, timeout=8)
+        assert output().count('[Stopped') == stopped, 'steering never stops the running response'
         steered = next(r for r in requests if r['messages'][-1].get('content', '').endswith('</system-reminder>\n\nSTEERED'))
-        assert 'answer them and then continue the earlier work' in steered['messages'][-1]['content'], 'steering frames user intent as a system reminder'
-        assert any(m.get('stopped') and m.get('content') == 'Interrupted partial answer' for m in steered['messages']), 'steered request includes the saved partial answer'
+        assert 'nothing was stopped' in steered['messages'][-1]['content'], 'steering frames user intent as a system reminder'
+        assert any(m.get('role') == 'assistant' and m.get('content') == 'First answer keeps going to the end\n' and not m.get('stopped')
+                   for m in steered['messages']), 'the same turn continues after the complete first answer'
         assert '\x1b[38;5;153mSTEERED' in output() and visible('> STEERED'), 'steered message echoes with user styling'
         assert visible('> steering-draft'), 'steering preserves unfinished typing'
         lines = terminal_lines(output())
         user_row = lines.index('> STEERED')
         assert lines[user_row - 1] == '' and lines[user_row + 1] == 'STEER_DONE', 'steered user spacing leaves the answer adjacent'
-        steer_finish.set(); until(idle, pump); send(b'\x15')
+        until(idle, pump); send(b'\x15')
         send('LONG\r'); until(started.is_set, pump)
         until(lambda: visible('[tool] Bash(') and visible('Thinking'), pump)
         send('QUEUED\r')
@@ -397,7 +400,9 @@ with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
         stop_started.clear(); send('STOP_RUN\r'); until(stop_started.is_set, pump)
         calls = len(requests); begin = len(transcript)
         send('!printf QUEUED_SHELL\r'); until(lambda: visible('1. !printf'), pump)
-        send(b'\x13'); until(idle, pump)
+        send(b'\x13'); time.sleep(.3)
+        assert visible('1. !printf'), 'Ctrl+S never hands shell input to the model; it runs after the turn'
+        until(idle, pump, timeout=12)
         until(lambda: 'QUEUED_SHELL' in terminal_lines(output(), normal=True), pump)
         assert 'QUEUED_SHELL' in transcript[begin:].decode(errors='replace')
         assert len(requests) == calls, 'steered shell shortcuts execute locally'

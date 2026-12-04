@@ -4,7 +4,9 @@
 #include "runtime/execution/event_callbacks.hpp"
 #include "runtime/execution/run_registry.hpp"
 #include "runtime/execution/run_service.hpp"
+#include "runtime/execution/steering.hpp"
 #include "runtime/execution/task_supervisor.hpp"
+#include "runtime/harness_messages.hpp"
 #include "session/session.hpp"
 #include "tools/presentation.hpp"
 #include "tui/background_view.hpp"
@@ -130,14 +132,53 @@ std::string queue_preview(const std::string& text, size_t columns) {
     return result;
 }
 
+// Ctrl+S hands a message to the chat's running turn, which takes it before
+// its next model request (runtime/execution/steering). One it never takes
+// comes back when the turn ends.
+std::mutex steer_mutex;
+std::map<std::string, std::vector<std::string>> steered_messages;
+
+std::vector<json> take_steered(const std::string& chat) {
+    std::vector<json> out;
+    std::lock_guard<std::mutex> lock(steer_mutex);
+    const auto found = steered_messages.find(chat);
+    if (found == steered_messages.end())
+        return out;
+    for (const auto& text : found->second)
+        out.push_back({{"role", "user"},
+                       {"content", text},
+                       {"harness", nebula::harness::steering_note()},
+                       {"steered", true},
+                       {"created_at_ms", message_timestamp_ms()}});
+    steered_messages.erase(found);
+    return out;
+}
+
+void hand_to_running_turn(const std::string& chat, const std::string& text) {
+    static std::once_flag registered;
+    std::call_once(registered, [] {
+        nebula::runtime::add_steering_source(take_steered);
+    });
+    std::lock_guard<std::mutex> lock(steer_mutex);
+    steered_messages[chat].push_back(text);
+}
+
+std::vector<std::string> take_back_from_running_turn(const std::string& chat) {
+    std::lock_guard<std::mutex> lock(steer_mutex);
+    const auto found = steered_messages.find(chat);
+    if (found == steered_messages.end())
+        return {};
+    auto texts = std::move(found->second);
+    steered_messages.erase(found);
+    return texts;
+}
+
 } // namespace
 void save_queued_input(const std::string& chat, const std::deque<QueuedInput>& queued) {
     json pending = json::array();
     for (const auto& input : queued) {
         if (input.is_hook())
             pending.push_back({{"event", input.event}});
-        else if (input.steer)
-            pending.push_back({{"text", input.text}, {"steer", true}});
         else
             pending.push_back(input.text);
     }
@@ -149,9 +190,9 @@ std::deque<QueuedInput> load_queued_input(const std::string& chat) {
         if (entry.is_object() && entry.contains("event") && entry["event"].is_object())
             result.push_back(QueuedInput::hook(entry["event"]));
         else if (entry.is_string())
-            result.push_back({entry.get<std::string>(), false});
+            result.push_back({entry.get<std::string>()});
         else if (entry.is_object() && entry.contains("text") && entry["text"].is_string())
-            result.push_back({entry["text"].get<std::string>(), entry.value("steer", false)});
+            result.push_back({entry["text"].get<std::string>()}); // older files marked steered messages
     }
     return result;
 }
@@ -521,6 +562,13 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             render_notice_message(message);
         });
     };
+    callbacks.on_steer = [&](const json& message) {
+        publish([&, message] {
+            std::cout << "\r\n";
+            render_user_message(message.value("content", ""));
+            dirty = true;
+        });
+    };
     callbacks.on_tool_result_event = [&](const ToolCallbackEvent& call) {
         publish([&, call] {
             render_tool_call_result(call.name, call.args, call.result, false, tool_approval, previewed_edits[call.id]);
@@ -778,6 +826,8 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 compaction_started();
             else if (type == "notice")
                 callbacks.on_notice(data.at("message"));
+            else if (type == "steered")
+                callbacks.on_steer(data.at("message"));
             else if (type == "tool_output")
                 callbacks.on_tool_output(data.value("name", ""), data.value("id", ""), data.value("content", ""));
             else if (type == "tool_call" || type == "tool_result") {
@@ -1018,17 +1068,16 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
         if (next == 19 && !editor.bracketed_paste) {
             viewport.follow();
             std::lock_guard<std::mutex> lock(input_mutex);
-            // Steering uses the user's first queued message, ahead of any hooks.
+            // Steering hands the user's first queued message to the running
+            // turn, as Steer does on the web: nothing is stopped.
             const auto own = std::find_if(queued.begin(), queued.end(), [](const QueuedInput& item) {
-                return !item.is_hook() && (item.text.empty() || item.text[0] != '/');
+                // Local commands (/…) and shell input (!…) run after the turn.
+                return !item.is_hook() && !item.text.empty() && item.text[0] != '/' && item.text[0] != '!';
             });
-            if (own != queued.end() && !own->steer) {
-                QueuedInput steer = std::move(*own);
+            if (own != queued.end()) {
+                hand_to_running_turn(session.chat_name, own->text);
                 queued.erase(own);
-                steer.steer = true;
-                queued.push_front(std::move(steer));
                 persist_input();
-                request_cancel();
             }
             dirty = true;
             continue;
@@ -1105,7 +1154,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 screen.enter();
             } else {
                 std::lock_guard<std::mutex> lock(input_mutex);
-                queued.push_back({input_text, false});
+                queued.push_back({input_text});
                 persist_input();
                 input_hint = "Command deferred until this turn finishes.";
                 hint_until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -1119,7 +1168,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             if (input_text == "/stop" && !finished_result)
                 request_cancel();
             else if (!input_text.empty()) {
-                queued.push_back({input_text.rfind("/queue ", 0) == 0 ? input_text.substr(7) : input_text, false});
+                queued.push_back({input_text.rfind("/queue ", 0) == 0 ? input_text.substr(7) : input_text});
                 persist_input();
             }
         }
@@ -1130,18 +1179,25 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     if (persistent_screen)
         conversation_viewport = viewport;
     const auto result = finished_result ? *finished_result : outcome;
+    // Steered messages the turn ended before taking run next as plain
+    // messages; after leaving the chat, the runtime queue hands them on.
+    const auto unclaimed = take_back_from_running_turn(session.chat_name);
     if (!detached) {
+        for (auto it = unclaimed.rbegin(); it != unclaimed.rend(); ++it)
+            queued.push_front({*it});
+        if (!unclaimed.empty())
+            persist_input();
         auto snapshot = load_chat_snapshot(session.chat_name);
         messages = std::move(snapshot.messages);
         history_revision = std::move(snapshot.revision);
     } else {
+        for (const auto& text : unclaimed)
+            steer_queued_message(session.chat_name, enqueue_user_message(session.chat_name, text));
         // User messages continue in the runtime queue after we leave. Deferred
         // local commands stay persisted until this chat is viewed again.
         for (auto it = queued.begin(); it != queued.end();) {
             if (!it->is_hook() && !it->text.empty() && it->text[0] != '/') {
-                const auto id = enqueue_user_message(session.chat_name, it->text);
-                if (it->steer)
-                    steer_queued_message(session.chat_name, id);
+                enqueue_user_message(session.chat_name, it->text);
                 it = queued.erase(it);
             } else
                 ++it;

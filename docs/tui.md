@@ -68,8 +68,10 @@ See [image input](input-images.md) for clipboard setup and [sessions](sessions.m
 ### Commands during a running turn
 
 The live composer is available in ordinary chats and subagents. Text queues a
-follow-up; Ctrl+S steers with the first queued text message, and Ctrl+Y takes
-back the last queued message for editing. Ctrl+C cancels the run in the chat
+follow-up; Ctrl+S steers with the first queued text message: it joins the
+running turn before the agent's next model request, without stopping anything,
+as **Steer** does on the web. Ctrl+Y takes back the last queued message for
+editing. Ctrl+C cancels the run in the chat
 you are viewing; switching chats does not cancel work.
 
 `/chats`, `/help`, `/usage`, `/context`, `/terminal` and `/terminals` run
@@ -77,7 +79,7 @@ immediately during streaming. Pickers and command output temporarily own the
 screen; the runtime continues and the viewer catches up when you return.
 Inspection reads the latest saved checkpoint. Other slash commands, including
 custom commands, are deferred until the current turn ends and are never sent
-as model input or steering text. Deferred commands for a chat you leave wait
+as model input or steering text; Ctrl+S skips them and `!` shell input. Deferred commands for a chat you leave wait
 until you return to it.
 
 A running subagent uses the same live composer, queue, steering, cancellation

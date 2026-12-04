@@ -24,8 +24,7 @@ words live in `include/runtime/harness_messages.hpp`.
 
 | Text | Where it is written | Stored as | When it fires |
 | --- | --- | --- | --- |
-| Steering note: "The user sent this message while you were working…" | `harness::steering_note` | `harness` on a `user` message with `steered: true` | A message is steered (Web/API `POST /chat/:name/queue/:id/steer`). The running turn takes it before its next model request, or instead of ending. Nothing is stopped. |
-| Interruption note: "The user stopped your previous response…" | `harness::interruption_note` | `harness` on a `user` message | The TUI steers (Ctrl+S): the TUI stops the turn and sends the queued message next. |
+| Steering note: "The user sent this message while you were working…" | `harness::steering_note` | `harness` on a `user` message with `steered: true` | A message is steered: **Steer** on the web, `POST /chat/:name/queue/:id/steer`, or Ctrl+S in the TUI. The running turn takes it before its next model request, or instead of ending. Nothing is stopped. |
 | "Automatic notice from Nubols, not from the user." | `harness::automatic_notice_prefix` | prefix added at projection to `event` messages (`event: terminal` or `subagent`) | A background terminal or subagent finishes. It joins the running turn before the next request, or starts a turn in an idle chat. |
 | Terminal notice body (exit code, last lines) | `terminals.cc` `notice_text` | `event` content | Same as above, for terminals. |
 | Subagent completion body | `subagent.cc` `subagent_terminal_prompt` | `event` content | Same as above, for subagents. |

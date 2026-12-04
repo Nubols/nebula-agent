@@ -150,7 +150,11 @@ and standard `make test` remain independent of them.
 
 ## Queued input and stopping
 
-Ctrl+S steers with the first queued message. Ctrl+Y undoes the most recent queue
+Ctrl+S hands the first queued text message to the running turn; it never
+cancels the run. The turn takes it before its next model request (or instead of
+ending), echoes it in the user color, and keeps streaming below it. If the turn
+ends without taking it, it returns to the front of the queue and runs next as
+a plain message. Ctrl+Y undoes the most recent queue
 action: it restores the last queued message to an empty composer and persists
 the remaining queue in its original order. It never sends a request or cancels
 the active run. With a nonempty draft, a gray hint appears beside that draft for
@@ -159,17 +163,17 @@ an empty queue it does nothing. Multiline text is restored intact.
 
 Cancellation commits the partial answer, immediately followed by the gray
 `[Stopped - partial response saved]` marker. The composer is restored afterward,
-with one blank row separating the marker from the next user prompt. Queued and
-steered turns use the same boundary; no temporary prompt enters scrollback.
+with one blank row separating the marker from the next user prompt. Queued
+turns use the same boundary; no temporary prompt enters scrollback.
 
 Session metadata uses aligned gray labels and white values in `/context`,
 `/agents`, `/cwd`, and subagent summaries. Fields wrap between values on narrow
 terminals. Effort and security pickers share the model picker's white titles,
 blue selection, gray descriptions, and orange current-state tags.
 
-Queued and steered input follows the idle input rules: `/` dispatches a local
-command, `!` runs a shell shortcut, and other text goes to the agent. Steering a
-command first stops the current turn, then executes that command locally.
+Queued input follows the idle input rules: `/` dispatches a local command, `!`
+runs a shell shortcut, and other text goes to the agent. Ctrl+S never steers
+with `/` or `!` input; it runs after the turn.
 `/cwd` displays the resolved session directory and its saved file paths.
 Transient provider failures show a retry attempt indicator in place of Thinking.
 

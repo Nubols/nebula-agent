@@ -19,6 +19,7 @@ requests = []
 waiting_reported = threading.Event()
 parent_disconnected = threading.Event()
 child_disconnected = threading.Event()
+child_release = threading.Event()  # lets the child's long answer finish
 stop = threading.Event()
 
 class Provider(http.server.BaseHTTPRequestHandler):
@@ -63,7 +64,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
                 self.event({'type': 'text', 'content': 'UNEXPECTED:' + user})
             if stream:
                 deadline = time.monotonic() + 25
-                while not stop.is_set() and time.monotonic() < deadline:
+                while not stop.is_set() and time.monotonic() < deadline and not (stream == 'child' and child_release.is_set()):
                     self.event({'type': 'text', 'content': '.'})
                     time.sleep(.04)
             self.wfile.write(b'data: [DONE]\n\n')
@@ -149,8 +150,11 @@ try:
             send('child steer\r')
             see('1 queued')
             send(b'\x13')
+            time.sleep(.5)
+            assert not child_disconnected.is_set(), 'steering joins the child\'s running turn without stopping it'
+            child_release.set()
             see('CHILD_STEERED')
-            wait(child_disconnected.is_set)
+            assert not child_disconnected.is_set(), 'the child answers the steered message in the same turn'
             assert not parent_disconnected.is_set(), 'steering the child must leave its parent running'
             send('/chats parent\r')
             time.sleep(.15)
