@@ -30,8 +30,7 @@ static json run(const json& args, const ToolContext& context) {
         return {{"error", "provide 'agent' (name) or 'agent_md' (raw markdown)"}};
 
     std::string label = def.name.empty() ? "(inline)" : def.name;
-    SessionManager::instance().set_agent(session_name, std::move(def));
-    save_session_agent(session_name, "", agent_md);
+    nebula::runtime::configure_session_agent(session_name, std::move(def), agent_md);
     return {{"ok", true}, {"agent", label}};
 }
 

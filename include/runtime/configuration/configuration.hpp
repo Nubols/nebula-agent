@@ -1,5 +1,7 @@
 #pragma once
+#include "config/agent_md.hpp"
 #include "json.hpp"
+#include "security/security_mode.hpp"
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,6 +18,24 @@ void configure_capability_selection(const std::string& chat, const std::string& 
                                     const std::optional<std::vector<std::string>>& selected);
 
 void configure_model_selection(const std::string& chat, const std::string& provider, const std::string& url, const std::string& model);
+
+// Persist and apply a session setting in one step. Adapters call these rather
+// than pairing session storage writes with SessionManager updates themselves.
+
+// Named profiles persist by name. Inline profiles persist their markdown
+// (`markdown`, or the serialized profile when empty) so they survive reloads.
+void configure_session_agent(const std::string& chat, AgentDef agent, const std::string& markdown = "");
+
+void configure_security_mode(const std::string& chat, SecurityMode mode);
+
+struct SessionCwdChange {
+    std::string previous;
+    std::string resolved;
+    std::string error; // nonempty: rejected, nothing changed
+};
+// Validates, persists and applies the session directory. The caller owns
+// ChatLock and records passive_session_cwd_event when previous != resolved.
+SessionCwdChange configure_session_cwd(const std::string& chat, const std::string& path);
 // Returns an empty string when a shared setting is valid; never mutates state.
 std::string validate_configuration_setting(const std::string& key, const nlohmann::json& value);
 nlohmann::json configuration_defaults();

@@ -178,11 +178,8 @@ void bootstrap_app(const CliOptions& cli, AppState& app) {
     load_ext_commands();
     init_mcp_catalog();
     register_tui_session(cli, app);
-    if (!cli.security_mode.empty() && !app.chat_name.empty()) {
-        const auto mode = *parse_security_mode(cli.security_mode);
-        SessionManager::instance().set_security_mode(app.chat_name, mode);
-        save_session_security_mode(app.chat_name, mode);
-    }
+    if (!cli.security_mode.empty() && !app.chat_name.empty())
+        nebula::runtime::configure_security_mode(app.chat_name, *parse_security_mode(cli.security_mode));
     print_banner();
 
     if (cli.server_mode) {

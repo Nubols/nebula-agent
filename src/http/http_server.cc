@@ -1122,20 +1122,16 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             res.status = 503;
             return;
         }
-        const std::string previous_cwd = load_session_cwd(chat_name);
-        std::string resolved;
-        std::string error;
-        if (!save_session_cwd(chat_name, body["path"].get<std::string>(), resolved, error)) {
+        const auto change = nebula::runtime::configure_session_cwd(chat_name, body["path"].get<std::string>());
+        if (!change.error.empty()) {
             res.status = 400;
-            res.set_content(json{{"ok", false}, {"error", error}}.dump(), "application/json");
+            res.set_content(json{{"ok", false}, {"error", change.error}}.dump(), "application/json");
             return;
         }
-        SessionManager::instance().get_or_create(chat_name);
-        SessionManager::instance().set_cwd(chat_name, resolved);
-        if (previous_cwd != resolved) {
+        if (change.previous != change.resolved) {
             update_chat(chat_name, [&](json& messages) {
                 if (!messages.empty())
-                    messages.push_back(passive_session_cwd_event(previous_cwd, resolved));
+                    messages.push_back(passive_session_cwd_event(change.previous, change.resolved));
             });
         }
         json state = session_state_json(chat_name);
@@ -1631,10 +1627,8 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             return;
         }
 
-        std::string agent_name = maybe->name;
-        SessionManager::instance().set_agent(chat_name, std::move(*maybe));
-        // Persist so GET /chats reflects the updated agent.
-        save_session_agent(chat_name, agent_name, "");
+        // Persist so GET /chats and later processes reflect the updated agent.
+        nebula::runtime::configure_session_agent(chat_name, std::move(*maybe));
         res.set_content(R"({"ok":true})", "application/json");
     });
 
@@ -1696,7 +1690,7 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         auto maybe_agent = resolve_agent_from_request(body, load_session_cwd(chat_name));
         SessionManager::instance().get_or_create(chat_name, maybe_agent);
         if (is_first_turn && maybe_agent)
-            save_session_agent(chat_name, maybe_agent->name, "");
+            nebula::runtime::configure_session_agent(chat_name, *maybe_agent);
         if (settings.contains("model")) {
             nebula::runtime::configure_model_selection(chat_name, selected.provider, selected.url, selected.slug);
             settings.erase("model");
