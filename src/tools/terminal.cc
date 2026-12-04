@@ -85,6 +85,14 @@ json wait_and_read(Terminal& terminal, const json& args, const ToolContext& cont
     Terminal::Waited waited;
     if (timeout > 0)
         waited = terminal.wait(until, std::chrono::seconds(timeout), quiet, context.stop_flag, since);
+    // A command's last line often matches just before it exits. Give it a
+    // moment, so the read reports the exit (and claims its notice) instead of
+    // a finish notice repeating what the agent already saw.
+    if ((waited.matched || waited.quiet) && !terminal.interactive() && terminal.running()) {
+        const auto settled = terminal.wait({}, std::chrono::milliseconds(300), std::nullopt, context.stop_flag);
+        if (settled.exited)
+            waited = settled;
+    }
     json out = terminal.read_new();
     if (timeout > 0)
         out["waited"] = waited.exited      ? "exited"

@@ -26,6 +26,11 @@ class Provider(http.server.BaseHTTPRequestHandler):
             try:
                 if last.get('role') == 'user' and content == 'run long':
                     self.send({'type': 'tool', 'name': 'bash', 'args': {'cmd': 'touch started; sleep 4; echo LONG_DONE'}})
+                elif last.get('role') == 'user' and content == 'watch it':
+                    self.send({'type': 'tool', 'name': 'bash', 'args': {'cmd': 'sleep 3; echo LAST_LINE; sleep 0.15', 'background': True}})
+                elif last.get('role') == 'tool_result' and last.get('name') == 'bash' and 'LAST_LINE' in json.dumps(request['messages'][-2:]):
+                    self.send({'type': 'tool', 'name': 'terminal', 'args': {'action': 'read', 'name': last['result']['terminal'],
+                                                                           'timeout': 10, 'until': 'LAST_LINE'}})
                 elif last.get('role') == 'user' and content == 'talk long':
                     self.send({'type': 'text', 'content': 'PARTIAL_START'})
                     for _ in range(100):  # 10 s of text unless the steer cuts it
@@ -148,7 +153,17 @@ with tempfile.TemporaryDirectory(prefix='nubols-steer-') as directory:
         cut_text = json.dumps(cut)
         assert 'PARTIAL_START' in cut_text and 'NEVER_REACHED' not in cut_text, cut
         assert messages[2]['content'] == 'stop typing' and messages[2].get('steered'), messages[2]
-        print('PASS: steering moves a running command to a background terminal and cuts a streaming answer')
+        # A read that matches a command's last line also sees it exit, so no
+        # finish notice repeats what the agent already read.
+        thread, events = start_turn('watch', 'watch it')
+        thread.join(30)
+        messages = saved('watch')
+        read = next(call['result'] for m in messages for call in m.get('tool_calls', []) if call.get('name') == 'terminal')
+        assert read.get('waited') == 'exited' and read.get('exit_code') == 0 and 'LAST_LINE' in read.get('output', ''), read
+        time.sleep(1.5)
+        assert not any(m.get('role') == 'event' for m in saved('watch')), ('the exit was reported twice', saved('watch'))
+
+        print('PASS: steering moves a running command to a background terminal and cuts a streaming answer; a read that sees the exit claims its notice')
     finally:
         process.terminate()
         process.wait(10)

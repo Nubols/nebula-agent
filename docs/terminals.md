@@ -24,7 +24,7 @@ code and last lines. Subagents report their completion the same way.
 | --- | --- |
 | The agent is still working in that turn | A notice is added before its next model request; no new turn starts. |
 | The agent's turn has ended | A new turn starts, so it can react (read the failures, rerun). |
-| The agent already saw it end (`terminal read`, `close`) | Nothing more. |
+| The agent already saw it end (`terminal read`, `close`) | Nothing more. A read that stops on an `until` match or quiet output waits up to 300 ms for the command to exit, so a last line printed just before the exit still counts. |
 
 The agent does not wait for a moved command: it tells you what is running and
 ends its turn, or keeps working, and the notice brings it back with the
