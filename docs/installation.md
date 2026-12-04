@@ -1,17 +1,14 @@
 # Install Nubols
 
-Prebuilt downloads and the website installer are not published yet. Use the
-source-build instructions below until the first release is available.
-
 Nubols is one program, `nubols`, that you run in a terminal inside a project. This page installs it, checks it and keeps it up to date. To use Nubols in a window instead, see [Nubols Desktop](https://nubols.com/docs/desktop).
 
 ## Choose your system
 
 | System | How to install | Status |
 | --- | --- | --- |
-| Linux x86_64 | [Install script](#install-with-the-script) | Supported; Ubuntu 22.04 and 24.04 are tested |
-| Windows | Inside WSL 2 (Ubuntu), the same as Linux | Supported through WSL |
-| macOS (Apple Silicon or Intel) | [Build from source](#build-on-macos) | Experimental; not release-tested; sandbox mode is not available |
+| Linux x86_64 | [Install script](#install-with-the-script) | Supported; Ubuntu 22.04 and 24.04 are the qualification targets |
+| Windows | `irm https://nubols.com/install.ps1 \| iex` in PowerShell installs it inside WSL 2; or run the install script in a WSL 2 Ubuntu terminal | Supported through WSL |
+| macOS (Apple Silicon or Intel) | [Install script](#install-with-the-script) (experimental prebuilt) or [build from source](#build-on-macos) | Experimental; not release-tested; sandbox mode is not available |
 | Linux arm64, other distributions | [Install script with `--from-source`](#compile-it-yourself) | Not yet tested |
 
 ## Install with the script

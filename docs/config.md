@@ -58,7 +58,7 @@ through to the outer config.
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `provider` | string | `""` | Provider identity and authentication profile. Wire format is resolved separately from the model route. |
-| `protocol` | string | inferred | Optional wire override: `responses`, `chat_completions`, or `messages` have runtime adapters today; `converse`, `invoke`, `interactions`, and `generate_content` are recognized but fail at request time until adapters ship. |
+| `protocol` | string | inferred | Optional wire override: `responses`, `chat_completions`, or `messages` (also accepted as `openai_responses`, `openai_chat_completions`, `anthropic_messages`) have runtime adapters today; `converse`, `invoke`, `interactions`, and `generate_content` are recognized but fail at request time until adapters ship. |
 | `url` | string | `"http://localhost:8000/agent"` | Full provider endpoint URL. |
 | `api_key` | string | `""` | API key sent as `Authorization: Bearer <key>`. Can be a literal value or a `"$ENV_VAR"` reference (e.g. `"$OPENAI_API_KEY"`). |
 | `opencode_go_api_key` | string | `""` | OpenCode Go key. `NUBOLS_OPENCODE_GO_API_KEY` takes precedence; `api_key` remains the fallback. |
@@ -81,7 +81,7 @@ step before they answer. These fields control that feature.
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `thinking` | boolean | *(absent)* | When set, sends `chat_template_kwargs: {thinking: true/false}` to the model. Omit entirely to let the model use its own default. Set `false` to explicitly disable thinking on models that think by default (e.g. Qwen3). Set `true` to enable on models where it is opt-in. |
-| `reasoning_effort` | string | `"high"` | Effort level when `thinking: true`. Accepted values: `"low"`, `"medium"`, `"high"`. |
+| `reasoning_effort` | string | `"medium"` | Default reasoning effort for models that support it. Each model accepts its own levels (for example `"low"`, `"medium"`, `"high"`). Chat-template endpoints with `thinking: true` use `"high"` when this is unset. |
 
 ### Context window
 
@@ -135,8 +135,8 @@ Provider identity, authentication, model routing, and wire protocol are separate
   format (`POST /v1/chat/completions`). This works with OpenAI itself, any
   OpenAI-compatible endpoint (Groq, Together, Fireworks, NVIDIA NIM, Ollama,
   LM Studio, vLLM, etc.).
-- **`"codex"`** — uses OpenAI Responses with Codex OAuth and ChatGPT account
-  headers. The Responses converter itself is shared with API-key providers.
+- **`"openai-chatgpt"`** (legacy alias `"codex"`) — ChatGPT plan sign-in over
+  OpenAI Responses, with ChatGPT account headers. The Responses converter itself is shared with API-key providers.
 - **`"opencode-go"`** — a built-in provider pack whose models route individually
   to Responses, Chat Completions, or Anthropic Messages endpoints.
 - **empty / anything else** — sends requests to a simple internal SSE format

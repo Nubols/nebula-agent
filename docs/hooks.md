@@ -146,7 +146,7 @@ Fires on a repeating interval **or** at a specific time of day. Both fields may 
 }
 ```
 
-Supported intervals: `30s`, `5m`, `1h`, `1d`.
+`every` takes a positive whole number with `s`, `m`, `h` or `d` (for example `30s`, `5m`, `1h`, `1d`); a number without a suffix is seconds.
 
 **Specific time** — `at`
 

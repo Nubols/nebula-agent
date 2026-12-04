@@ -33,7 +33,7 @@ time limit rather than raising it just to wait. A notice is shown like any hook:
 `[hook]` header with its headline, what it told the agent in gray, then the
 agent's reply.
 
-Batch jobs (`nubols -p`) wait for the terminals they started before exiting.
+Batch jobs (`nubols --batch`) wait for the terminals they started before exiting.
 
 ## Interactive programs
 

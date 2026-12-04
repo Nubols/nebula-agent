@@ -1,8 +1,5 @@
 # Quick start
 
-Prebuilt downloads and the website installer are not published yet. Use the
-source-build instructions below until the first release is available.
-
 From nothing to a first task in about five minutes.
 
 ## 1. Install

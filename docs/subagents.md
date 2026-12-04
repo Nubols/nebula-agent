@@ -90,7 +90,7 @@ The intended lifecycle is:
 - Parent creates a subagent with a name and task.
 - Child works in its own context and updates its own state.
 - Non-terminal updates are metadata only, useful for `/chats` and subagent listing.
-- Terminal states are `done`, `failed`, or `blocked`.
+- Terminal states are `done`, `failed`, `blocked`, or `cancelled`.
 - When a child reaches a terminal state, the parent gets one notice with its state and report, the same way a finished [background terminal](terminals.md) is reported: before the parent's next model request if it is mid-turn, or as a new turn if it is idle. It is shown like any hook: a `[hook]` header, the report in gray, then the parent's reply.
 
 This keeps the parent context clean while still letting the parent react when delegated work finishes.
