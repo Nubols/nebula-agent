@@ -20,6 +20,12 @@ class BoundaryGuardTest(unittest.TestCase):
                 "src/runtime/output.cc": "void f() { fprintf(stderr, \"bad\"); }\n",
                 "src/runtime/color.cc": r'const char* x = "\033[31m";',
                 "src/tui/run.cc": "void f() { run_turn(request); }\n",
+                # Core layering: storage below config, tools below agent,
+                # primitives must remain leaves.
+                "src/session/upward.cc": '#include "config/config.hpp"\n',
+                "include/tools/upward.hpp": '#include "agent/runner.hpp"\n',
+                "src/runtime/execution/run_context.cc": '#include "session/session.hpp"\n',
+                "src/config/upward.cc": '#include "runtime/configuration/configuration.hpp"\n',
             }
             for name, content in cases.items():
                 path = root / name
@@ -38,6 +44,9 @@ class BoundaryGuardTest(unittest.TestCase):
                 "src/nebulad/main.cc": "#include <http/hook_sources.hpp>\n",
                 "src/auth/codex_auth.cc": "#include \"httplib.h\"\n",
                 "src/runtime/format.cc": "snprintf(buffer, n, \"%d\", value);\n",
+                "src/session/store.cc": '#include "runtime/execution/run_context.hpp"\n#include "util/json_io.hpp"\n',
+                "src/agent/runner.cc": '#include "tools/registry.hpp"\n#include "session/session.hpp"\n',
+                "src/runtime/execution/run_service.cc": '#include "agent/runner.hpp"\n',
             }
             for name, content in cases.items():
                 path = root / name

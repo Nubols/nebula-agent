@@ -10,6 +10,40 @@ CORE = {"agent", "runtime", "session", "config", "hooks", "tools",
         "remote", "security", "auth"}
 EXTENSIONS = {".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"}
 
+# Core layering, lowest first: a unit may include only units of equal or lower
+# rank. Adapters (cli, http, tui) and nebulad sit above all of these.
+LAYERS = (
+    ("util", "platform"),
+    ("security", "runtime/paths", "runtime/runtime_info", "runtime/documentation",
+     "runtime/input_images", "runtime/primitives"),
+    ("session",),
+    ("auth", "config", "runtime/usage"),
+    ("remote",),
+    ("tools",),
+    ("agent",),
+    ("runtime/configuration", "runtime/execution"),
+    ("hooks",),
+)
+RANK = {unit: rank for rank, units in enumerate(LAYERS) for unit in units}
+# Leaf runtime services that lower layers may use. They must stay leaves: as
+# "runtime/primitives" they may include only util, platform and security.
+PRIMITIVES = {
+    "runtime/execution/" + name for name in (
+        "run_context", "job_budget", "process_state", "event_channel",
+        "background_events", "session_notices", "run_registry",
+        "run_status_bus", "hook_order", "command_owner", "approval")
+} | {"runtime/configuration/credential_store"}
+
+def layer_unit(path):
+    """Map 'runtime/execution/run_context.hpp' to its layering unit."""
+    stem = path.rsplit(".", 1)[0]
+    if stem in PRIMITIVES:
+        return "runtime/primitives"
+    parts = path.split("/")
+    if parts[0] == "runtime" and len(parts) > 1:
+        return "runtime/" + parts[1].split(".")[0]
+    return parts[0]
+
 def violations(root=ROOT):
     found = set()
     for folder in ("include", "src"):
@@ -35,6 +69,10 @@ def violations(root=ROOT):
                     forbidden = True
                 if forbidden:
                     found.add(f"{relative.as_posix()}: include {dependency}")
+                source_rank = RANK.get(layer_unit("/".join(relative.parts[1:])))
+                target_rank = RANK.get(layer_unit(dependency)) if "/" in dependency else None
+                if source_rank is not None and target_rank is not None and target_rank > source_rank:
+                    found.add(f"{relative.as_posix()}: layer include {dependency}")
             if neutral:
                 for output in ("std::cout", "std::cerr", "std::clog"):
                     if output in text:
