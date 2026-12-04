@@ -343,11 +343,8 @@ json configure_session(const std::string& chat, const json& changes) {
             });
         save_session_agent(chat, changes["agent"] == "default" ? "" : changes["agent"].get<std::string>(), "");
     }
-    if (changes.contains("security_mode")) {
-        const auto mode = *parse_security_mode(changes["security_mode"].get<std::string>());
-        save_session_security_mode(chat, mode);
-        SessionManager::instance().set_security_mode(chat, mode);
-    }
+    if (changes.contains("security_mode"))
+        configure_security_mode(chat, *parse_security_mode(changes["security_mode"].get<std::string>()));
     if (changes.contains("reasoning_effort")) {
         const auto effort = changes["reasoning_effort"] == "default" ? "" : changes["reasoning_effort"].get<std::string>();
         save_session_reasoning_effort(chat, effort);
@@ -423,6 +420,34 @@ void configure_capability_selection(const std::string& chat, const std::string& 
         else
             session.selected_mcps = selected;
     });
+}
+
+void configure_session_agent(const std::string& chat, AgentDef agent, const std::string& markdown) {
+    if (chat.empty())
+        throw std::invalid_argument("Agent selection requires a session");
+    const std::string name = agent.name;
+    const std::string inline_markdown = name.empty() ? (markdown.empty() ? serialize_agent_md(agent) : markdown) : "";
+    SessionManager::instance().set_agent(chat, std::move(agent));
+    save_session_agent(chat, name, inline_markdown);
+}
+
+void configure_security_mode(const std::string& chat, SecurityMode mode) {
+    save_session_security_mode(chat, mode);
+    SessionManager::instance().set_security_mode(chat, mode);
+}
+
+SessionCwdChange configure_session_cwd(const std::string& chat, const std::string& path) {
+    SessionCwdChange change;
+    change.previous = load_session_cwd(chat);
+    if (!save_session_cwd(chat, path, change.resolved, change.error)) {
+        if (change.error.empty())
+            change.error = "Cannot change session directory";
+        return change;
+    }
+    auto& manager = SessionManager::instance();
+    manager.get_or_create(chat);
+    manager.set_cwd(chat, change.resolved);
+    return change;
 }
 
 void configure_model_selection(const std::string& chat, const std::string& provider, const std::string& url,

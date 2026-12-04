@@ -55,6 +55,8 @@ int main() {
 
     json stale = handle_edit_file({{"path", source.string()}, {"old_text", "missing"}, {"new_text", "value"}});
     require(stale.contains("error"), "edit_file rejects stale old_text");
+    for (const auto& entry : fs::directory_iterator(temp.path))
+        require(entry.path() == source, "edit_file leaves no lock sidecars beside edited files");
 
     json read = handle_read_file({{"path", source.string()}, {"line_start", 2}, {"line_count", 1}});
     require(read.value("content", "") == "BETA\n", "read_file returns requested line range");

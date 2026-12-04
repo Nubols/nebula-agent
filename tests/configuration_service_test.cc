@@ -272,6 +272,24 @@ int main(int argc, char**) {
     const auto bundled = load_agent_file("configurer", (root / "project").string());
     require(bundled && bundled->source_file == "bundled:configurer" && bundled->permissions.count("configure"),
             "installed binary has a usable Configurer without external profile files");
+    // Inline profiles from HTTP/tools persist their markdown, not an empty
+    // name that reloads as the default profile.
+    nebula::runtime::configure_session_agent("test", parse_agent_md("---\ntools:\n  read_file: allow\n---\nInline reviewer.\n"));
+    require(load_session_agent("test").first.empty() && !load_session_agent("test").second.empty(), "inline agent markdown persists");
+    manager.remove("test");
+    const auto inline_reloaded = manager.get_or_create("test");
+    require(inline_reloaded.agent && inline_reloaded.agent->prompt.find("Inline reviewer.") != std::string::npos,
+            "inline agent survives reload");
+    nebula::runtime::configure_session("test", {{"agent", "default"}});
+
+    const auto rejected = nebula::runtime::configure_session_cwd("test", (root / "project/missing").string());
+    require(!rejected.error.empty() && manager.get_or_create("test").cwd == rejected.previous, "invalid cwd changes nothing");
+    fs::create_directories(root / "project/sub");
+    const auto moved = nebula::runtime::configure_session_cwd("test", (root / "project/sub").string());
+    require(moved.error.empty() && moved.previous != moved.resolved, "cwd change reports previous and resolved directory");
+    require(manager.get_or_create("test").cwd == moved.resolved && load_session_cwd("test") == moved.resolved,
+            "cwd change is persisted and applied together");
+
     if (profile)
         std::cout << json{{"default_tools", baseline.size()},
                           {"default_schema_bytes", baseline.dump().size()},

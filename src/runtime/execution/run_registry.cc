@@ -1,4 +1,5 @@
 #include "runtime/execution/run_registry.hpp"
+#include "runtime/execution/process_state.hpp"
 #include "runtime/execution/run_status_bus.hpp"
 
 #include <algorithm>
@@ -124,7 +125,7 @@ void RunRegistry::clear_input(const std::string& run_id) {
 }
 
 int RunRegistry::request_input(const std::string& run_id, const std::string& prompt, const std::vector<std::string>& options,
-                               std::atomic<bool>* cancel) {
+                               std::atomic<bool>* cancel, const std::function<void()>& announce) {
     if (run_id.empty())
         return -1;
 
@@ -155,10 +156,12 @@ int RunRegistry::request_input(const std::string& run_id, const std::string& pro
         waiting = entry->info;
     }
     publish_run_event("updated", waiting);
+    if (announce)
+        announce();
 
     std::unique_lock<std::mutex> lock(entry->input_mtx);
     while (!entry->input_choice.has_value()) {
-        if (cancel && cancel->load())
+        if ((cancel && cancel->load()) || g_stop.load())
             return -1;
         entry->input_cv.wait_for(lock, std::chrono::milliseconds(200));
     }

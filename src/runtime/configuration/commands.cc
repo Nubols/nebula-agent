@@ -441,19 +441,16 @@ CommandOutcome dispatch_session_command(const std::string& chat, const std::stri
                 field("Settings", {nebula_dir() + "/chats/" + chat + ".session"});
             }
         } else {
-            const auto previous = load_session_cwd(chat);
-            std::string resolved, error;
-            if (!save_session_cwd(chat, args, resolved, error)) {
-                text("Cannot change session directory: " + error + "\n");
+            const auto change = configure_session_cwd(chat, args);
+            if (!change.error.empty()) {
+                text("Cannot change session directory: " + change.error + "\n");
                 return result;
             }
-            SessionManager::instance().get_or_create(chat);
-            SessionManager::instance().set_cwd(chat, resolved);
-            if (!messages.empty() && previous != resolved) {
-                messages.push_back(passive_session_cwd_event(previous, resolved));
+            if (!messages.empty() && change.previous != change.resolved) {
+                messages.push_back(passive_session_cwd_event(change.previous, change.resolved));
                 result.history_changed = true;
             }
-            field("Directory", {resolved});
+            field("Directory", {change.resolved});
         }
     } else if (name == "security") {
         const auto applied = configure_session(chat, {{"security_mode", args}});

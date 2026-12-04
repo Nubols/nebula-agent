@@ -25,8 +25,25 @@ entry points compose adapters, services, and shutdown behavior.
 ## Dependency checks
 
 `make architecture-test` checks imports, direct adapter calls to `run_turn`, core
-terminal output and escape sequences. `tests/architecture_debt.json` is empty;
-it must not become a permanent exception list. The Codex OAuth loopback callback
+terminal output and escape sequences. It also enforces core layering, lowest
+first:
+
+1. `util`, `platform`
+2. `security`, runtime leaves (`paths`, `runtime_info`, `input_images`) and
+   runtime primitives (`run_context`, `run_registry`, `event_channel`, ...)
+3. `session`
+4. `auth`, `config`, `runtime/usage`
+5. `remote`
+6. `tools`
+7. `agent`
+8. `runtime/configuration`, `runtime/execution`
+9. `hooks`
+
+A file may include only its own or lower layers. Primitives are listed in
+`tests/architecture_boundaries.py` and must stay leaves.
+`tests/architecture_debt.json` tracks existing inversions so the list can only
+shrink. It must not become a permanent exception list: fix one, then delete its
+line; never add one. The Codex OAuth loopback callback
 listener is a transport exception, not a Runtime API adapter.
 
 Keep provider/callback injection seams and validate behavior with `make test`.
