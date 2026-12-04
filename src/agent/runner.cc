@@ -8,6 +8,7 @@
 #include "runtime/execution/run_context.hpp"
 #include "runtime/execution/run_registry.hpp"
 #include "runtime/execution/session_notices.hpp"
+#include "runtime/execution/steering.hpp"
 #include "runtime/usage/usage.hpp"
 #include "session/session.hpp"
 #include "session/session_manager.hpp"
@@ -248,6 +249,20 @@ TurnResult run_turn(TurnRequest turn) {
     std::string signed_system;
     size_t signed_history_size = 0;
 
+    auto absorb_steering = [&]() -> bool {
+        if (session_name.empty())
+            return false;
+        auto steered = nebula::runtime::take_steering_messages(session_name);
+        for (auto& message : steered) {
+            if (cbs.on_steer)
+                cbs.on_steer(message);
+            messages.push_back(std::move(message));
+        }
+        if (!steered.empty())
+            checkpoint();
+        return !steered.empty();
+    };
+
     while (true) {
         if (deadline.expired.load())
             return fail("time_budget", "Run paused: time budget reached.");
@@ -281,6 +296,9 @@ TurnResult run_turn(TurnRequest turn) {
             if (!notices.empty())
                 checkpoint();
         }
+        // Messages the user sent while this turn ran join it here, before the
+        // next model request; running tools were never stopped for them.
+        absorb_steering();
         // Re-read from the live session on every LLM request so that a
         // set_agent call within a turn takes effect immediately (model override
         // already does this in build_openai_request).
@@ -629,6 +647,9 @@ TurnResult run_turn(TurnRequest turn) {
                                                                 {"run_id", run_id},
                                                                 {"attempts", provider_retry_attempt + 1},
                                                                 {"output_bytes", assistant_bytes}});
+            // The user steered while this answer streamed: keep the turn going.
+            if (absorb_steering())
+                continue;
             return {TurnStatus::Completed};
         }
 

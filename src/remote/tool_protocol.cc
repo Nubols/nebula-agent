@@ -1,4 +1,5 @@
 #include "remote/tool_protocol.hpp"
+#include "runtime/harness_messages.hpp"
 
 #include <cctype>
 
@@ -29,9 +30,8 @@ std::string internal_tool_name(const ToolNameMap& names, const std::string& api_
 
 std::string event_content_for_model(const json& msg) {
     if (msg.value("event", "") == "terminal" || msg.value("event", "") == "subagent")
-        return "Automatic notice from Nubols, not from the user.\n\n" + msg.value("content", "");
-    std::string text = msg.value("passive", false) ? "A passive state event was recorded. It did not trigger an agent turn."
-                                                   : "An external event triggered this message.";
+        return nebula::harness::automatic_notice_prefix() + "\n\n" + msg.value("content", "");
+    std::string text = msg.value("passive", false) ? nebula::harness::passive_event_header() : nebula::harness::triggered_event_header();
     std::string hook = msg.value("hook", "");
     std::string source = msg.value("source", "");
     if (!hook.empty())

@@ -921,8 +921,9 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         }
         res.set_content(R"({"ok":true})", "application/json");
     });
-    // POST /chat/:name/queue/:id/steer: stops the current turn and runs this
-    // message next, ahead of waiting hooks.
+    // POST /chat/:name/queue/:id/steer: the running turn takes this message
+    // before its next model request, without stopping anything. If the turn
+    // ends first, the message runs next, ahead of waiting hooks.
     svr.Post(R"(/chat/([^/]+)/queue/([^/]+)/steer)", [](const httplib::Request& req, httplib::Response& res) {
         set_cors(res);
         const std::string chat = req.matches[1];
@@ -931,7 +932,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             res.set_content(R"({"ok":false,"error":"no queued message with that id"})", "application/json");
             return;
         }
-        cancel_registered_runs(chat);
         res.status = 202;
         res.set_content(R"({"ok":true})", "application/json");
     });

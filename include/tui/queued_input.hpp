@@ -1,5 +1,6 @@
 #pragma once
 #include "json.hpp"
+#include "runtime/harness_messages.hpp"
 
 #include <string>
 
@@ -20,15 +21,9 @@ struct QueuedInput {
         return {"[hook] " + (name.empty() ? content.substr(0, content.find('\n')) : name), false, message};
     }
 
-    std::string request_content() const {
-        if (!steer)
-            return text;
-        return "The user interrupted the previous response to add guidance. They may want "
-               "to continue the previous request, change direction, or start a new task. "
-               "Read their message in the context of the interrupted conversation and follow "
-               "their intent; do not automatically continue the previous request.\n\n"
-               "The user has something to say:\n" +
-               text;
+    // The harness note sent beside a steered message; empty otherwise.
+    std::string harness_note() const {
+        return steer ? nebula::harness::interruption_note() : std::string();
     }
 };
 } // namespace tui

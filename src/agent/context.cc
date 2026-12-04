@@ -1,4 +1,5 @@
 #include "agent/context.hpp"
+#include "runtime/harness_messages.hpp"
 #include "agent/provider_factory.hpp"
 #include "agent/runner.hpp"
 #include "config/config.hpp"
@@ -244,6 +245,15 @@ static json project_message_for_context(const json& msg) {
     // enter provider requests or model-visible compaction input.
     projected.erase("created_at_ms");
     projected.erase("completed_at_ms");
+    // A harness note travels beside the user's words and reaches the model as
+    // a system reminder; transcripts keep showing only what the user wrote.
+    if (projected.contains("harness")) {
+        if (projected["harness"].is_string() && projected.value("content", json()).is_string())
+            projected["content"] = nebula::harness::with_harness_note(projected["harness"].get<std::string>(),
+                                                                       projected["content"].get<std::string>());
+        projected.erase("harness");
+    }
+    projected.erase("steered");
     return projected;
 }
 

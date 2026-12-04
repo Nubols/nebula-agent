@@ -40,6 +40,9 @@ inline RunCallbacks make_event_run_callbacks(const std::shared_ptr<EventChannel>
     cbs.on_notice = [publish](const json& message) {
         publish({{"type", "notice"}, {"message", message}});
     };
+    cbs.on_steer = [publish](const json& message) {
+        publish({{"type", "steered"}, {"message", message}});
+    };
     return cbs;
 }
 

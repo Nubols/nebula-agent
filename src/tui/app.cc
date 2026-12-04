@@ -705,9 +705,9 @@ void run_tui(AppState& app) {
                     continue;
                 run_agent = true;
             } else { // Normal user input
-                json message = {{"role", "user"}, {"content", pending ? pending->request_content() : input}};
+                json message = {{"role", "user"}, {"content", pending ? pending->text : input}};
                 if (pending && pending->steer)
-                    message["display_content"] = input;
+                    message["harness"] = pending->harness_note();
                 app.messages.push_back(std::move(message));
                 if (pending)
                     save_chat_session_state(app);
