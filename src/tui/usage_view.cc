@@ -55,7 +55,8 @@ void tui::render_usage(const nlohmann::json& snapshot) {
     const char* reset = c(kReset);
     long long total = 0, input = 0, output = 0, cached = 0, measured = 0, missing = 0;
     long long priced = 0, unknown = 0, subscription = 0, reported = 0, catalog = 0, configured = 0, free_local = 0;
-    double dollars = 0, peak = 0;
+    long long plan_priced = 0;
+    double dollars = 0, plan_dollars = 0, peak = 0;
     std::vector<double> values;
     for (const auto& day : daily) {
         total += day.value("tokens", 0LL);
@@ -72,6 +73,8 @@ void tui::render_usage(const nlohmann::json& snapshot) {
         configured += day.value("configured_cost_requests", 0LL);
         free_local += day.value("local_requests", 0LL);
         dollars += day.value("estimated_api_cost", 0.0);
+        plan_priced += day.value("plan_priced_requests", 0LL);
+        plan_dollars += day.value("plan_api_cost", 0.0);
         values.push_back(costs ? day.value("estimated_api_cost", 0.0) : double(day.value("tokens", 0LL)));
         peak = std::max(peak, values.back());
     }
@@ -93,7 +96,9 @@ void tui::render_usage(const nlohmann::json& snapshot) {
         if (!sources.empty())
             print_fields("Sources", sources);
         print_fields("Unknown", {field_value(number(unknown) + " requests excluded")});
-        print_fields("Plans", {field_value(number(subscription) + " subscription requests"), field_value("tokens only")});
+        // Plan requests are covered by the subscription; show what they would cost at API list prices.
+        print_fields("Plans", {field_value(number(subscription) + " subscription requests"),
+                               field_value(plan_priced ? "~" + money(plan_dollars) + " USD at API prices" : "tokens only")});
     } else {
         print_fields("Measured", {field_value(number(total) + " tokens"), field_value(number(input) + " in"),
                                   field_value(number(output) + " out")});
@@ -107,6 +112,8 @@ void tui::render_usage(const nlohmann::json& snapshot) {
         fields.push_back(field_value(number(plan.value("requests", 0LL)) + " requests"));
         fields.push_back(field_value(plan.value("measuredRequests", 0LL) ? number(plan.value("totalTokens", 0LL)) + " reported tokens"
                                                                          : "token usage unknown"));
+        if (plan.value("pricedRequests", 0LL))
+            fields.push_back(field_value("~" + money(plan.value("estimatedApiCost", 0.0)) + " at API prices"));
         const auto missing_usage = plan.value("missingUsageRequests", 0LL);
         if (missing_usage)
             fields.push_back(field_value(number(missing_usage) + " without usage"));

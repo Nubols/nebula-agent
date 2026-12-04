@@ -1,5 +1,6 @@
 #pragma once
 #include "json.hpp"
+#include <optional>
 #include <string>
 namespace nebula::runtime {
 // Capture identity and configured rates before sending a provider request.
@@ -13,6 +14,10 @@ long long usage_input_tokens(const nlohmann::json& usage);
 long long usage_cached_tokens(const nlohmann::json& usage);
 // Enrich a ledger record using its captured rates, never today's model/settings.
 nlohmann::json request_usage_details(const nlohmann::json& identity, const nlohmann::json& usage);
+// What measured tokens would cost at a price snapshot's API list rates (USD),
+// or nullopt when the snapshot lacks input/output rates. Used to show plan
+// (subscription) usage at API prices; cache writes are not billed separately.
+std::optional<double> list_price_estimate(const nlohmann::json& snapshot, long long input, long long output, long long cached);
 // Aggregate saved and live session ledgers. No rendering or network access.
 nlohmann::json usage_snapshot(int days = 7, long long now = 0);
 // Estimated API dollars spent today (local time) across every saved chat.
