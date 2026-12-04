@@ -4,6 +4,7 @@
 #include "runtime/execution/command_owner.hpp"
 #include "runtime/execution/run_context.hpp"
 #include "runtime/execution/run_registry.hpp"
+#include "runtime/execution/steering.hpp"
 #include "security/security_mode.hpp"
 #include "session/session.hpp"
 #include "session/session_manager.hpp"
@@ -226,20 +227,37 @@ json exec_cmd(const std::string& cmd, const ToolContext& context, const ExecOpti
     const auto limit = options.background ? std::chrono::seconds(1) : std::chrono::seconds(options.timeout_seconds);
     const auto deadline = std::chrono::steady_clock::now() + limit;
     Terminal::Waited waited;
-    while (true) {
-        const auto left = deadline - std::chrono::steady_clock::now();
-        waited = terminal->wait(
-            {},
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::max<std::chrono::steady_clock::duration>(
-                std::chrono::milliseconds(1), std::min<std::chrono::steady_clock::duration>(std::chrono::milliseconds(100), left))),
-            std::nullopt, context.stop_flag);
-        flush();
-        if (waited.exited || waited.cancelled)
-            break;
-        if (std::chrono::steady_clock::now() >= deadline) {
-            waited.timed_out = true;
-            break;
+    // A message the user steers into this turn moves the command to the
+    // background, so the agent can answer now; the terminal notice follows.
+    bool steerable = options.may_background && !options.background && !context.session_name.empty();
+    bool steered = false;
+    auto wait_for_command = [&] {
+        while (true) {
+            const auto left = deadline - std::chrono::steady_clock::now();
+            waited = terminal->wait(
+                {},
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::max<std::chrono::steady_clock::duration>(
+                    std::chrono::milliseconds(1), std::min<std::chrono::steady_clock::duration>(std::chrono::milliseconds(100), left))),
+                std::nullopt, context.stop_flag);
+            flush();
+            if (waited.exited || waited.cancelled)
+                return;
+            if (steerable && nebula::runtime::steering_pending(context.session_name)) {
+                steered = true;
+                return;
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                waited.timed_out = true;
+                return;
+            }
         }
+    };
+    wait_for_command();
+    // No room for another background terminal: keep waiting as before.
+    if (steered && !terminals::move_to_background(terminal, "")) {
+        steered = false;
+        steerable = false;
+        wait_for_command();
     }
     if (observer.id) {
         terminal->remove_observer(observer.id);
@@ -257,7 +275,7 @@ json exec_cmd(const std::string& cmd, const ToolContext& context, const ExecOpti
         return value;
     }
     const std::string elapsed = terminals::duration_text(std::chrono::seconds(options.timeout_seconds));
-    if (options.may_background && terminals::move_to_background(terminal, "")) {
+    if (steered || (options.may_background && terminals::move_to_background(terminal, ""))) {
         if (!terminal->running()) { // finished while it was being moved
             terminal->claim_report();
             terminals::forget(terminal);
@@ -271,6 +289,8 @@ json exec_cmd(const std::string& cmd, const ToolContext& context, const ExecOpti
         if (!partial.log_path.empty())
             value["log_path"] = partial.log_path;
         value["note"] = (options.background ? "Started in background terminal '" + name + "'."
+                         : steered          ? "The user sent a message while this ran, so it was moved to background terminal '" +
+                                         name + "'. It was not stopped."
                                             : "Still running after " + elapsed + ", so it was moved to background terminal '" + name +
                                                   "'. It was not stopped.") +
                         " Do not wait for it: you will get one notice with its exit code and last lines when it finishes. "

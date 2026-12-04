@@ -159,8 +159,11 @@ void hand_to_running_turn(const std::string& chat, const std::string& text) {
     std::call_once(registered, [] {
         nebula::runtime::add_steering_source(take_steered);
     });
-    std::lock_guard<std::mutex> lock(steer_mutex);
-    steered_messages[chat].push_back(text);
+    {
+        std::lock_guard<std::mutex> lock(steer_mutex);
+        steered_messages[chat].push_back(text);
+    }
+    nebula::runtime::announce_steering(chat);
 }
 
 std::vector<std::string> take_back_from_running_turn(const std::string& chat) {
@@ -469,11 +472,14 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 thinking_label += " — transport timed out";
         });
     };
+    // Set when a steer echo closed the answer's line before the cut request ended.
+    bool steer_closed_line = false;
     callbacks.on_request_end = [&](bool, const std::string& text) {
         publish([&, text] {
             thinking = false;
             thinking_label = "Thinking";
-            renderer.finish(false, text);
+            renderer.finish(false, steer_closed_line ? "\n" : text);
+            steer_closed_line = false;
         });
     };
     auto publish_text = [&](std::string text, bool reasoning) {
@@ -562,11 +568,25 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             render_notice_message(message);
         });
     };
+    // Ctrl+S echoes a steered message at once; when the turn takes it, the
+    // steered event finds it already shown.
+    std::deque<std::string> echoed_steers;
+    auto echo_steer = [&](const std::string& text) {
+        renderer.finish(false, "");
+        std::cout << "\r\n";
+        render_user_message(text);
+        dirty = true;
+    };
     callbacks.on_steer = [&](const json& message) {
         publish([&, message] {
-            std::cout << "\r\n";
-            render_user_message(message.value("content", ""));
-            dirty = true;
+            const std::string text = message.value("content", "");
+            steer_closed_line = false; // the turn took it: later requests close their own lines
+            const auto shown = std::find(echoed_steers.begin(), echoed_steers.end(), text);
+            if (shown != echoed_steers.end()) {
+                echoed_steers.erase(shown);
+                return;
+            }
+            echo_steer(text);
         });
     };
     callbacks.on_tool_result_event = [&](const ToolCallbackEvent& call) {
@@ -776,6 +796,7 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
     auto previous_dimensions = dimensions();
     int spinner_frame = -2;
     std::deque<RenderEvent> presentation;
+    bool flush_backlog = false; // reveal received text at once (a steer echo follows it)
     size_t backlog = 0;
     StreamPacer pacer;
     auto previous_tick = std::chrono::steady_clock::now();
@@ -877,7 +898,8 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             dirty = true;
         const double seconds = std::chrono::duration<double>(now - previous_tick).count();
         previous_tick = now;
-        size_t characters = cancel_requested ? backlog : pacer.advance(backlog, seconds);
+        size_t characters = cancel_requested || flush_backlog ? backlog : pacer.advance(backlog, seconds);
+        flush_backlog = false;
         const auto output = capture_output([&] {
             while (!presentation.empty()) {
                 auto& event = presentation.front();
@@ -1075,9 +1097,18 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
                 return !item.is_hook() && !item.text.empty() && item.text[0] != '/' && item.text[0] != '!';
             });
             if (own != queued.end()) {
-                hand_to_running_turn(session.chat_name, own->text);
+                const std::string text = own->text;
                 queued.erase(own);
                 persist_input();
+                // Shown now, after the text already received; the turn cuts its
+                // answer or moves a running command aside to take it.
+                flush_backlog = true;
+                publish([&, text] {
+                    echoed_steers.push_back(text);
+                    echo_steer(text);
+                    steer_closed_line = true;
+                });
+                hand_to_running_turn(session.chat_name, text);
             }
             dirty = true;
             continue;

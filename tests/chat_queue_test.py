@@ -2,7 +2,7 @@
 """Server mode: messages sent while a chat is busy and hooks that arrive for
 it wait in one queue, in arrival order, visible on the chat's event stream;
 the user can take back their own messages, never hooks, and steer with one:
-the running turn takes it without stopping."""
+the running turn takes it: the answer is cut, the turn goes on."""
 import http.server, json, os, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 
@@ -22,7 +22,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
             started_by = last.get('hook') or last.get('content', '')
             asked.append(started_by)
             if started_by == 'slow turn':
-                for _ in range(30):  # a long answer the steer must not stop
+                for _ in range(30):  # a long answer the steer cuts
                     time.sleep(0.1)
                     try:
                         self.wfile.write(('data: ' + json.dumps({'type': 'text', 'content': '.'}) + '\n\n').encode())

@@ -75,7 +75,7 @@ When `webhook-github` fires:
 
 - **Notices** (a background terminal or subagent finished) join the running turn before the agent's next step; nothing is interrupted.
 - **Other hooks** never interrupt. They wait in the same queue as your messages, in arrival order, shown as `[hook] <name>`, and run after the turn.
-- Ctrl+S steers with your first queued message: the running turn takes it without stopping, ahead of any hooks; Ctrl+Y takes back only your own messages. Queued hooks cannot be removed; pause hooks to stop them.
+- Ctrl+S steers with your first queued message: the running turn takes it at once, ahead of any hooks (a streaming answer is cut, a running command moves to a background terminal); Ctrl+Y takes back only your own messages. Queued hooks cannot be removed; pause hooks to stop them.
 - A file hook fires once per change, even when one save is several file-system events.
 - Desktop and the web interface show the same queue above the composer: messages you send while the agent works, and waiting hooks, in run order. **Steer** and **Edit** apply to your messages only. See the API's [chat queue](api.md#chat-queue).
 - **Serve mode (`--serve`)**: the default session is a fixed chat named `"default"`.

@@ -76,9 +76,9 @@ Live session lists retain their metadata and run/hook shortcuts; ordinary choice
 retain their selection summaries and checkbox lists retain Space-to-toggle.
 
 Active approvals suspend the composer and use the shared picker. Queued follow-ups
-use bounded Unicode previews above the composer, with Ctrl+S interrupting the active turn and immediately
-starting a new turn with the first queued message framed as user guidance.
-Both queued and steered messages echo in the transcript using the user color.
+use bounded Unicode previews above the composer. Ctrl+S hands the first queued message to the running
+turn and echoes it at once, after revealing any paced text already received; the `steered` event that
+follows does not echo it again. Both queued and steered messages echo in the transcript using the user color.
 Previous physical row counts are retained for erasure when dimensions change. Runtime
 permission prompts contain plain text; the TUI adds presentation, rather than
 putting ANSI formatting back into the engine. Edit approvals use the same colored diff as completed edits; after approval,

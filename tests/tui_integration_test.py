@@ -280,20 +280,21 @@ with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
         send('steering-draft')
         stopped = output().count('[Stopped')
         send(b'\x13')
-        until(lambda: not visible('[Ctrl + S] to steer'), pump)
-        assert not any(r['messages'][-1].get('content', '').endswith('STEERED') for r in requests), 'the message waits for the next model request'
-        steer_finish.set()
+        # The message shows at once, while the model is still typing.
+        until(lambda: not visible('[Ctrl + S] to steer') and visible('> STEERED'), pump, timeout=2)
         until(lambda: visible('STEER_DONE') and visible('> steering-draft'), pump, timeout=8)
-        assert output().count('[Stopped') == stopped, 'steering never stops the running response'
+        steer_finish.set()
+        assert output().count('[Stopped') == stopped, 'steering never stops the turn'
         steered = next(r for r in requests if r['messages'][-1].get('content', '').endswith('</system-reminder>\n\nSTEERED'))
         assert 'nothing was stopped' in steered['messages'][-1]['content'], 'steering frames user intent as a system reminder'
-        assert any(m.get('role') == 'assistant' and m.get('content') == 'First answer keeps going to the end\n' and not m.get('stopped')
-                   for m in steered['messages']), 'the same turn continues after the complete first answer'
+        assert any(m.get('role') == 'assistant' and m.get('content') == 'First answer keeps going'
+                   for m in steered['messages']), 'the same turn continues after the cut answer, its text kept'
+        assert terminal_lines(output()).count('> STEERED') == 1, 'the steered event does not echo the message twice'
         assert '\x1b[38;5;153mSTEERED' in output() and visible('> STEERED'), 'steered message echoes with user styling'
         assert visible('> steering-draft'), 'steering preserves unfinished typing'
         lines = terminal_lines(output())
         user_row = lines.index('> STEERED')
-        assert lines[user_row - 1] == '' and lines[user_row + 1] == 'STEER_DONE', 'steered user spacing leaves the answer adjacent'
+        assert lines[user_row - 1] == '' and lines[user_row + 1] == 'STEER_DONE', ('steered user spacing leaves the answer adjacent', lines[user_row - 4:user_row + 3])
         until(idle, pump); send(b'\x15')
         send('LONG\r'); until(started.is_set, pump)
         until(lambda: visible('[tool] Bash(') and visible('Thinking'), pump)

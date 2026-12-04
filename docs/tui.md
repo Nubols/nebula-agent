@@ -68,9 +68,10 @@ See [image input](input-images.md) for clipboard setup and [sessions](sessions.m
 ### Commands during a running turn
 
 The live composer is available in ordinary chats and subagents. Text queues a
-follow-up; Ctrl+S steers with the first queued text message: it joins the
-running turn before the agent's next model request, without stopping anything,
-as **Steer** does on the web. Ctrl+Y takes back the last queued message for
+follow-up; Ctrl+S steers with the first queued text message, as **Steer**
+does on the web. The message shows in the transcript at once and joins the
+running turn: an answer still streaming is cut, a running command moves to a
+background terminal, and other tools finish first. Nothing is stopped. Ctrl+Y takes back the last queued message for
 editing. Ctrl+C cancels the run in the chat
 you are viewing; switching chats does not cancel work.
 

@@ -24,6 +24,7 @@
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <thread>
 
@@ -117,6 +118,55 @@ bool legacy_retryable_provider_error(const std::string& error) {
     return lower.rfind("http 408:", 0) == 0 || lower.rfind("http 429:", 0) == 0 || lower.rfind("http 500:", 0) == 0 ||
            lower.rfind("http 502:", 0) == 0 || lower.rfind("http 503:", 0) == 0 || lower.rfind("http 504:", 0) == 0;
 }
+
+// Stops one model request when the run is cancelled or a message is steered
+// into the chat's turn. Providers watch `stop`; finish() reports a steer cut.
+class RequestInterrupt {
+  public:
+    std::atomic<bool> stop{false};
+
+    RequestInterrupt(std::atomic<bool>* run_stop, const std::string& chat) {
+        watcher_ = std::thread([this, run_stop, chat] {
+            std::unique_lock lock(mutex_);
+            while (!done_) {
+                if (run_stop && run_stop->load()) {
+                    stop = true;
+                    return;
+                }
+                if (!chat.empty() && nebula::runtime::steering_pending(chat)) {
+                    steered_ = true;
+                    stop = true;
+                    return;
+                }
+                changed_.wait_for(lock, std::chrono::milliseconds(50));
+            }
+        });
+    }
+    RequestInterrupt(const RequestInterrupt&) = delete;
+    RequestInterrupt& operator=(const RequestInterrupt&) = delete;
+    ~RequestInterrupt() {
+        finish();
+    }
+
+    // Ends the watch; true when the request was cut for a steered message.
+    bool finish() {
+        {
+            std::lock_guard lock(mutex_);
+            done_ = true;
+        }
+        changed_.notify_all();
+        if (watcher_.joinable())
+            watcher_.join();
+        return steered_;
+    }
+
+  private:
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    bool done_ = false;
+    bool steered_ = false;
+    std::thread watcher_;
+};
 
 bool wait_for_retry(std::chrono::milliseconds delay, std::atomic<bool>* stop_flag) {
     constexpr auto kPollInterval = std::chrono::milliseconds(50);
@@ -408,8 +458,12 @@ TurnResult run_turn(TurnRequest turn) {
         if (turn.source_factory && turn.job_budget && !turn.job_budget->reserve_request())
             return fail("job_budget", "Batch job budget reached.");
         ++requests;
-        std::unique_ptr<EventSource> source = turn.source_factory ? turn.source_factory(provider, url, request, stop_flag)
-                                                                  : make_provider_source(provider, url, request, stop_flag);
+        // The request stops when the run is cancelled, or when the user steers
+        // a message into this turn: the answer so far is kept and the next
+        // request carries the message.
+        RequestInterrupt interrupt(stop_flag, session_name);
+        std::unique_ptr<EventSource> source = turn.source_factory ? turn.source_factory(provider, url, request, &interrupt.stop)
+                                                                  : make_provider_source(provider, url, request, &interrupt.stop);
 
         if (!source)
             return {TurnStatus::Cancelled};
@@ -525,6 +579,17 @@ TurnResult run_turn(TurnRequest turn) {
             }
         }
 
+        const bool steer_cut = interrupt.finish() && !stop_flag->load();
+        if (steer_cut) {
+            // Calls from a cut answer are dropped: the model decides again
+            // with the user's message.
+            tool_calls.clear();
+            saw_error = false;
+            end_agent = false;
+            pending_anthropic_replay = {};
+            responses_reasoning = json::array();
+        }
+
         // Presentation is handled by the caller.
         if (cbs.on_request_end)
             cbs.on_request_end(!tool_calls.empty(), assistant_text);
@@ -535,7 +600,7 @@ TurnResult run_turn(TurnRequest turn) {
 
         // A 2xx response with no completion payload is not a successful turn.
         // Some OpenAI-compatible gateways close an overloaded stream this way.
-        if (!saw_error && !saw_provider_output && !cancelled) {
+        if (!saw_error && !saw_provider_output && !cancelled && !steer_cut) {
             saw_error = true;
             provider_retryable = true;
             provider_error = "Provider returned an empty completion";
@@ -552,7 +617,7 @@ TurnResult run_turn(TurnRequest turn) {
         if (!saw_error && !cancelled && !responses_reasoning.empty())
             responses_state = {{"provider", provider}, {"model", request_model}, {"items", std::move(responses_reasoning)}};
         const auto assistant_bytes = assistant_text.size();
-        if (!assistant_text.empty() && (tool_calls.empty() || cancelled)) {
+        if (!assistant_text.empty() && (tool_calls.empty() || cancelled || steer_cut)) {
             json assistant = {{"role", "assistant"},
                               {"content", std::move(assistant_text)},
                               {"created_at_ms", assistant_started_at_ms == 0 ? message_timestamp_ms() : assistant_started_at_ms},
@@ -587,13 +652,13 @@ TurnResult run_turn(TurnRequest turn) {
             size_t usage_message_count =
                 update_context_usage ? effective_messages_for_session(session_name, messages).size() : request_messages.size();
             record_llm_request(session_name, usage_purpose,
-                               stop_flag->load() ? "cancelled"
+                               stop_flag->load() || steer_cut ? "cancelled"
                                : saw_error       ? "error"
                                                  : "success",
                                latest_usage, update_context_usage, usage_message_count, provider_error, usage_identity);
         } else if (!session_name.empty()) {
             std::string status = "missing_usage";
-            if (stop_flag && stop_flag->load())
+            if ((stop_flag && stop_flag->load()) || steer_cut)
                 status = "cancelled";
             else if (saw_error)
                 status = "error";
@@ -602,6 +667,10 @@ TurnResult run_turn(TurnRequest turn) {
         }
 
         checkpoint();
+
+        // The steered message is taken at the top of the loop.
+        if (steer_cut)
+            continue;
 
         if (retry_provider) {
             ++provider_retry_attempt;

@@ -545,3 +545,8 @@ test: tui_live_navigation_test
 .PHONY: tui_live_navigation_test
 tui_live_navigation_test: nubols
 	python3 tests/tui_live_navigation_test.py ./nubols
+
+.PHONY: steer_interrupt_test
+test: steer_interrupt_test
+steer_interrupt_test: nubols
+	python3 tests/steer_interrupt_test.py ./nubols

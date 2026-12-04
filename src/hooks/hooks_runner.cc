@@ -315,6 +315,7 @@ bool steer_queued_message(const std::string& chat_name, const std::string& id) {
     // Shown first: it runs next.
     std::rotate(items.begin(), it, std::next(it));
     publish_waiting(chat_name);
+    nebula::runtime::announce_steering(chat_name);
     return true;
 }
 
