@@ -85,7 +85,7 @@ All fields are optional. When absent the base `.nubols/config.json` value is use
 | `max_tokens` | integer | Max tokens per response |
 | `thinking` | boolean | When set, explicitly enables (`true`) or disables (`false`) the model's thinking/reasoning step. Omit to use the model's own default. Set `false` for models that think by default (e.g. Qwen3) when you don't want the overhead. |
 | `reasoning_effort` | string | Requested effort; accepted values and applicability depend on provider/model. Session overrides take precedence. |
-| `context_limit` | integer | Overrides the displayed context limit and the auto-compact threshold; otherwise auto-compact defaults to 225,000 estimated tokens when enabled |
+| `context_limit` | integer | Overrides the displayed context limit. Auto-compaction triggers at 80% of the input budget; for models with an unknown window it uses 250,000 estimated tokens |
 | `auto_summarize` | boolean | Auto-compact when over `context_limit` |
 | `security_mode` | string | `default`, `sandbox`, or `full`. A session override takes precedence. |
 | `description` | string | Human-readable description (shown in `GET /sessions`) |

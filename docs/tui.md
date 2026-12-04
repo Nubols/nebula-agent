@@ -16,7 +16,7 @@ Review tool calls and command approvals. Then ask for one focused change and its
 | Add a line | Alt+Enter; Shift+Enter when forwarded by the terminal |
 | Stop the active turn | Ctrl+C |
 | Scroll during a turn | Mouse wheel or Page Up / Page Down |
-| Paste an image | Alt+V or supported forwarded clipboard shortcuts |
+| Paste an image | Alt+V, or Ctrl+V / Ctrl+Shift+V when the terminal forwards them |
 | Run your own shell command | `!command` |
 
 Scrolling up holds your review position while output arrives. Returning to the bottom resumes following output; editing the draft returns to the input. Modified shortcuts depend on terminal key forwarding.

@@ -6,6 +6,16 @@ It also supports batch tasks, subagents, skills, MCP servers and scheduled hooks
 
 For a windowed interface, see [Nubols Desktop](https://github.com/Nubols/nubols-desktop).
 
+<p align="center">
+  <img src="docs/assets/nubols-desktop.png" alt="Nubols Desktop: a new session with the model picker and the composer over the nebula background" width="860">
+</p>
+
+| Repository | What it is |
+| --- | --- |
+| [nubols-agent](https://github.com/Nubols/nubols-agent) | This repository: the `nubols` program, its terminal UI and the Runtime API |
+| [nubols-desktop](https://github.com/Nubols/nubols-desktop) | The desktop app for Windows and Linux, which runs this agent locally |
+| [nubols-frontend](https://github.com/Nubols/nubols-frontend) | The shared runtime UI used by Desktop and [nubols.com](https://nubols.com) |
+
 ## Get started
 
 Install on **Linux x86_64**, or inside **Ubuntu on WSL 2** on Windows:
