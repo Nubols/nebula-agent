@@ -1,4 +1,5 @@
 #include "runtime/configuration/configuration_documents.hpp"
+#include "runtime/paths.hpp"
 #include "security/security_mode.hpp"
 #include "tools/changes.hpp"
 #include "tools/files.hpp"
@@ -90,6 +91,19 @@ bool atomic_write(const fs::path& path, const std::string& content, bool preserv
 
 } // namespace
 
+// Edit locks live in Nubols state, not beside the edited file: the sidecar
+// inode must outlive every edit, so one per file would litter repositories.
+// A hash collision only serializes two unrelated edits.
+static std::string edit_lock_target(const fs::path& path) {
+    std::error_code error;
+    auto identity = fs::weakly_canonical(fs::absolute(path), error);
+    if (error)
+        identity = fs::absolute(path).lexically_normal();
+    std::ostringstream name;
+    name << std::hex << std::hash<std::string>{}(identity.string());
+    return (nebula::runtime::nebula_root() / "locks" / "edits" / name.str()).string();
+}
+
 static nlohmann::json handle_edit_file_impl(const nlohmann::json& args, const ToolContext& context) {
     const std::string raw_path = args.value("path", "");
     if (raw_path.empty())
@@ -118,10 +132,8 @@ static nlohmann::json handle_edit_file_impl(const nlohmann::json& args, const To
     if (!configuration_file) {
         if (path.has_parent_path() && !fs::exists(path.parent_path()) && !args.value("create_parent_dirs", false))
             return {{"error", "parent directory does not exist"}};
-        // Ordinary workspace files keep their lock sidecars hidden from normal
-        // listings. Configuration files use the service's shared lock identity.
-        const auto lock_target = path.parent_path() / ("." + path.filename().string());
-        transaction = std::make_unique<nebula::persistence::FileLock>(lock_target.string());
+        // Configuration files use the service's shared lock identity.
+        transaction = std::make_unique<nebula::persistence::FileLock>(edit_lock_target(path));
     }
     const bool exists = fs::exists(path);
     if (context.security_mode == SecurityMode::Sandbox && exists) {
