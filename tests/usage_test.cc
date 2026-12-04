@@ -1,4 +1,5 @@
 #include "agent/context.hpp"
+#include "remote/model_registry.hpp"
 #include "runtime/configuration/commands.hpp"
 #include "runtime/paths.hpp"
 #include "runtime/usage/usage.hpp"
@@ -147,8 +148,23 @@ int main() {
                                      {"inputTokens", 1000},
                                      {"outputTokens", 200},
                                      {"cachedTokens", 400},
-                                     {"totalTokens", 1200}}});
+                                     {"totalTokens", 1200},
+                                     {"estimatedApiCost", 0.0},
+                                     {"pricedRequests", 0}}});
     assert(summary["subscriptions"] == plans);
+    // A plan model with no known list price is counted but not priced.
+    assert(today["plan_priced_requests"] == 0 && today["plan_api_cost"] == 0.0);
+    {
+        // List prices: cached input at its own rate, falling back to the input rate.
+        const json rates = {{"input_per_million", 2.0}, {"output_per_million", 10.0}, {"cached_input_per_million", 0.5}};
+        assert(std::abs(*nebula::runtime::list_price_estimate(rates, 1000, 200, 400) - .0034) < 1e-12);
+        assert(std::abs(
+                   *nebula::runtime::list_price_estimate({{"input_per_million", 2.0}, {"output_per_million", 10.0}}, 1000, 200, 400) -
+                   .004) < 1e-12);
+        assert(!nebula::runtime::list_price_estimate(json::object(), 1, 1, 0));
+        assert(!nebula::runtime::list_price_estimate({{"input_per_million", 1.0}, {"output_per_million", 1.0}, {"currency", "EUR"}}, 1,
+                                                     1, 0));
+    }
     // Verbose provider attribution must never enter persisted usage storage.
     json verbose = usage;
     verbose["attribution"] = {{"items", json::array({std::string(65536, 'x')})}};
@@ -208,6 +224,21 @@ int main() {
     nebula::runtime::clear_usage_statistics();
     const auto cleared = nebula::runtime::usage_dashboard_snapshot(30);
     assert(cleared["totals"]["modelTurns"] == 0 && cleared["subscriptions"].empty());
+    {
+        save_chat("plan-pricing", json::array());
+        // A ChatGPT-plan (Codex) request is shown at the API price of the same model.
+        record_llm_request("plan-pricing", "chat", "success", usage, true, 1, "",
+                           nebula::runtime::request_usage_identity("codex", "gpt-5.2"));
+        const auto priced = nebula::runtime::usage_snapshot(7, std::time(nullptr) + 1);
+        const auto day = priced["daily"].back();
+        const auto expected = nebula::runtime::list_price_estimate(registry_model_prices("codex", "gpt-5.2"), 1000, 200, 400);
+        assert(expected && *expected > 0 && day["plan_priced_requests"] == 1 && day["subscription_requests"] == 1);
+        assert(std::abs(day["plan_api_cost"].get<double>() - *expected) < 1e-12);
+        assert(day["estimated_api_cost"] == 0.0 && day["priced_requests"] == 0); // plan cost stays out of API cost
+        assert(priced["subscriptions"][0]["pricedRequests"] == 1);
+        assert(delete_chat("plan-pricing"));
+        nebula::runtime::clear_usage_statistics();
+    }
     save_chat("after-clear", json::array());
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
     record_llm_request("after-clear", "hook", "success", usage, false, 1, "", captured);

@@ -32,6 +32,33 @@ long long cache_write_tokens(const json& usage) {
 }
 } // namespace
 
+std::optional<double> list_price_estimate(const json& snapshot, long long input, long long output, long long cached) {
+    if (!snapshot.is_object() || input < 0 || output < 0 ||
+        (snapshot.contains("currency") && !(snapshot["currency"].is_string() && snapshot["currency"] == "USD")))
+        return std::nullopt;
+    const json* prices = &snapshot;
+    long long threshold = -1;
+    if (snapshot.contains("context_tiers") && snapshot["context_tiers"].is_array())
+        for (const auto& tier : snapshot["context_tiers"]) {
+            if (!tier.is_object() || !tier.contains("above_input_tokens") || !tier["above_input_tokens"].is_number_integer())
+                continue;
+            const auto boundary = tier["above_input_tokens"].get<long long>();
+            if (boundary >= 0 && boundary > threshold && input > boundary) {
+                prices = &tier;
+                threshold = boundary;
+            }
+        }
+    if (!rate(*prices, "input_per_million") || !rate(*prices, "output_per_million"))
+        return std::nullopt;
+    cached = std::clamp(cached, 0LL, input);
+    const double input_rate = (*prices)["input_per_million"].get<double>();
+    const double cached_rate =
+        rate(*prices, "cached_input_per_million") ? (*prices)["cached_input_per_million"].get<double>() : input_rate;
+    const double amount =
+        ((input - cached) * input_rate + cached * cached_rate + output * (*prices)["output_per_million"].get<double>()) / 1000000.0;
+    return std::isfinite(amount) ? std::optional<double>(amount) : std::nullopt;
+}
+
 long long usage_cached_tokens(const json& usage) {
     if (!usage.is_object())
         return 0;

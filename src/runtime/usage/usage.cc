@@ -163,9 +163,23 @@ static json usage_snapshot_for_records(int days, long long now, const json& reco
                                           {"configured_cost_requests", 0LL},
                                           {"local_requests", 0LL},
                                           {"subscription_requests", 0LL},
+                                          {"plan_api_cost", 0.0},
+                                          {"plan_priced_requests", 0LL},
                                           {"missing_usage_requests", 0LL}};
     }
     std::map<std::string, json> subscriptions;
+    // Plan requests are not billed per token; they are shown at the API list
+    // price of the same model, looked up once per model.
+    std::map<std::string, json> plan_prices;
+    auto plan_price_snapshot = [&](const json& record, const std::string& provider) -> const json& {
+        const std::string model = record.value("model", "");
+        auto [entry, added] = plan_prices.try_emplace(provider + "/" + model);
+        if (added) {
+            const auto captured = record.value("pricing_snapshot", json::object());
+            entry->second = captured.is_object() && !captured.empty() ? captured : registry_model_prices(provider, model);
+        }
+        return entry->second;
+    };
     long long legacy_requests = 0;
     for (const auto& record : records) {
         if (!record.is_object())
@@ -203,8 +217,9 @@ static json usage_snapshot_for_records(int days, long long now, const json& reco
                 provider = "unknown";
             auto& plan = subscriptions[provider];
             if (plan.is_null())
-                plan = {{"provider", provider}, {"requests", 0LL},     {"measuredRequests", 0LL}, {"missingUsageRequests", 0LL},
-                        {"inputTokens", 0LL},   {"outputTokens", 0LL}, {"cachedTokens", 0LL},     {"totalTokens", 0LL}};
+                plan = {{"provider", provider},    {"requests", 0LL},      {"measuredRequests", 0LL}, {"missingUsageRequests", 0LL},
+                        {"inputTokens", 0LL},      {"outputTokens", 0LL},  {"cachedTokens", 0LL},     {"totalTokens", 0LL},
+                        {"estimatedApiCost", 0.0}, {"pricedRequests", 0LL}};
             auto increment = [&](const char* key, long long value = 1) {
                 plan[key] = plan[key].get<long long>() + value;
             };
@@ -215,6 +230,13 @@ static json usage_snapshot_for_records(int days, long long now, const json& reco
                 increment("outputTokens", measured.value("output", 0LL));
                 increment("cachedTokens", measured.value("cached", 0LL));
                 increment("totalTokens", measured.value("total", 0LL));
+                if (const auto amount = list_price_estimate(plan_price_snapshot(record, provider), measured.value("input", 0LL),
+                                                            measured.value("output", 0LL), measured.value("cached", 0LL))) {
+                    add("plan_priced_requests");
+                    day["plan_api_cost"] = day["plan_api_cost"].get<double>() + *amount;
+                    increment("pricedRequests");
+                    plan["estimatedApiCost"] = plan["estimatedApiCost"].get<double>() + *amount;
+                }
             } else {
                 increment("missingUsageRequests");
             }
