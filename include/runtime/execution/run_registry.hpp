@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -37,8 +38,11 @@ public:
     void set_status(const std::string& run_id, const std::string& status);
     void set_input(const std::string& run_id, const std::string& prompt, const std::vector<std::string>& options);
     void clear_input(const std::string& run_id);
+    // Blocks until respond_input, cancel, finish or process shutdown (-1).
+    // `announce` runs once the run accepts a response, so an adapter can
+    // publish the prompt without losing an immediate reply.
     int request_input(const std::string& run_id, const std::string& prompt, const std::vector<std::string>& options,
-                      std::atomic<bool>* cancel = nullptr);
+                      std::atomic<bool>* cancel = nullptr, const std::function<void()>& announce = {});
     bool respond_input(const std::string& run_id, int choice);
     void finish(const std::string& run_id, const std::string& status);
     bool cancel(const std::string& run_id);

@@ -60,56 +60,14 @@
 
 namespace fs = std::filesystem;
 
-// ── Input channel ─────────────────────────────────────────────────────────────
-// One per active HTTP turn. Blocks the tool thread until the frontend responds.
-
-#include <chrono>
-#include <unordered_map>
-
-struct InputChannel {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::optional<int> choice; // nullopt = waiting; -1 = cancelled
-};
-
-struct HttpTurnState {
-    std::shared_ptr<std::atomic<bool>> cancel;
-    std::shared_ptr<InputChannel> input;
-};
-
-static std::mutex g_http_turns_mtx;
-static std::unordered_map<std::string, std::shared_ptr<HttpTurnState>> g_http_turns;
-
-static void http_turn_register(const std::string& chat, const std::shared_ptr<HttpTurnState>& state) {
-    std::lock_guard lock(g_http_turns_mtx);
-    g_http_turns[chat] = state;
-}
-
-static void http_turn_unregister(const std::string& chat, const std::shared_ptr<HttpTurnState>& state) {
-    std::lock_guard lock(g_http_turns_mtx);
-    auto it = g_http_turns.find(chat);
-    if (it != g_http_turns.end() && it->second == state)
-        g_http_turns.erase(it);
-}
-
-static std::shared_ptr<HttpTurnState> http_turn_get(const std::string& chat) {
-    std::lock_guard lock(g_http_turns_mtx);
-    auto it = g_http_turns.find(chat);
-    return it != g_http_turns.end() ? it->second : nullptr;
-}
-
+// HTTP turns are ordinary RunRegistry runs (source "http"); cancellation and
+// input go through the registry like every other run.
 static bool cancel_http_turn(const std::string& chat) {
-    auto state = http_turn_get(chat);
-    if (!state)
-        return false;
-
-    state->cancel->store(true);
-    {
-        std::lock_guard lock(state->input->mtx);
-        state->input->choice = -1;
-    }
-    state->input->cv.notify_all();
-    return true;
+    bool cancelled = false;
+    for (const auto& run : RunRegistry::instance().snapshot())
+        if (run.chat_name == chat && run.source == "http")
+            cancelled = RunRegistry::instance().cancel(run.run_id) || cancelled;
+    return cancelled;
 }
 
 static bool cancel_registered_runs(const std::string& chat) {
@@ -160,10 +118,6 @@ static void start_http_title_task(const std::string& chat_name, const Session& s
     });
 }
 
-static std::shared_ptr<InputChannel> input_get(const std::string& chat) {
-    auto state = http_turn_get(chat);
-    return state ? state->input : nullptr;
-}
 
 // Runtime channels retain events; the HTTP adapter encodes them with sse().
 
@@ -977,7 +931,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             res.set_content(R"({"ok":false,"error":"no queued message with that id"})", "application/json");
             return;
         }
-        cancel_http_turn(chat);
         cancel_registered_runs(chat);
         res.status = 202;
         res.set_content(R"({"ok":true})", "application/json");
@@ -1452,7 +1405,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
     svr.Delete(R"(/chat/([^/]+))", [](const httplib::Request& req, httplib::Response& res) {
         set_cors(res);
         std::string name = req.matches[1];
-        cancel_http_turn(name);
         cancel_registered_runs(name);
         // Acquire the per-chat mutex before deleting: this blocks until any
         // active agent turn for this chat has finished (and saved its output),
@@ -1566,16 +1518,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         }
 
         int choice = body["choice"].get<int>();
-        if (auto ch = input_get(chat_name)) {
-            {
-                std::lock_guard lock(ch->mtx);
-                ch->choice = choice;
-            }
-            ch->cv.notify_one();
-            res.set_content(R"({"ok":true})", "application/json");
-            return;
-        }
-
         std::string requested_id;
         if (body.contains("id") && body["id"].is_string())
             requested_id = body["id"].get<std::string>();
@@ -1707,7 +1649,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         auto pipe = std::make_shared<EventChannel>();
         auto stream_reader = pipe->subscribe();
         auto chat_mtx = chat_mutex(chat_name);
-        static std::atomic<int> g_input_seq{0};
 
         if (body.contains("replace_last_user") && !body["replace_last_user"].is_string()) {
             res.status = 400;
@@ -1729,7 +1670,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
             replacement_identity = {{"index", body["replace_last_user_index"]},
                                     {"created_at_ms", body["replace_last_user_created_at_ms"]},
                                     {"request_id", body["replace_last_user_request_id"]}};
-            cancel_http_turn(chat_name);
             cancel_registered_runs(chat_name);
         }
 
@@ -1737,7 +1677,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         bool started = TaskSupervisor::instance().start("http:" + chat_name, [pipe, chat_mtx, chat_name, message, cancel,
                                                                               is_first_turn, replacement_original,
                                                                               replacement_identity]() {
-            std::shared_ptr<HttpTurnState> state;
             try {
                 RunService run(chat_name, "http", "User message", "", cancel);
                 if (!run.acquire_lock_until(
@@ -1754,11 +1693,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
                 if (!is_first_turn && !chat_exists(chat_name))
                     throw ChatHistoryConflict();
                 chat_pipe_register(chat_name, pipe); // expose pipe while turn is running
-
-                state = std::make_shared<HttpTurnState>();
-                state->cancel = cancel;
-                state->input = std::make_shared<InputChannel>();
-                http_turn_register(chat_name, state);
 
                 Session session = run.session();
 
@@ -1850,7 +1784,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
                         pipe->push({{"type", "stream_end"}});
                         pipe->finish();
                         chat_pipe_unregister(chat_name, pipe);
-                        http_turn_unregister(chat_name, state);
                         run.finish("done");
                         return;
                     }
@@ -1873,22 +1806,11 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
 
                 RunCallbacks cbs = make_event_run_callbacks(pipe);
                 cbs.on_user_input = [&](const std::string& prompt, const std::vector<std::string>& options) -> int {
-                    std::string id = std::to_string(++g_input_seq);
-                    json opts = json::array();
-                    for (auto& o : options)
-                        opts.push_back(o);
-                    RunRegistry::instance().set_input(run.id(), prompt, options);
-                    pipe->push({{"type", "user_input"}, {"id", id}, {"prompt", prompt}, {"options", opts}});
-
-                    // Block until the frontend POSTs to /chat/:name/input or the
-                    // turn is cancelled. Input requests intentionally have no
-                    // wall-clock timeout.
-                    std::unique_lock lock(state->input->mtx);
-                    while (!state->input->choice.has_value() && !cancel->load() && !g_stop.load())
-                        state->input->cv.wait_for(lock, std::chrono::milliseconds(20));
-
-                    int chosen = state->input->choice.value_or(-1);
-                    state->input->choice.reset(); // reset for next prompt in the same turn
+                    // The run id lets POST /chat/:name/input address this
+                    // prompt. Input requests intentionally have no timeout.
+                    const int chosen = RunRegistry::instance().request_input(run.id(), prompt, options, cancel.get(), [&] {
+                        pipe->push({{"type", "user_input"}, {"id", run.id()}, {"prompt", prompt}, {"options", options}});
+                    });
                     RunRegistry::instance().clear_input(run.id());
                     RunRegistry::instance().set_status(run.id(), "thinking");
                     return chosen;
@@ -1923,7 +1845,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
                 pipe->push({{"type", "stream_end"}});
                 pipe->finish();
                 chat_pipe_unregister(chat_name, pipe); // remove before releasing mutex
-                http_turn_unregister(chat_name, state);
                 run.finish(outcome);
             } catch (const std::exception& error) {
                 const std::string code = dynamic_cast<const ChatHistoryConflict*>(&error) ? "history_conflict" : "runtime_exception";
@@ -1932,8 +1853,6 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
                 pipe->push({{"type", "stream_end"}});
                 pipe->finish();
                 chat_pipe_unregister(chat_name, pipe);
-                if (state)
-                    http_turn_unregister(chat_name, state);
             }
         });
         if (!started) {
