@@ -297,9 +297,14 @@ model request.)
   returns `202` with its `id`.
 - `DELETE /chat/:name/queue/:id` takes back one of the user's messages. Hooks
   cannot be removed (`404`); pause hooks to stop them.
-- `POST /chat/:name/queue/:id/steer` stops the running turn and runs that
-  message next, ahead of waiting hooks, framed as an interruption (as Ctrl+S
-  in the TUI).
+- `POST /chat/:name/queue/:id/steer` hands that message to the running turn.
+  Nothing is stopped: the turn takes it before its next model request (or,
+  if the model was finishing, instead of ending) and streams
+  `{"type":"steered","message":{...}}` on the turn's stream. The stored user
+  message has `"steered": true` and keeps the user's text in `content`; the
+  steering note is in `harness` and reaches the model as a
+  `<system-reminder>` block. If the turn ends before taking it, the message
+  runs next, ahead of waiting hooks, as a plain message.
 
 Changes stream on `GET /chat/:name/events` as `{"type":"queue","items":[...]}`
 (only while something waits). A queued message's turn starts with

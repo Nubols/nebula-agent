@@ -38,4 +38,7 @@ struct RunCallbacks {
     // An automatic notice (a background terminal finished) was added to the
     // transcript during the turn; the message is the stored event.
     std::function<void(const nlohmann::json& message)> on_notice;
+    // A message the user sent while this turn ran joined it before the next
+    // model request; the message is the stored user message.
+    std::function<void(const nlohmann::json& message)> on_steer;
 };

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Server mode: messages sent while a chat is busy and hooks that arrive for
 it wait in one queue, in arrival order, visible on the chat's event stream;
-the user can steer with or take back their own messages, never hooks."""
+the user can take back their own messages, never hooks, and steer with one:
+the running turn takes it without stopping."""
 import http.server, json, os, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 
@@ -21,7 +22,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
             started_by = last.get('hook') or last.get('content', '')
             asked.append(started_by)
             if started_by == 'slow turn':
-                for _ in range(80):  # a long turn, stopped by the steer
+                for _ in range(30):  # a long answer the steer must not stop
                     time.sleep(0.1)
                     try:
                         self.wfile.write(('data: ' + json.dumps({'type': 'text', 'content': '.'}) + '\n\n').encode())
@@ -83,9 +84,13 @@ with tempfile.TemporaryDirectory(prefix='nubols-queue-') as directory:
                             queues.append(event['items'])
         threading.Thread(target=watch_events, daemon=True).start()
 
+        turn_events = []
+
         def slow_turn():
             with request('/chat/default', {'message': 'slow turn'}, timeout=60) as response:
-                response.read()
+                for line in response:
+                    if line.startswith(b'data: {'):
+                        turn_events.append(json.loads(line[6:]))
         turn = threading.Thread(target=slow_turn); turn.start()
         wait(lambda: 'slow turn' in asked, ('the slow turn starts', asked))
 
@@ -116,15 +121,27 @@ with tempfile.TemporaryDirectory(prefix='nubols-queue-') as directory:
             pass
         wait(lambda: [item['label'] for item in queues[-1]] == ['ping', 'queued two'], 'take back a queued message')
 
-        # Steering runs the message next, ahead of the waiting hook, and stops the turn.
+        # Steering hands the message to the running turn: nothing is stopped,
+        # the turn continues with it, and the hook still waits its turn.
         with request(f'/chat/default/queue/{second}/steer', {}):
             pass
         wait(lambda: len(asked) >= 3, 'the steered message and the hook run', timeout=20)
         turn.join(10)
-        assert asked[0] == 'slow turn' and 'queued two' in asked[1] and 'interrupted' in asked[1], asked
-        assert asked[2] == 'ping' and 'queued one' not in ''.join(asked), asked
+        assert asked[0] == 'slow turn' and asked[2] == 'ping', asked
+        assert asked[1].startswith('<system-reminder>') and asked[1].endswith('queued two'), asked
+        assert 'nothing was stopped' in asked[1] and 'queued one' not in ''.join(asked), asked
+        types = [event.get('type') for event in turn_events]
+        assert 'steered' in types and not any(e.get('status') == 'stopped' for e in turn_events), types
+        steered = next(e for e in turn_events if e.get('type') == 'steered')['message']
+        assert steered['content'] == 'queued two' and steered['steered'] is True, steered
+        with request('/chat/default') as response:
+            saved = json.load(response)
+        saved = saved['messages'] if isinstance(saved, dict) else saved
+        users = [m for m in saved if m.get('role') == 'user']
+        assert [m['content'] for m in users] == ['slow turn', 'queued two'], users
+        assert users[1].get('steered') is True and 'nothing was stopped' in users[1].get('harness', ''), users[1]
         wait(lambda: queues and queues[-1] == [], 'the queue empties')
-        print('PASS: one queue for messages and hooks, arrival order, take back, steer ahead of hooks')
+        print('PASS: one queue for messages and hooks, arrival order, take back, steering joins the running turn')
     finally:
         process.terminate()
         process.wait(10)

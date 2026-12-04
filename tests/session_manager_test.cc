@@ -574,6 +574,12 @@ int main() {
     require(projected_command.size() == with_command.size() && projected_command[2].value("role", "") == "internal" &&
                 projected_command[3].value("role", "") == "internal" && projected_command[2].value("content", "missing").empty(),
             "command output stays model-invisible without shifting compaction indexes");
+    json steered = json::array({{{"role", "user"}, {"content", "also add tests"}, {"harness", "Steering note."}, {"steered", true}}});
+    json projected_steer = project_messages_for_model(steered);
+    require(projected_steer[0].value("content", "") == "<system-reminder>\nSteering note.\n</system-reminder>\n\nalso add tests" &&
+                !projected_steer[0].contains("harness") && !projected_steer[0].contains("steered"),
+            "a harness note reaches the model as a system reminder beside the user's words");
+    require(steered[0].value("content", "") == "also add tests", "the stored message keeps only what the user wrote");
 
     {
         auto& manager = SessionManager::instance();

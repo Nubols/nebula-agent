@@ -73,6 +73,7 @@ CORE_SRCS = \
     $(SRC_DIR)/runtime/execution/run_service.cc \
     $(SRC_DIR)/runtime/execution/background_events.cc \
     $(SRC_DIR)/runtime/execution/session_notices.cc \
+    $(SRC_DIR)/runtime/execution/steering.cc \
     $(SRC_DIR)/runtime/execution/hook_order.cc \
     $(SRC_DIR)/runtime/execution/subagent_service.cc \
     $(SRC_DIR)/runtime/execution/process_state.cc \

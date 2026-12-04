@@ -15,7 +15,7 @@ EXTENSIONS = {".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"}
 LAYERS = (
     ("util", "platform"),
     ("security", "runtime/paths", "runtime/runtime_info", "runtime/documentation",
-     "runtime/input_images", "runtime/primitives"),
+     "runtime/input_images", "runtime/harness_messages", "runtime/primitives"),
     ("session",),
     ("auth", "config", "runtime/usage"),
     ("remote",),
@@ -30,7 +30,7 @@ RANK = {unit: rank for rank, units in enumerate(LAYERS) for unit in units}
 PRIMITIVES = {
     "runtime/execution/" + name for name in (
         "run_context", "job_budget", "process_state", "event_channel",
-        "background_events", "session_notices", "run_registry",
+        "background_events", "session_notices", "steering", "run_registry",
         "run_status_bus", "hook_order", "command_owner", "approval")
 } | {"runtime/configuration/credential_store"}
 

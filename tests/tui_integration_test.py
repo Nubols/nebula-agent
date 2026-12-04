@@ -58,7 +58,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
                 self.event({'type': 'text', 'content': 'Interrupted partial answer'})
                 steer_started.set(); steer_finish.wait(15)
                 self.event({'type': 'text', 'content': 'UNWANTED_OLD_CONTINUATION'})
-            elif user.endswith('The user has something to say:\nSTEERED'):
+            elif user.startswith('<system-reminder>') and user.endswith('</system-reminder>\n\nSTEERED'):
                 self.event({'type': 'text', 'content': 'STEER_DONE\n'})
             elif user == 'LIST_RUN' and not result:
                 self.event({'type': 'tool', 'name': 'list_files', 'args': {'path': '.'}})
@@ -283,8 +283,8 @@ with tempfile.TemporaryDirectory(prefix='nubols-tui-') as directory:
         until(lambda: visible('STEER_DONE') and visible('> steering-draft'), pump, timeout=5)
         assert output().count('[Stopped') > stopped, 'steering stops and saves the active response'
         assert not steer_finish.is_set(), 'steering starts a new request before the old provider finishes'
-        steered = next(r for r in requests if r['messages'][-1].get('content', '').endswith('The user has something to say:\nSTEERED'))
-        assert 'continue the previous request, change direction, or start a new task' in steered['messages'][-1]['content'], 'steering frames user intent'
+        steered = next(r for r in requests if r['messages'][-1].get('content', '').endswith('</system-reminder>\n\nSTEERED'))
+        assert 'answer them and then continue the earlier work' in steered['messages'][-1]['content'], 'steering frames user intent as a system reminder'
         assert any(m.get('stopped') and m.get('content') == 'Interrupted partial answer' for m in steered['messages']), 'steered request includes the saved partial answer'
         assert '\x1b[38;5;153mSTEERED' in output() and visible('> STEERED'), 'steered message echoes with user styling'
         assert visible('> steering-draft'), 'steering preserves unfinished typing'

@@ -12,6 +12,8 @@
 #include "runtime/execution/hook_order.hpp"
 #include "runtime/execution/hook_sources.hpp"
 #include "runtime/execution/run_service.hpp"
+#include "runtime/execution/steering.hpp"
+#include "runtime/harness_messages.hpp"
 #include "runtime/execution/session_notices.hpp"
 #include "runtime/execution/task_supervisor.hpp"
 #include "session/session.hpp"
@@ -259,7 +261,45 @@ bool remove_queued_message(const std::string& chat_name, const std::string& id) 
     return true;
 }
 
+// A running turn takes the chat's steered messages before its next model
+// request. Taking one retires its waiting thread exactly like taking it back.
+static std::vector<json> take_steered_messages(const std::string& chat_name) {
+    std::vector<json> out;
+    std::lock_guard<std::mutex> lock(g_waiting_mtx);
+    auto found = g_waiting.find(chat_name);
+    if (found == g_waiting.end())
+        return out;
+    auto& items = found->second;
+    for (auto it = items.begin(); it != items.end();) {
+        if (it->kind != "message" || !it->steer->load()) {
+            ++it;
+            continue;
+        }
+        out.push_back({{"role", "user"},
+                       {"content", it->content},
+                       {"harness", nebula::harness::steering_note()},
+                       {"steered", true},
+                       {"created_at_ms", message_timestamp_ms()}});
+        it->removed->store(true);
+        it->state->cv.notify_all();
+        it = items.erase(it);
+    }
+    if (items.empty())
+        g_waiting.erase(found);
+    if (!out.empty())
+        publish_waiting(chat_name);
+    return out;
+}
+
+static void register_steering_source() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        nebula::runtime::add_steering_source(take_steered_messages);
+    });
+}
+
 bool steer_queued_message(const std::string& chat_name, const std::string& id) {
+    register_steering_source();
     std::lock_guard<std::mutex> lock(g_waiting_mtx);
     auto found = g_waiting.find(chat_name);
     if (found == g_waiting.end())
@@ -296,6 +336,7 @@ static std::string get_default_session_name() {
 // ── Worker ────────────────────────────────────────────────────────────────────
 
 void hook_worker_run() {
+    register_steering_source();
     auto next_reconcile = std::chrono::steady_clock::time_point{};
     while (!g_stop) {
         if (std::chrono::steady_clock::now() >= next_reconcile) {
@@ -430,18 +471,9 @@ void hook_worker_run() {
                 // when a running turn or a terminal read already reported it.
                 json notice_message;
                 if (queued_message) {
-                    // A queued message is the user's own turn; steering frames it
-                    // as an interruption, as in the TUI.
-                    const std::string text =
-                        steer->load() ? "The user interrupted the previous response to add guidance. They may want to continue the "
-                                        "previous request, change direction, or start a new task. Read their message in the context "
-                                        "of the interrupted conversation and follow their intent; do not automatically continue the "
-                                        "previous request.\n\nThe user has something to say:\n" +
-                                            content
-                                      : content;
-                    json message = {{"role", "user"}, {"content", text}, {"created_at_ms", message_timestamp_ms()}};
-                    if (steer->load())
-                        message["display_content"] = content;
+                    // A queued message is the user's own turn. A steered one no
+                    // running turn took (it ended first) is simply the next turn.
+                    json message = {{"role", "user"}, {"content", content}, {"created_at_ms", message_timestamp_ms()}};
                     if (g_serve_mode)
                         if (auto bus = SessionManager::instance().event_bus(target_chat))
                             bus->push({{"type", "queued_turn_start"}, {"message", message}});
