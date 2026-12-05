@@ -76,7 +76,7 @@ when the runtime can accept work.
 Authenticated runtime and protocol version discovery.
 
 ```json
-{"api_version":"1","name":"nubols","version":"0.2.3"}
+{"api_version":"1","name":"nubols","version":"0.2.4"}
 ```
 
 ### `GET /runtime/capabilities`
@@ -88,7 +88,7 @@ available in the running runtime.
 ```json
 {
   "name":"nubols",
-  "version":"0.2.3",
+  "version":"0.2.4",
   "api_version":"1",
   "features":{
     "chat_streaming":"sse",
