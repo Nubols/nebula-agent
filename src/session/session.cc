@@ -1150,6 +1150,33 @@ void save_session_hooks_paused(const std::string& chat_name, bool paused) {
     });
 }
 
+void save_session_pinned(const std::string& chat_name, bool pinned) {
+    const long long at = pinned ? message_timestamp_ms() : 0;
+    if (is_transient_chat(chat_name)) {
+        std::lock_guard<std::mutex> lock(transient_state_mutex());
+        if (at)
+            transient_usage_states()[chat_name]["pinned_at_ms"] = at;
+        else
+            transient_usage_states()[chat_name].erase("pinned_at_ms");
+        return;
+    }
+    update_session_doc(chat_name, [&](json& s) {
+        if (at)
+            s["pinned_at_ms"] = at;
+        else
+            s.erase("pinned_at_ms");
+    });
+}
+
+long long load_session_pinned_at(const std::string& chat_name) {
+    if (is_transient_chat(chat_name)) {
+        std::lock_guard<std::mutex> lock(transient_state_mutex());
+        const auto it = transient_usage_states().find(chat_name);
+        return it == transient_usage_states().end() ? 0 : it->second.value("pinned_at_ms", 0LL);
+    }
+    return load_session_doc(chat_name).value("pinned_at_ms", 0LL);
+}
+
 bool load_session_hooks_paused(const std::string& chat_name) {
     if (is_transient_chat(chat_name)) {
         std::lock_guard<std::mutex> lock(transient_state_mutex());

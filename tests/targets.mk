@@ -550,3 +550,8 @@ tui_live_navigation_test: nubols
 test: steer_interrupt_test
 steer_interrupt_test: nubols
 	python3 tests/steer_interrupt_test.py ./nubols
+
+.PHONY: chat_title_pin_test
+test: chat_title_pin_test
+chat_title_pin_test: nubols
+	python3 tests/chat_title_pin_test.py ./nubols

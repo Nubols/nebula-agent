@@ -417,11 +417,11 @@ with tempfile.TemporaryDirectory(prefix='nubols-command-ui-') as directory:
         peer_history = json.loads(history_path.read_text())
         peer_history.append({'role':'assistant', 'content':'Peer history before rename'})
         history_path.write_text(json.dumps(peer_history))
-        command('/rename peer-renamed')
-        renamed_history = json.loads((state / 'chats/peer-renamed.json').read_text())
-        assert any(m.get('content') == 'Peer history before rename' for m in renamed_history)
-        assert not history_path.exists()
-        stale_path = state / 'chats/peer-renamed.json'
+        command('/rename  Peer   renamed chat ')
+        # /rename sets the title; the chat keeps its key and its history.
+        assert any(m.get('content') == 'Peer history before rename' for m in json.loads(history_path.read_text()))
+        assert json.loads((state / 'chats/profile.session').read_text()).get('display_name') == 'Peer renamed chat'
+        stale_path = history_path
         latest = json.loads(stale_path.read_text())
         latest.append({'role':'assistant', 'content':'Peer changed the idle draft'})
         stale_path.write_text(json.dumps(latest))
@@ -431,8 +431,10 @@ with tempfile.TemporaryDirectory(prefix='nubols-command-ui-') as directory:
         assert stale_path.read_bytes() == latest_bytes, 'stale TUI input overwrote peer history'
         command('/new')
         command('/cwd ' + str(root))  # Transient events remain in memory.
-        command('/rename transient-named')
-        assert (state / 'chats/transient-named.json').exists()
+        command('/rename transient named')
+        # An unsaved chat is saved under a key made from the title.
+        assert (state / 'chats/transient_named.json').exists()
+        assert json.loads((state / 'chats/transient_named.session').read_text()).get('display_name') == 'transient named'
         # /auth claude runs Claude Code's own login when signed out, and asks
         # before running it again once connected.
         claude = root / 'missing-claude'

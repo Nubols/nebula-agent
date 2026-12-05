@@ -80,6 +80,27 @@ std::string sanitize_chat_title(std::string title) {
     }
 }
 
+std::string user_chat_title(const std::string& text) {
+    std::string out;
+    for (size_t i = 0; i < text.size();) {
+        const auto ch = static_cast<unsigned char>(text[i]);
+        if (std::isspace(ch) || ch < 32 || ch == 127) {
+            if (!out.empty() && out.back() != ' ')
+                out += ' ';
+            ++i;
+            continue;
+        }
+        const size_t bytes = ch >= 0xF0 ? 4 : ch >= 0xE0 ? 3 : ch >= 0xC0 ? 2 : 1;
+        if (out.size() + bytes > 120 || i + bytes > text.size())
+            break;
+        out.append(text, i, bytes);
+        i += bytes;
+    }
+    while (!out.empty() && out.back() == ' ')
+        out.pop_back();
+    return out;
+}
+
 std::string display_chat_title(const std::string& name) {
     std::string out;
     auto hex = [](char ch) -> int {

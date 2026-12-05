@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Server mode: PUT /chat/:name/title sets the title lists show (the chat keeps
+its key) and PUT /chat/:name/pin pins a chat; /chats reports both."""
+import http.server, json, os, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from pathlib import Path
+
+
+class Provider(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_): pass
+
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.end_headers()
+        text = 'Generated Title' if 'You generate descriptive conversation titles.' in request.get('system', '') else 'ok'
+        self.wfile.write(('data: ' + json.dumps({'type': 'text', 'content': text}) + '\n\ndata: [DONE]\n\n').encode())
+
+
+binary = str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory(prefix='nubols-title-') as directory:
+    root = Path(directory); state = root / 'state'; state.mkdir()
+    provider = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Provider)
+    threading.Thread(target=provider.serve_forever, daemon=True).start()
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
+    (state / 'config.json').write_text(json.dumps({'model': 'mock-model', 'provider': 'mock', 'auto_summarize': False,
+        'url': f'http://127.0.0.1:{provider.server_port}/agent'}))
+    env = {k: v for k, v in os.environ.items() if not k.startswith('NUBOLS_')}
+    env.update(HOME=directory, NUBOLS_MODELS_FETCH='0', NUBOLS_HTTP_TOKEN='title-test', NUBOLS_HTTP_PORT=str(port))
+    process = subprocess.Popen([binary, '--serve', '--workspace', directory, '--nubols-dir', str(state)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, cwd=directory)
+
+    def request(path, data=None, method=None):
+        body = None if data is None else json.dumps(data).encode()
+        return urllib.request.urlopen(urllib.request.Request(
+            f'http://127.0.0.1:{port}{path}', data=body, method=method,
+            headers={'Authorization': 'Bearer title-test', 'Content-Type': 'application/json'}), timeout=10)
+
+    def status(path, data):
+        try:
+            with request(path, data, 'PUT') as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    def listed(name):
+        with request('/chats') as response:
+            return next(chat for chat in json.load(response)['chats'] if chat['name'] == name)
+
+    try:
+        for _ in range(200):
+            try:
+                with request('/health/ready'):
+                    break
+            except OSError:
+                time.sleep(0.05)
+        for chat in ('first', 'second'):
+            with request(f'/chat/{chat}', {'message': 'hello'}) as response:
+                response.read()
+
+        with request('/chat/first/title', {'title': '  My   renamed\nchat  '}, 'PUT') as response:
+            assert json.load(response)['display_name'] == 'My renamed chat'
+        time.sleep(0.5)  # a late generated title must not replace it
+        entry = listed('first')
+        assert entry['display_name'] == 'My renamed chat' and entry['name'] == 'first', entry
+        assert (state / 'chats/first.json').exists(), 'the chat keeps its key'
+        assert status('/chat/first/title', {'title': '   '}) == 400
+        assert status('/chat/first/title', {}) == 400
+        assert status('/chat/missing/title', {'title': 'x'}) == 404
+
+        assert listed('second')['pinned_at_ms'] == 0
+        with request('/chat/second/pin', {'pinned': True}, 'PUT') as response:
+            pinned_at = json.load(response)['pinned_at_ms']
+        assert pinned_at > 0 and listed('second')['pinned_at_ms'] == pinned_at
+        with request('/chat/second/pin', {'pinned': False}, 'PUT'):
+            pass
+        assert listed('second')['pinned_at_ms'] == 0
+        assert status('/chat/second/pin', {'pinned': 'yes'}) == 400
+        assert status('/chat/missing/pin', {'pinned': True}) == 404
+        print('PASS: chat titles set by the user keep the chat key; pin and unpin are listed')
+    finally:
+        process.terminate()
+        process.wait(10)
+        provider.shutdown()

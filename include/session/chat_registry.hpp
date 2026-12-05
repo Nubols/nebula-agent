@@ -14,6 +14,7 @@ struct ChatEntry {
     bool transient = false;
     bool active = false;
     bool hooks_paused = false;
+    long long pinned_at_ms = 0;
     bool has_hooks = false;
     int depth = 0;
     bool last_child = true;
