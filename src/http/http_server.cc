@@ -96,6 +96,9 @@ static void start_http_title_task(const std::string& chat_name, const Session& s
         // The active turn owns chat_mutex for its full tool loop. Publish
         // the title before waiting to persist it so the sidebar can update
         // between tool calls and even when the user stops the response.
+        // A title the user gave the chat meanwhile (Rename) wins.
+        if (!load_session_meta(chat_name).display_name.empty())
+            return;
         RunStatusBus::instance().publish({{"type", "chat_title"}, {"chat", chat_name}, {"display_name", title.name}});
 
         ChatLock guard(chat_name, [] {
@@ -107,7 +110,8 @@ static void start_http_title_task(const std::string& chat_name, const Session& s
             return;
 
         const auto meta = update_session_meta(chat_name, [&](SessionMeta& current) {
-            current.display_name = title.name;
+            if (current.display_name.empty())
+                current.display_name = title.name;
         });
         if (!meta)
             return;
@@ -1022,6 +1026,55 @@ void setup_http_api(httplib::Server& svr, const HttpSecurityConfig& security) {
         bool paused = body["paused"].get<bool>();
         save_session_hooks_paused(chat_name, paused);
         res.set_content(json{{"ok", true}, {"paused", paused}}.dump(), "application/json");
+    });
+
+    // PUT /chat/:name/title  Body: {"title": "..."}
+    // The user's title for the chat. Its key (and URL) stays the same.
+    svr.Put(R"(/chat/([^/]+)/title)", [](const httplib::Request& req, httplib::Response& res) {
+        set_cors(res);
+        const std::string chat_name = req.matches[1];
+        const json body = json::parse(req.body, nullptr, false);
+        if (!body.is_object() || !body.contains("title") || !body["title"].is_string()) {
+            res.status = 400;
+            res.set_content("missing string 'title'", "text/plain");
+            return;
+        }
+        const std::string title = user_chat_title(body["title"].get<std::string>());
+        if (title.empty()) {
+            res.status = 400;
+            res.set_content("the title is empty", "text/plain");
+            return;
+        }
+        const auto meta = update_session_meta(chat_name, [&](SessionMeta& current) {
+            current.display_name = title;
+        });
+        if (!meta) {
+            res.status = 404;
+            res.set_content("chat not found", "text/plain");
+            return;
+        }
+        SessionManager::instance().set_meta(chat_name, *meta);
+        RunStatusBus::instance().publish({{"type", "chat_title"}, {"chat", chat_name}, {"display_name", title}});
+        res.set_content(json{{"ok", true}, {"display_name", title}}.dump(), "application/json");
+    });
+
+    // PUT /chat/:name/pin  Body: {"pinned": true|false}
+    svr.Put(R"(/chat/([^/]+)/pin)", [](const httplib::Request& req, httplib::Response& res) {
+        set_cors(res);
+        const std::string chat_name = req.matches[1];
+        const json body = json::parse(req.body, nullptr, false);
+        if (!body.is_object() || !body.contains("pinned") || !body["pinned"].is_boolean()) {
+            res.status = 400;
+            res.set_content("missing boolean 'pinned'", "text/plain");
+            return;
+        }
+        if (!is_transient_chat(chat_name) && !chat_exists(chat_name)) {
+            res.status = 404;
+            res.set_content("chat not found", "text/plain");
+            return;
+        }
+        save_session_pinned(chat_name, body["pinned"].get<bool>());
+        res.set_content(json{{"ok", true}, {"pinned_at_ms", load_session_pinned_at(chat_name)}}.dump(), "application/json");
     });
 
     nebula::http::setup_configuration_routes(svr);

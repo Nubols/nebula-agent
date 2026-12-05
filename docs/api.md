@@ -354,6 +354,31 @@ Pause or resume hooks for a chat.
 {"paused": true}
 ```
 
+### `PUT /chat/:name/title`
+
+Set the title that lists show, as Rename does in the UI and `/rename` in the
+TUI. The chat keeps its name (the key in URLs and storage), so its terminals,
+notices and links stay attached. The title is one line with spaces collapsed,
+at most 120 bytes. A title set this way is never replaced by the generated one.
+
+```json
+{"title": "Release checklist"}
+```
+
+Returns `{"ok": true, "display_name": "Release checklist"}`; `400` for an empty
+title, `404` for an unknown chat. Clients receive `chat_title` on
+`GET /runs/events`.
+
+### `PUT /chat/:name/pin`
+
+Pin or unpin a chat. `GET /chats` reports `pinned_at_ms` (`0` when not
+pinned); clients list pinned chats first in their project, most recently pinned
+first.
+
+```json
+{"pinned": true}
+```
+
 ---
 
 ## Messaging

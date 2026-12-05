@@ -28,6 +28,7 @@ Scrolling up holds your review position while output arrives. Returning to the b
 | `/help` | List built-in commands and shortcuts |
 | `/models`, `/effort` | Choose model and reasoning effort |
 | `/new`, `/chats` | Start or resume a conversation |
+| `/rename <title>` | Set the chat's title, as Rename does in Desktop and the web; spaces are kept, and the chat keeps its key |
 | `/agent`, `/agents` | Show current profile or list profiles |
 | `/agent name`, `/agent default` | Switch profile or restore Default |
 | `/config` | Global defaults for every chat: auto-compact, hooks, token budget, screen, security, hide thinking |
@@ -43,7 +44,7 @@ Custom slash commands can override names. Configuration tools dispatch their sup
 
 ## Send guidance during work
 
-A message submitted while a turn runs is queued. Ctrl+S interrupts the active turn and starts the next turn with the first queued message as guidance. It is a turn boundary, not an edit to a provider request already sent.
+A message submitted while a turn runs is queued. Ctrl+S sends the first queued message into the running turn, as **Steer** does on the web: an answer still streaming is cut, a running command moves to a background terminal, and nothing is stopped.
 
 Ctrl+Y restores the last queued message into an empty draft and removes that queue entry. With a nonempty draft, it preserves both draft and queue and displays a hint.
 

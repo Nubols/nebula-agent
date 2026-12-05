@@ -257,6 +257,10 @@ void save_session_numeric_settings(const std::string& chat_name, const json& set
 void clear_session_numeric_settings(const std::string& chat_name, const std::vector<std::string>& keys);
 void save_session_hooks_paused(const std::string& chat_name, bool paused);
 bool load_session_hooks_paused(const std::string& chat_name);
+// A pinned chat lists first in its project, most recently pinned first.
+// load_session_pinned_at returns 0 for a chat that is not pinned.
+void save_session_pinned(const std::string& chat_name, bool pinned);
+long long load_session_pinned_at(const std::string& chat_name);
 
 // Last exact token usage returned by the provider for this chat. This is tied
 // to the message count after that turn, so /context can tell when it is stale.

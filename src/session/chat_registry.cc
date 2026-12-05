@@ -80,6 +80,7 @@ static void append_saved_chat_entries(std::vector<ChatEntry>& out, std::set<std:
         entry.transient = false;
         entry.active = name == active;
         entry.hooks_paused = load_session_hooks_paused(name);
+        entry.pinned_at_ms = load_session_pinned_at(name);
         fill_agent(entry);
         fill_meta(entry);
         entry.has_hooks = entry_has_hooks(entry);
@@ -101,6 +102,7 @@ static void append_live_chat_entries(std::vector<ChatEntry>& out, std::set<std::
         entry.transient = is_transient_chat(name);
         entry.active = name == active;
         entry.hooks_paused = load_session_hooks_paused(name);
+        entry.pinned_at_ms = load_session_pinned_at(name);
         fill_agent(entry);
         fill_meta(entry);
         entry.has_hooks = entry_has_hooks(entry);
@@ -217,6 +219,7 @@ static json chat_entry_json(const ChatEntry& chat, const std::map<std::string, R
                   {"transient", chat.transient},
                   {"active", chat.active},
                   {"hooks_paused", chat.hooks_paused},
+                  {"pinned_at_ms", chat.pinned_at_ms},
                   {"has_hooks", chat.has_hooks},
                   {"kind", chat.kind.empty() ? "chat" : chat.kind},
                   {"parent_chat", chat.parent_chat.empty() ? json(nullptr) : json(chat.parent_chat)},

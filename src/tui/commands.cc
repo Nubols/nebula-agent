@@ -931,10 +931,13 @@ void register_builtin_commands() {
                           return CommandResult::Continue;
                       }});
 
-    register_command({"rename", "Rename the current chat: /rename <new-name>",
+    register_command({"rename", "Rename the current chat: /rename <title>",
                       [](json& messages, const std::string& args, [[maybe_unused]] std::string& history_revision) {
-                          if (args.empty()) {
-                              std::cout << "Usage: /rename <new-name>\n";
+                          // The title is what lists show; the chat keeps its key,
+                          // so its terminals, notices and links stay attached.
+                          const std::string title = user_chat_title(args);
+                          if (title.empty()) {
+                              std::cout << "Usage: /rename <title>\n";
                               return CommandResult::Continue;
                           }
                           std::string current = active_chat();
@@ -947,36 +950,38 @@ void register_builtin_commands() {
                           });
                           if (!ownership.owns_lock())
                               return CommandResult::Continue;
-                          if (chat_namespace_exists(args)) {
-                              std::cout << "Could not rename: '" << args << "' already exists.\n";
-                              return CommandResult::Continue;
-                          }
-                          bool renamed = false;
                           if (is_transient_chat(current)) {
+                              // Saved now, under a key made from the title, as
+                              // automatic naming does.
+                              const std::string base = sanitize_chat_title(title);
+                              std::string key = base;
+                              for (int i = 2; key.empty() || chat_namespace_exists(key); ++i)
+                                  key = (base.empty() ? std::string("chat") : base) + "_" + std::to_string(i);
                               try {
                                   const auto initial = SessionManager::instance().get_or_create(current);
-                                  create_chat_snapshot(args, messages, nebula::runtime::initial_session_settings(initial), current);
-                                  renamed = true;
+                                  create_chat_snapshot(key, messages, nebula::runtime::initial_session_settings(initial), current);
                               } catch (const ChatHistoryConflict&) {
+                                  std::cout << "Could not rename chat.\n";
+                                  return CommandResult::Continue;
                               }
-                          } else
-                              renamed = rename_chat(current, args);
-                          if (!renamed) {
+                              SessionManager::instance().rename(current, key);
+                              terminals::rename_chat(current, key);
+                              rename_session_notices(current, key);
+                              tui::rename_foreground_events(current, key);
+                              discard_transient_session_state(current);
+                              set_active_chat(key);
+                              load_command_history(key, messages, history_revision);
+                              current = key;
+                          }
+                          const auto meta = update_session_meta(current, [&](SessionMeta& value) {
+                              value.display_name = title;
+                          });
+                          if (!meta) {
                               std::cout << "Could not rename chat.\n";
                               return CommandResult::Continue;
                           }
-                          SessionManager::instance().rename(current, args);
-                          terminals::rename_chat(current, args);
-                          rename_session_notices(current, args);
-                          tui::rename_foreground_events(current, args);
-                          if (is_transient_chat(current))
-                              discard_transient_session_state(current);
-                          set_active_chat(args);
-                          // A named rename already moved the latest disk history. Never
-                          // replace it with the command adapter's potentially stale copy.
-                          load_command_history(args, messages, history_revision);
-                          std::cout << tui::c(tui::kGray) << "Renamed '" << current << "' to '" << args << "'\n"
-                                    << tui::c(tui::kReset);
+                          SessionManager::instance().set_meta(current, *meta);
+                          std::cout << tui::c(tui::kGray) << "Renamed to '" << title << "'\n" << tui::c(tui::kReset);
                           return CommandResult::Continue;
                       }});
 

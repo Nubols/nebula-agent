@@ -158,7 +158,8 @@ try:
             time.sleep(.2)
             send(b'\x03')
             wait(parent_disconnected.is_set)
-            wait(lambda: (state / 'chats/viewer-parent-renamed.json').exists())
+            wait(lambda: any(json.loads(path.read_text()).get('display_name') == 'viewer-parent-renamed'
+                             for path in (state / 'chats').glob('*.session')))
             for request in requests:
                 for message in request['messages']:
                     if message.get('role') == 'user':
