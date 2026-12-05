@@ -672,8 +672,8 @@ TurnResult view_live_run(const Session& session, const std::string& run_id, cons
             return lines;
         const size_t capacity = std::max(1, std::min(5, rows / 3 + 1));
         lines.push_back(queue_preview(queued.empty() ? std::string("Sending into the running turn…")
-                                                     : "[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " + std::to_string(queued.size()) +
-                                                           " queued",
+                                                     : "[Ctrl + S] to steer · [Ctrl + Y] to unqueue · " +
+                                                           std::to_string(queued.size()) + " queued",
                                       cols - 2));
         // A steered message keeps its row until it shows in the transcript, so
         // the screen does not drop and rise again around it.
