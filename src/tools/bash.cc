@@ -234,11 +234,12 @@ json exec_cmd(const std::string& cmd, const ToolContext& context, const ExecOpti
     auto wait_for_command = [&] {
         while (true) {
             const auto left = deadline - std::chrono::steady_clock::now();
-            waited = terminal->wait(
-                {},
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::max<std::chrono::steady_clock::duration>(
-                    std::chrono::milliseconds(1), std::min<std::chrono::steady_clock::duration>(std::chrono::milliseconds(100), left))),
-                std::nullopt, context.stop_flag);
+            waited =
+                terminal->wait({},
+                               std::chrono::duration_cast<std::chrono::milliseconds>(std::max<std::chrono::steady_clock::duration>(
+                                   std::chrono::milliseconds(1),
+                                   std::min<std::chrono::steady_clock::duration>(std::chrono::milliseconds(100), left))),
+                               std::nullopt, context.stop_flag);
             flush();
             if (waited.exited || waited.cancelled)
                 return;
@@ -288,14 +289,14 @@ json exec_cmd(const std::string& cmd, const ToolContext& context, const ExecOpti
                       {"terminal", name}};
         if (!partial.log_path.empty())
             value["log_path"] = partial.log_path;
-        value["note"] = (options.background ? "Started in background terminal '" + name + "'."
-                         : steered          ? "The user sent a message while this ran, so it was moved to background terminal '" +
-                                         name + "'. It was not stopped."
-                                            : "Still running after " + elapsed + ", so it was moved to background terminal '" + name +
-                                                  "'. It was not stopped.") +
-                        " Do not wait for it: you will get one notice with its exit code and last lines when it finishes. "
-                        "Tell the user it is running and end your turn, or continue with other work. To see progress: "
-                        "terminal read. To stop it: terminal close.";
+        value["note"] =
+            (options.background ? "Started in background terminal '" + name + "'."
+             : steered
+                 ? "The user sent a message while this ran, so it was moved to background terminal '" + name + "'. It was not stopped."
+                 : "Still running after " + elapsed + ", so it was moved to background terminal '" + name + "'. It was not stopped.") +
+            " Do not wait for it: you will get one notice with its exit code and last lines when it finishes. "
+            "Tell the user it is running and end your turn, or continue with other work. To see progress: "
+            "terminal read. To stop it: terminal close.";
         if (const auto hint = terminals::takeover_hint(name); !hint.empty())
             value["note"] = value["note"].get<std::string>() + " " + hint;
         return value;

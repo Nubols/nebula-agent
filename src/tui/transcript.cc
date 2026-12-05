@@ -513,8 +513,8 @@ void render_event_message(const std::string& hook, const std::string& source, co
     const std::size_t width = size.ws_col ? size.ws_col : 100;
     // Reserve the prefix and one terminal cell to prevent automatic wrapping.
     const auto budget = width > 8 ? width - 8 : 1;
-    std::cout << (blank_row ? "\r\n" : "\r\033[2K")
-              << c(kCyan) << "[hook]" << c(kReset) << " " << c(kWhite) << clip_cells(headline, budget) << c(kReset) << "\r\n";
+    std::cout << (blank_row ? "\r\n" : "\r\033[2K") << c(kCyan) << "[hook]" << c(kReset) << " " << c(kWhite)
+              << clip_cells(headline, budget) << c(kReset) << "\r\n";
     render_event_input(input);
 }
 

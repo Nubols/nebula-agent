@@ -122,7 +122,6 @@ static void start_http_title_task(const std::string& chat_name, const Session& s
     });
 }
 
-
 // Runtime channels retain events; the HTTP adapter encodes them with sse().
 
 // ── Per-IP event stream tracker ───────────────────────────────────────────────

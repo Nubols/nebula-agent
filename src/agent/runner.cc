@@ -122,7 +122,7 @@ bool legacy_retryable_provider_error(const std::string& error) {
 // Stops one model request when the run is cancelled or a message is steered
 // into the chat's turn. Providers watch `stop`; finish() reports a steer cut.
 class RequestInterrupt {
-  public:
+public:
     std::atomic<bool> stop{false};
 
     RequestInterrupt(std::atomic<bool>* run_stop, const std::string& chat) {
@@ -160,7 +160,7 @@ class RequestInterrupt {
         return steered_;
     }
 
-  private:
+private:
     std::mutex mutex_;
     std::condition_variable changed_;
     bool done_ = false;
@@ -653,8 +653,8 @@ TurnResult run_turn(TurnRequest turn) {
                 update_context_usage ? effective_messages_for_session(session_name, messages).size() : request_messages.size();
             record_llm_request(session_name, usage_purpose,
                                stop_flag->load() || steer_cut ? "cancelled"
-                               : saw_error       ? "error"
-                                                 : "success",
+                               : saw_error                    ? "error"
+                                                              : "success",
                                latest_usage, update_context_usage, usage_message_count, provider_error, usage_identity);
         } else if (!session_name.empty()) {
             std::string status = "missing_usage";

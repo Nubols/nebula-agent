@@ -7,7 +7,7 @@ namespace tui {
 // What waits to run after the current turn: a message the user typed, or a
 // hook (or notice) that arrived for this chat, in arrival order.
 struct QueuedInput {
-    std::string text; // the message, or a one-line label for a hook
+    std::string text;               // the message, or a one-line label for a hook
     nlohmann::json event = nullptr; // the hook's event message; null for the user's own text
 
     bool is_hook() const {
@@ -18,6 +18,5 @@ struct QueuedInput {
         const std::string name = message.value("hook", "");
         return {"[hook] " + (name.empty() ? content.substr(0, content.find('\n')) : name), message};
     }
-
 };
 } // namespace tui
